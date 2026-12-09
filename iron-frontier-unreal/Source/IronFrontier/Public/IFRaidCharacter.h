@@ -39,6 +39,8 @@ private:
     void RespawnAfterDelay();
     void UseMedkitInput();
     void EquipFieldArmorInput();
+    void SelectPrimaryWeapon();
+    void SelectSecondaryWeapon();
     void MoveForward(float Value);
     void MoveRight(float Value);
     void Turn(float Value);
