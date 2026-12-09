@@ -434,6 +434,20 @@ app.post('/api/admin/withdrawals/:id/review', admin, (req, res) => {
   }
 });
 
+app.post('/api/admin/withdrawals/:id/mark-paid', admin, (req,res) => {
+  let telegramId;
+  try {
+    db.transaction(() => {
+      const item=db.prepare("SELECT * FROM withdrawals WHERE id=? AND status='approved'").get(req.params.id);
+      if(!item) throw Error('Сначала одобри заявку. Отметить выплаченной можно только одобренную заявку.');
+      telegramId=db.prepare('SELECT telegram_id FROM users WHERE id=?').get(item.user_id).telegram_id;
+      db.prepare("UPDATE withdrawals SET status='paid',note=CASE WHEN note IS NULL OR note='' THEN 'Выплата выполнена администратором вручную' ELSE note END,reviewed_at=CURRENT_TIMESTAMP WHERE id=?").run(item.id);
+    })();
+    notifyUser(telegramId,'Администратор отметил твою заявку на вывод как выплаченную.');
+    res.json({ok:true,message:'Выплата отмечена как выполненная. Проверь, что перевод действительно отправлен.'});
+  } catch(error) { res.status(400).json({error:error.message}); }
+});
+
 app.post('/api/admin/tasks', admin, (req, res) => {
   const title = String(req.body?.title || '').trim();
   const description = String(req.body?.description || '').trim();
