@@ -1,5 +1,18 @@
 extends Node3D
 
+class TacticalReticle extends Control:
+	var aiming := false
+	func _draw() -> void:
+		var center := size * 0.5
+		var gap := 3.0 if aiming else 7.0
+		var arm := 8.0 if aiming else 10.0
+		var color := Color(0.88, 0.92, 0.80, 0.92)
+		draw_line(center + Vector2(-arm-gap,0), center + Vector2(-gap,0), color, 2.0, true)
+		draw_line(center + Vector2(gap,0), center + Vector2(arm+gap,0), color, 2.0, true)
+		draw_line(center + Vector2(0,-arm-gap), center + Vector2(0,-gap), color, 2.0, true)
+		draw_line(center + Vector2(0,gap), center + Vector2(0,arm+gap), color, 2.0, true)
+		draw_circle(center, 1.5, color)
+
 class TacticalMap extends Control:
 	var player_marker := Vector2(0.5,0.5)
 	var extraction_marker := Vector2(0.85,0.15)
@@ -48,6 +61,7 @@ var joystick_ring: Panel
 var joystick_dot: Panel
 var aiming := false
 var tactical_map: TacticalMap
+var reticle: TacticalReticle
 var message := "CLEAR THE SECTOR  •  FIND LOOT  •  EXTRACT"
 var enemies: Array[CharacterBody3D] = []
 var crates: Array[Node3D] = []
@@ -406,6 +420,15 @@ func _build_hud() -> void:
 	tactical_map.anchor_left = 1.0
 	tactical_map.anchor_right = 1.0
 	hud.add_child(tactical_map)
+	reticle = TacticalReticle.new()
+	reticle.position = Vector2(-26, -26)
+	reticle.size = Vector2(52, 52)
+	reticle.anchor_left = 0.5
+	reticle.anchor_top = 0.5
+	reticle.anchor_right = 0.5
+	reticle.anchor_bottom = 0.5
+	reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(reticle)
 	var fire_btn := _button("FIRE", Vector2(-150,-170), Vector2(118,100))
 	fire_btn.anchor_left = 1.0
 	fire_btn.anchor_top = 1.0
@@ -732,6 +755,9 @@ func _toggle_aim() -> void:
 	aiming = not aiming
 	if is_instance_valid(camera):
 		camera.fov = 48.0 if aiming else 75.0
+	if is_instance_valid(reticle):
+		reticle.aiming = aiming
+		reticle.queue_redraw()
 
 func _reload() -> void:
 	if ammo >= 30 or reserve <= 0:
