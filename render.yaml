@@ -18,3 +18,5 @@ services:
         value: /tmp/neon-earn.sqlite
       - key: DEMO_MODE
         value: "false"
+      - key: SEED_SAMPLE_TASKS
+        value: "true"
