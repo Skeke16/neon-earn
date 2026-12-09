@@ -17,7 +17,8 @@ export function getBotUsername() { return botUsername; }
 
 function appLink(section = '', referralCode = '') {
   const base = appUrl.replace(/\/$/, '');
-  return base + (referralCode ? '?ref=' + encodeURIComponent(referralCode) : '') + (section ? '#' + section : '/');
+  const query = referralCode ? '?ref=' + encodeURIComponent(referralCode) : '';
+  return base + query + (section ? (query ? '#' : '/#') + section : (query ? '' : '/'));
 }
 
 function dashboardKeyboard(referralCode = '') {
