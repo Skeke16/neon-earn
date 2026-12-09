@@ -27,8 +27,6 @@ if (!DEMO_MODE) {
 app.set('trust proxy', 1);
 app.use(cors({
   origin(origin, callback) {
-    // Разрешаем запросы с собственного домена мини-приложения даже если WEB_ORIGIN не задан.
-    // Дополнительные внешние домены по-прежнему должны быть явно перечислены в WEB_ORIGIN.
     let appOrigin = '';
     try { appOrigin = webAppUrl ? new URL(webAppUrl).origin : ''; } catch {}
     if (!origin || allowedOrigins.includes(origin) || origin === appOrigin) return callback(null, true);
@@ -107,7 +105,6 @@ CREATE TABLE IF NOT EXISTS withdrawals (
 );
 `);
 
-
 for (const [table, column, definition] of [
   ['users','advertiser_balance','REAL NOT NULL DEFAULT 0'],
   ['tasks','campaign_id','INTEGER']
@@ -166,14 +163,19 @@ for (const [table, column, definition] of [['withdrawals','fee','REAL NOT NULL D
 db.prepare('UPDATE advertiser_campaigns SET charged_total=total_budget WHERE charged_total=0 AND platform_fee=0').run();
 db.prepare('UPDATE withdrawals SET net_amount=amount WHERE net_amount=0 AND fee=0').run();
 
-// Sample tasks are disabled. Keep historical submissions, but hide the old demo tasks.
-db.prepare("UPDATE tasks SET active=0 WHERE title IN (?,?,?)")
-  .run('Изучи предложение','Изучи функцию продукта','Поделись мнением о предложении');
-db.prepare("UPDATE tasks SET active=0 WHERE title IN (?,?,?)")
-  .run('Explore the campaign','Review a product feature','Share campaign feedback');
+// One-time cleanup: hide every task that existed before this deployment.
+// Keep submissions and campaign history intact. Tasks created afterwards stay active.
+db.exec('CREATE TABLE IF NOT EXISTS app_migrations (key TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
+const cleanupKey = 'deactivate_existing_tasks_2026_12';
+const cleanupApplied = db.prepare('SELECT 1 FROM app_migrations WHERE key=?').get(cleanupKey);
+if (!cleanupApplied) {
+  db.transaction(() => {
+    db.prepare('UPDATE tasks SET active=0 WHERE active<>0').run();
+    db.prepare('INSERT INTO app_migrations (key) VALUES (?)').run(cleanupKey);
+  })();
+}
 
-// Seed tasks may be enabled only deliberately with SEED_SAMPLE_TASKS=true.
-// DEMO_MODE alone must never create public sample tasks.
+// Sample tasks may be seeded only deliberately with SEED_SAMPLE_TASKS=true.
 if (process.env.SEED_SAMPLE_TASKS === 'true' && db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE active=1').get().n === 0) {
   const add = db.prepare('INSERT INTO tasks (title, description, reward, url) VALUES (?, ?, ?, ?)');
   add.run('Изучи предложение', 'Ознакомься с условиями предложения и отправь краткое честное описание того, что узнал.', 0.50, null);
@@ -203,7 +205,7 @@ function validateTelegramInitData(initData) {
   const dataCheckString = [...params.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([key, value]) => key + '=' + value)
-    .join('\n');
+    .join('\\n');
   const secretKey = crypto.createHmac('sha256', 'WebAppData').update(process.env.BOT_TOKEN).digest();
   const expected = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
   if (!safeEqual(expected, hash)) throw new Error('Неверная подпись Telegram');
@@ -624,7 +626,6 @@ app.post('/api/admin/advertisers/campaigns/:id/review', admin, (req,res)=>{
       telegramId=db.prepare('SELECT telegram_id FROM users WHERE id=?').get(c.user_id).telegram_id;
       if(approved){
         const task=db.prepare('INSERT INTO tasks (title,description,reward,url,campaign_id) VALUES (?,?,?,?,?)').run(c.title,c.description+' Тип задания: '+({subscribe:'Подписка',like:'Лайк',repost:'Репост',other:'Другое'}[c.task_type])+'.',c.reward,c.url,c.id);
-        // URL may be added to description by advertiser in campaign form; tasks have a separate URL field.
         db.prepare('UPDATE advertiser_campaigns SET status=?,task_id=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?').run('approved',task.lastInsertRowid,c.id);
       } else {
         db.prepare('UPDATE users SET advertiser_balance=advertiser_balance+? WHERE id=?').run(c.charged_total||c.total_budget,c.user_id);
