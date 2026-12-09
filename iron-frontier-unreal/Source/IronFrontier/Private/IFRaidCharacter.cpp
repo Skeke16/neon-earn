@@ -1,0 +1,65 @@
+#include "IFRaidCharacter.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Components/CapsuleComponent.h"
+
+AIFRaidCharacter::AIFRaidCharacter()
+{
+    PrimaryActorTick.bCanEverTick = false;
+    GetCapsuleComponent()->InitCapsuleSize(42.0f, 96.0f);
+    bUseControllerRotationPitch = false;
+    bUseControllerRotationYaw = false;
+    bUseControllerRotationRoll = false;
+
+    UCharacterMovementComponent* Movement = GetCharacterMovement();
+    Movement->bOrientRotationToMovement = true;
+    Movement->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
+    Movement->MaxWalkSpeed = 420.0f;
+    Movement->BrakingDecelerationWalking = 1600.0f;
+    Movement->JumpZVelocity = 420.0f;
+    Movement->AirControl = 0.25f;
+
+    CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
+    CameraBoom->SetupAttachment(RootComponent);
+    CameraBoom->TargetArmLength = 360.0f;
+    CameraBoom->SetRelativeLocation(FVector(0.0f, 0.0f, 68.0f));
+    CameraBoom->bUsePawnControlRotation = true;
+    CameraBoom->bDoCollisionTest = true;
+
+    FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
+    FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
+    FollowCamera->bUsePawnControlRotation = false;
+}
+
+void AIFRaidCharacter::BeginPlay()
+{
+    Super::BeginPlay();
+}
+
+void AIFRaidCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+    Super::SetupPlayerInputComponent(PlayerInputComponent);
+    check(PlayerInputComponent);
+    PlayerInputComponent->BindAxis("MoveForward", this, &AIFRaidCharacter::MoveForward);
+    PlayerInputComponent->BindAxis("MoveRight", this, &AIFRaidCharacter::MoveRight);
+    PlayerInputComponent->BindAxis("Turn", this, &AIFRaidCharacter::Turn);
+    PlayerInputComponent->BindAxis("LookUp", this, &AIFRaidCharacter::LookUp);
+    PlayerInputComponent->BindAction("Jump", IE_Pressed, this, &ACharacter::Jump);
+    PlayerInputComponent->BindAction("Jump", IE_Released, this, &ACharacter::StopJumping);
+}
+
+void AIFRaidCharacter::MoveForward(float Value)
+{
+    if (Controller && FMath::Abs(Value) > KINDA_SMALL_NUMBER)
+        AddMovementInput(FRotationMatrix(Controller->GetControlRotation()).GetUnitAxis(EAxis::X), Value);
+}
+
+void AIFRaidCharacter::MoveRight(float Value)
+{
+    if (Controller && FMath::Abs(Value) > KINDA_SMALL_NUMBER)
+        AddMovementInput(FRotationMatrix(Controller->GetControlRotation()).GetUnitAxis(EAxis::Y), Value);
+}
+
+void AIFRaidCharacter::Turn(float Value) { AddControllerYawInput(Value); }
+void AIFRaidCharacter::LookUp(float Value) { AddControllerPitchInput(Value); }
