@@ -27,6 +27,7 @@ public:
     float AttackDamage = 10.0f;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="ARC")
     float AttackRange = 1200.0f;
+    UPROPERTY(VisibleAnywhere, Category="ARC") TObjectPtr<class UStaticMeshComponent> BlockoutBody;
 
 protected:
     virtual void BeginPlay() override;
