@@ -19,6 +19,5 @@ void AIFRaidPickup::Interact_Implementation(AIFRaidCharacter* Character)
     if (!Character) return;
     UIFRaidInventoryComponent* Inventory = Character->FindComponentByClass<UIFRaidInventoryComponent>();
     if (!Inventory || !Inventory->IsRaidActive()) return;
-    Inventory->AddRaidScrap(ScrapAmount);
-    Destroy();
+    if (Inventory->AddRaidScrap(ScrapAmount) > 0) Destroy();
 }
