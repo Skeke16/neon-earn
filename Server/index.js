@@ -164,6 +164,7 @@ const campaignColumns = db.prepare('PRAGMA table_info(advertiser_campaigns)').al
 if (!campaignColumns.includes('url')) db.exec('ALTER TABLE advertiser_campaigns ADD COLUMN url TEXT');
 for (const [table, column, definition] of [['withdrawals','fee','REAL NOT NULL DEFAULT 0'],['withdrawals','net_amount','REAL NOT NULL DEFAULT 0'],['advertiser_campaigns','platform_fee','REAL NOT NULL DEFAULT 0'],['advertiser_campaigns','charged_total','REAL NOT NULL DEFAULT 0']]) { const columns=db.prepare('PRAGMA table_info('+table+')').all().map(row=>row.name); if(!columns.includes(column)) db.exec('ALTER TABLE '+table+' ADD COLUMN '+column+' '+definition); }
 db.prepare('UPDATE advertiser_campaigns SET charged_total=total_budget WHERE charged_total=0 AND platform_fee=0').run();
+db.prepare('UPDATE withdrawals SET net_amount=amount WHERE net_amount=0 AND fee=0').run();
 
 if ((DEMO_MODE || process.env.SEED_SAMPLE_TASKS === 'true') && db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n === 0) {
   const add = db.prepare('INSERT INTO tasks (title, description, reward, url) VALUES (?, ?, ?, ?)');
