@@ -1,0 +1,41 @@
+# IRON FRONTIER: BLOCK OPS — Unreal Engine 5
+
+A mobile-first extraction survival shooter inspired by the *genre* of ARC Raiders. This project is original and does not use ARC Raiders branding, characters, maps, or proprietary assets.
+
+## Core game pillars
+
+- **PvE raids:** players enter hostile zones, fight ARC machines, scavenge supplies, complete objectives, and reach extraction.
+- **PvPvE raids:** human players share the same raid with ARC machines and environmental threats. They may cooperate, avoid one another, or fight over loot and extraction.
+- **Survival and extraction:** weapons, ammunition, medical supplies, resources, inventory weight, loot containers, extraction countdowns, and raid results.
+- **Persistent progression:** stash, equipment loadouts, crafting/upgrades, and operation contracts.
+- **Mobile-first controls:** touch movement, camera look, fire, aim, reload, interact, inventory, and extraction actions.
+
+## Main menu direction
+
+A cinematic industrial safehouse / underground outpost, a visible operator character, animated atmospheric background, and clear large touch targets:
+1. PLAY — choose PvE or PvPvE raid
+2. OPERATIONS — objectives and contracts
+3. LOADOUT — weapons, armor, backpack, consumables
+4. STASH — extracted resources
+5. WORKBENCH — upgrades and crafting
+6. SETTINGS — graphics, sound, sensitivity, controls
+
+## Technical direction
+
+- Unreal Engine 5.4 project scaffold.
+- Mobile renderer and scalable settings; no dependence on Nanite or Lumen for baseline mobile play.
+- Prefer baked lighting, static environment geometry, material/texture budgets, LODs, and limited dynamic lights.
+- Android and iOS are target platforms. Packaging requires a correctly installed Unreal toolchain; iOS signing/builds require macOS and Xcode.
+- PvPvE requires authoritative server-side simulation, matchmaking/session management, replication, anti-cheat, and persistent backend services. The initial source scaffold is not yet a playable network game.
+
+## Current status
+
+This is the first Unreal migration scaffold. It defines project configuration, a native game module, a basic game mode/player controller, and a runtime-built main menu shell. It is **not yet a complete game**, and no Android/iOS package is claimed until an Unreal build and device test succeed.
+
+## Next implementation milestones
+
+1. Import and validate environment, operator, weapon, and ARC machine assets.
+2. Build the raid map, movement/combat, AI perception, ARC enemy behavior, loot, and extraction loop.
+3. Implement replicated PvPvE sessions and dedicated authoritative servers.
+4. Add persistent stash, loadouts, progression, matchmaking, and player accounts.
+5. Build and profile on real Android devices; then complete iOS packaging/signing.
