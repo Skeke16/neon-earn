@@ -31,6 +31,20 @@ void UIFRaidInventoryComponent::AddRaidParts(int32 Amount)
 {
     if (bRaidActive && Amount > 0) { CarriedParts += Amount; RebuildInventorySlots(); }
 }
+bool UIFRaidInventoryComponent::ConsumeRaidParts(int32 Amount)
+{
+    if (!bRaidActive || Amount <= 0 || CarriedParts < Amount) return false;
+    CarriedParts -= Amount;
+    RebuildInventorySlots();
+    return true;
+}
+bool UIFRaidInventoryComponent::ConsumeCarriedMedkit()
+{
+    if (!bRaidActive || CarriedMedkits <= 0) return false;
+    --CarriedMedkits;
+    RebuildInventorySlots();
+    return true;
+}
 void UIFRaidInventoryComponent::AddRaidDataCores(int32 Amount)
 {
     if (bRaidActive && Amount > 0) { CarriedDataCores += Amount; RebuildInventorySlots(); }
