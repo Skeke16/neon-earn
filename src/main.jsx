@@ -138,8 +138,8 @@ function TaskCard({ task, proof, setProof, submit, money }) {
     <div className="task-top"><span className="task-icon">✧</span><span className="reward">{money(task.reward)}</span></div>
     <h3>{task.title}</h3><p>{task.description}</p>
     {task.url && <a className="campaign-link" href={task.url} target="_blank" rel="noreferrer">OPEN CAMPAIGN ↗</a>}
-    {task.user_status === 'available' ? <><textarea value={proof} onChange={e => setProof(e.target.value)} placeholder="Describe what you completed or provide proof reference..." /><button className="primary" onClick={submit}>SUBMIT FOR REVIEW</button></> :
-      <div className="task-status"><Status value={task.user_status}/>{task.user_status === 'rejected' ? ' — Contact support if you need help.' : ''}</div>}
+    {task.user_status === 'available' || task.user_status === 'rejected' ? <><textarea value={proof} onChange={e => setProof(e.target.value)} placeholder="Describe what you completed or provide proof reference..." /><button className="primary" onClick={submit}>{task.user_status === 'rejected' ? 'RESUBMIT FOR REVIEW' : 'SUBMIT FOR REVIEW'}</button></> :
+      <div className="task-status"><Status value={task.user_status}/></div>}
   </article>;
 }
 function Status({ value }) {
