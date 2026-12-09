@@ -27,7 +27,7 @@ Attach a persistent disk mounted at `/var/data`. Leave `WEB_ORIGIN` unset for th
 
 1. Create the bot in @BotFather and set `BOT_TOKEN`.
 2. Set `WEB_APP_URL` to the deployed HTTPS Mini App URL.
-3. Set `ADMIN_TELEGRAM_ID` to the administrator's numeric Telegram user ID.
+3. Send `/id` to the bot to retrieve the administrator's numeric Telegram ID, then set it as `ADMIN_TELEGRAM_ID`.
 4. Deploy/restart the Render service.
 5. Send `/start` to the bot. The bot sends an Open App button and configures the bot's menu button automatically.
 6. The configured admin can send `/admin` to receive the admin-panel URL.
