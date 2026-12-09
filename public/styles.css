@@ -15,7 +15,8 @@
  .section-heading h2 { font-size:21px; }
  .task-card { padding:20px; }
  .form-panel { padding:21px; }
- .bottom-nav { display:flex!important; position:static; width:fit-content; max-width:100%; margin:22px auto 0; padding:10px 18px; border:1px solid var(--line); border-radius:16px; background:#111019e8; }
+ #bottom-nav:not(.hidden) { display:flex!important; position:static; width:fit-content; max-width:100%; margin:22px auto 0; padding:10px 18px; border:1px solid var(--line); border-radius:16px; background:#111019e8; }
+ #bottom-nav.hidden { display:none!important; }
  .nav-item { min-width:104px; }
 }
 @media (min-width:900px) and (max-width:1050px) {
