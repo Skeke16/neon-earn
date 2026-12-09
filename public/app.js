@@ -76,7 +76,7 @@ function renderLedger(items) {
     '$' + money(item.amount) + '</span></div>').join('') : '<p class="empty">Пока операций нет</p>';
 }
 function renderWithdrawals(items) {
-  const labels = { pending:'На проверке', approved:'Одобрена', rejected:'Отклонена' };
+  const labels = { pending:'На проверке', approved:'Одобрена · ожидает выплаты', paid:'Выплачена', rejected:'Отклонена' };
   $('withdrawals-list').innerHTML = items.length ? items.map(item =>
     '<div class="history-row"><div class="history-main"><strong>$' + money(item.amount) + ' · ' + escapeHtml(item.method) +
     '</strong><small>' + escapeHtml(new Date(item.createdAt).toLocaleString('ru-RU')) +
