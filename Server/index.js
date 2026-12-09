@@ -175,14 +175,7 @@ if (!cleanupApplied) {
   })();
 }
 
-// Sample tasks may be seeded only deliberately with SEED_SAMPLE_TASKS=true.
-if (process.env.SEED_SAMPLE_TASKS === 'true' && db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE active=1').get().n === 0) {
-  const add = db.prepare('INSERT INTO tasks (title, description, reward, url) VALUES (?, ?, ?, ?)');
-  add.run('Изучи предложение', 'Ознакомься с условиями предложения и отправь краткое честное описание того, что узнал.', 0.50, null);
-  add.run('Изучи функцию продукта', 'Прочитай инструкцию к заданию и своими словами опиши одну полезную функцию продукта.', 1.25, null);
-  add.run('Поделись мнением о предложении', 'Ознакомься с описанием предложения и отправь полезный и честный отзыв. Не публикуй спам или вводящие в заблуждение отзывы.', 0.75, null);
-}
-
+// Sample/demo tasks are never seeded automatically.
 function safeEqual(a, b) {
   const aa = Buffer.from(String(a));
   const bb = Buffer.from(String(b));
