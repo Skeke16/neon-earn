@@ -64,6 +64,11 @@ bool AIFRaidCharacter::UseMedkit()
     return true;
 }
 
+void AIFRaidCharacter::UseMedkitInput()
+{
+    UseMedkit();
+}
+
 void AIFRaidCharacter::RespawnAfterDelay()
 {
     if (APlayerController* PC = Cast<APlayerController>(Controller))
@@ -82,7 +87,7 @@ void AIFRaidCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
     PlayerInputComponent->BindAction("Fire", IE_Pressed, WeaponComponent, &UIFWeaponComponent::Fire);
     PlayerInputComponent->BindAction("Reload", IE_Pressed, WeaponComponent, &UIFWeaponComponent::Reload);
     PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &AIFRaidCharacter::Interact);
-    PlayerInputComponent->BindAction("UseMedkit", IE_Pressed, this, &AIFRaidCharacter::UseMedkit);
+    PlayerInputComponent->BindAction("UseMedkit", IE_Pressed, this, &AIFRaidCharacter::UseMedkitInput);
 }
 void AIFRaidCharacter::MoveForward(float Value)
 {
@@ -100,6 +105,7 @@ void AIFRaidCharacter::LookUp(float Value) { if (!bIsEliminated) AddControllerPi
 void AIFRaidCharacter::Interact()
 {
     if (bIsEliminated || !Controller || !GetWorld()) return;
+    if (RaidInventory && !RaidInventory->IsRaidActive()) return;
     FVector ViewLocation;
     FRotator ViewRotation;
     Controller->GetPlayerViewPoint(ViewLocation, ViewRotation);
