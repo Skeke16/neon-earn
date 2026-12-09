@@ -15,6 +15,7 @@ public:
     UFUNCTION(BlueprintPure, Category="Weapon") int32 GetReserveAmmo() const { return ReserveAmmo; }
 protected:
     virtual void BeginPlay() override;
+    virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 private:
     UPROPERTY(EditDefaultsOnly, Category="Weapon|Stats") float Damage = 28.0f;
     UPROPERTY(EditDefaultsOnly, Category="Weapon|Stats") float RoundsPerMinute = 540.0f;
