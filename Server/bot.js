@@ -21,7 +21,7 @@ export function startTelegramBot() {
 
   if (!appUrl) throw new Error('WEB_APP_URL is required (the public HTTPS URL of the Mini App).');
   const parsed = new URL(appUrl);
-  if (parsed.protocol !== 'https:' && process.env.NODE_ENV === 'production') {
+  if (parsed.protocol !== 'https:' && process.env.DEMO_MODE !== 'true') {
     throw new Error('WEB_APP_URL must use HTTPS in production.');
   }
 
