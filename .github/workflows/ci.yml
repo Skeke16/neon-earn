@@ -1,0 +1,48 @@
+name: Validate NEON EARN
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install server dependencies
+        working-directory: Server
+        run: npm install --no-audit --no-fund
+      - name: Check JavaScript syntax
+        run: |
+          node --check Server/index.js
+          node --check Server/bot.js
+          node --check public/app.js
+          node --check public/admin.js
+      - name: Smoke test Express API and static frontend
+        run: |
+          cd Server
+          DEMO_MODE=true PORT=3100 DATABASE_PATH=/tmp/neon-earn-ci.sqlite node index.js > /tmp/neon-earn-ci.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:3100/api/health > /tmp/neon-earn-health.json; then
+              break
+            fi
+            sleep 1
+          done
+          grep -q '"ok":true' /tmp/neon-earn-health.json
+          curl -fsS http://127.0.0.1:3100/ | grep -q 'NEON EARN'
+          curl -fsS -H 'x-demo-user: local-preview' http://127.0.0.1:3100/api/me | grep -q '"firstName":"Demo"'
+          curl -fsS -H 'x-demo-user: local-preview' http://127.0.0.1:3100/api/tasks | grep -q 'Explore the campaign'
+      - name: Install Vite client dependencies
+        working-directory: client
+        run: npm install --no-audit --no-fund
+      - name: Build React/Vite client
+        working-directory: client
+        run: npm run build
