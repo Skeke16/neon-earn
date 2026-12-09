@@ -63,7 +63,7 @@
           <form id="deposit-form">
             <label for="deposit-amount">Сумма перевода, USDT</label><input id="deposit-amount" type="number" min="0.01" step="0.01" required placeholder="Например, 10.00">
             <label for="deposit-txid">TXID транзакции</label><input id="deposit-txid" type="text" minlength="64" maxlength="64" required placeholder="64 символа TXID">
-            <p class="form-hint">Зачисление будет доступно после подключения постоянной базы данных и Bybit API. Не отправляй средства, пока сайт не подтвердит готовность пополнений.</p>
+            <p class="form-hint">После отправки заявки администратор вручную проверит TXID и поступление в Bybit. Деньги зачисляются только после его подтверждения. Не отправляй средства, пока администратор не подтвердит готовность принимать платежи.</p>
             <button class="btn btn-primary full" type="submit">Проверить депозит</button>
           </form>
           <p id="deposit-status" class="form-hint" role="status"></p>
