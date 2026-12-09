@@ -1,0 +1,24 @@
+name: Iron Frontier 3D validation
+
+on:
+  push:
+    branches: [iron-frontier-3d]
+    paths:
+      - 'iron-frontier-3d/**'
+      - '.github/workflows/iron-frontier-3d-check.yml'
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -O godot.zip
+          unzip -q godot.zip -d godot-bin
+          chmod +x godot-bin/Godot_v4.3-stable_linux.x86_64
+      - name: Import and validate project
+        run: |
+          godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --path iron-frontier-3d --editor --quit
+          godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --path iron-frontier-3d --quit-after 5
