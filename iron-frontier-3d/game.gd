@@ -203,10 +203,6 @@ func _make_soldier(parent: Node3D, hostile := false) -> void:
 		parent.add_child(leg)
 		_detail_box(parent, Vector3(side*0.20,0.12,-0.045), Vector3(0.29,0.22,0.43), armor)
 		_detail_box(parent, Vector3(side*0.43,1.28,-0.015), Vector3(0.20,0.42,0.22), fabric)
-	_detail_box(parent, Vector3(0.38,1.34,-0.28), Vector3(0.14,0.14,0.72), Color(0.055,0.065,0.06))
-	_detail_box(parent, Vector3(0.38,1.34,-0.70), Vector3(0.07,0.07,0.34), Color(0.025,0.03,0.028))
-	_detail_box(parent, Vector3(0.38,1.20,-0.28), Vector3(0.09,0.26,0.15), Color(0.09,0.10,0.085))
-	_detail_box(parent, Vector3(0.38,1.46,-0.27), Vector3(0.10,0.08,0.18), Color(0.025,0.03,0.028))
 
 
 func _build_city_landmarks() -> void:
@@ -252,8 +248,9 @@ func _build_city_landmarks() -> void:
 func _build_weapon_viewmodel() -> void:
 	var weapon := Node3D.new()
 	weapon.name = "RifleViewModel"
-	weapon.position = Vector3(0.34,-0.28,-0.62)
-	camera.add_child(weapon)
+	weapon.position = Vector3(0.36,1.35,-0.20)
+	weapon.rotation.y = PI * 0.5
+	player.add_child(weapon)
 	var imported_rifle := _load_embedded_glb("assault_rifle")
 	if imported_rifle:
 		imported_rifle.name = "DetailedAssaultRifle"
@@ -270,14 +267,14 @@ func _build_weapon_viewmodel() -> void:
 	flash.light_color = Color(1.0,0.62,0.22)
 	flash.light_energy = 0.0
 	flash.omni_range = 5.0
-	flash.position = Vector3(0,0,-0.72)
+	flash.position = Vector3(0.82,0,0)
 	weapon.add_child(flash)
 	weapon.set_meta("flash", flash)
 
 func _muzzle_flash() -> void:
 	if not is_instance_valid(camera):
 		return
-	var weapon := camera.get_node_or_null("RifleViewModel") as Node3D
+	var weapon := player.get_node_or_null("RifleViewModel") as Node3D
 	if weapon == null:
 		return
 	var flash := weapon.get_meta("flash") as OmniLight3D
@@ -287,10 +284,10 @@ func _muzzle_flash() -> void:
 			if is_instance_valid(flash):
 				flash.light_energy = 0.0
 		)
-	weapon.position.z = -0.54
+	weapon.position.z = -0.27
 	get_tree().create_timer(0.075).timeout.connect(func():
 		if is_instance_valid(weapon):
-			weapon.position.z = -0.62
+			weapon.position.z = -0.20
 	)
 
 func _build_player() -> void:
