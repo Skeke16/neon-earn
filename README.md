@@ -5,13 +5,12 @@ Telegram Mini App with a responsive interface, Express API, SQLite wallet, task 
 ## Project structure
 - `Server/` — Express API, Telegram bot, SQLite database and server dependencies.
 - `public/` — production Mini App and admin panel served by Express.
-- `client/` and `src/` — optional React/Vite development build. Production hosting serves `public/`; the Vite build is separate.
+- `client/` and `src/` — optional React/Vite development build.
 
 ## Requirements
 - Node.js 20 or newer
 - A Telegram bot created with @BotFather
 - An HTTPS URL for the deployed Mini App
-- A persistent disk for the SQLite database
 
 ## Local demo
 From the repository root:
@@ -23,42 +22,47 @@ cp .env.example .env
 npm start
 ```
 
-For a local browser preview only, leave `DEMO_MODE=true` and open `http://localhost:3001/`. Demo mode creates sample tasks and accepts a local preview identity. **Never enable demo mode on a public deployment.**
+For a local browser preview only, leave `DEMO_MODE=true` and open `http://localhost:3001/`. Demo mode creates sample tasks and accepts a local preview identity. Never enable demo mode on a public deployment.
 
-## Production setup
+## Free Render test deployment
 
-1. Create a bot with @BotFather and copy its token into `BOT_TOKEN`.
-2. Deploy the service using the Render settings below.
-3. Set `WEB_APP_URL` to the final HTTPS URL, for example `https://your-service.onrender.com`.
-4. Set `ADMIN_KEY` to a long random secret of at least 32 characters.
-5. Send `/id` to the bot to see your numeric Telegram ID, then set that value as `ADMIN_TELEGRAM_ID`. The bot sends new task-submission and withdrawal notifications to this account.
-6. Set `DEMO_MODE=false`.
-7. After deployment, send `/start` to the bot. It replies with an Open App button. The server also configures the persistent bot menu button to open the Mini App.
-8. Open `/admin` on the deployed domain and sign in with `ADMIN_KEY`. Use `/admin` in the bot to get the admin-panel URL (only the configured admin Telegram ID can use this command).
+The repository includes a Render Blueprint in `render.yaml` configured for the **Free** web-service plan.
 
-The bot uses long polling and runs alongside the Express service. Do not run a second copy of this bot with the same token or configure a competing webhook while this service is polling.
+1. Open [Render Blueprint](https://render.com/deploy) and connect `Skeke16/neon-earn`.
+2. Confirm the service plan is **Free**.
+3. Enter `BOT_TOKEN` from @BotFather. Never commit it or send it in chat.
+4. Create the Blueprint and wait for deployment.
+5. Open your bot in Telegram, send `/start`, and tap **Открыть NEON EARN**.
 
-## Render deployment
+Render automatically supplies the public hostname and generates `ADMIN_KEY`. To open `/admin`, copy the generated `ADMIN_KEY` from the Render service's Environment settings; do not share it.
 
-Create a Node Web Service connected to this repository:
+### Free-plan limitations
 
-- **Root Directory:** leave blank (repository root)
-- **Build Command:** `cd Server && npm install`
-- **Start Command:** `cd Server && npm start`
-- **Health Check Path:** `/api/health`
+- The service sleeps after 15 minutes without inbound traffic and may take about a minute to wake.
+- The filesystem is ephemeral. SQLite data (users, tasks, balances, submissions and withdrawals) may be lost on restart, sleep or redeploy.
+- The Telegram bot uses long polling in the same service, so it cannot respond while the service is asleep.
+- Use this deployment only for testing. Do not handle real deposits, promise real earnings, or rely on stored balances or withdrawal requests.
+- Before a real launch, move to paid compute with persistent storage or migrate to a suitable persistent database.
 
-The Root Directory must remain blank because the Express server serves the sibling repository-root `public/` directory.
+### Optional admin notifications
 
-Add these environment variables:
+1. Send `/id` to your bot and copy your numeric Telegram ID.
+2. Add `ADMIN_TELEGRAM_ID` in Render → service → Environment.
+3. Save and wait for redeployment, then send `/start` to the bot from your admin account.
 
-- `BOT_TOKEN` — token from BotFather.
-- `WEB_APP_URL` — full public HTTPS URL of this Mini App.
-- `ADMIN_KEY` — random secret, minimum 32 characters.
-- `ADMIN_TELEGRAM_ID` — numeric Telegram ID that receives admin alerts.
-- `DEMO_MODE` — `false`.
-- `DATABASE_PATH` — `/var/data/neon-earn.sqlite`.
+Without `ADMIN_TELEGRAM_ID`, the Mini App and admin panel still run, but admin notifications and the bot's `/admin` shortcut are disabled.
 
-Attach a Render persistent disk mounted at `/var/data`. Without persistent storage, SQLite data may be lost when the service is replaced or redeployed. Leave `WEB_ORIGIN` unset for the production same-origin frontend. If using the separate Vite dev server, set it to a comma-separated list of allowed development origins, such as `http://localhost:5173,http://localhost:4173`.
+## Manual Render setup
+
+- Runtime: Node
+- Root Directory: leave blank (repository root)
+- Build Command: `cd Server && npm install --no-audit --no-fund`
+- Start Command: `cd Server && npm start`
+- Health Check Path: `/api/health`
+- Plan: **Free**
+- Environment variables: `BOT_TOKEN`, `ADMIN_KEY` (at least 32 characters), `DATABASE_PATH=/tmp/neon-earn.sqlite`, `DEMO_MODE=false`
+
+Do not set Root Directory to `Server`: Express serves the sibling repository-root `public/` directory.
 
 ## App URLs
 
@@ -66,16 +70,16 @@ Attach a Render persistent disk mounted at `/var/data`. Without persistent stora
 - Admin panel: `https://YOUR-SERVICE.onrender.com/admin`
 - Health check: `https://YOUR-SERVICE.onrender.com/api/health`
 
-The bot configures the menu button automatically after startup. To enable the prominent Main Mini App profile button, configure the same HTTPS URL in @BotFather's Mini App settings. Users must open the app through Telegram so the server can verify Telegram's signed `initData`. A separate browser login has not been implemented.
+The bot configures its menu button automatically. To enable the prominent Main Mini App profile button, configure the same HTTPS URL in @BotFather's Mini App settings. Users must open the app through Telegram so the server can verify signed `initData`; a separate browser login has not been implemented.
 
 ## How the app works
 
-- Users open tasks, submit proof and wait for administrator review.
-- Approved tasks credit the user's wallet and create a ledger entry.
+- Users submit task proof and wait for administrator review.
+- Approved tasks credit the wallet and create a ledger entry.
 - Rejected submissions can be corrected and submitted again.
 - Withdrawal requests reserve available balance and appear in the admin panel.
-- Admin approval deducts the balance and records the debit. **The actual payout is still manual**; approval does not transfer funds automatically.
-- Admin notifications are sent only when `ADMIN_TELEGRAM_ID` is configured and that account can receive bot messages. The admin should start the bot once.
+- Admin approval records a debit. **The actual payout is manual**; approval does not transfer funds automatically.
+- Admin notifications require `ADMIN_TELEGRAM_ID` and that account must start the bot.
 
 ## Optional React/Vite development app
 
@@ -89,11 +93,10 @@ npm run dev
 
 The Vite app is a separate development client. It calls the API at `http://localhost:3001` by default. Configure `VITE_API_URL` if needed and set `WEB_ORIGIN` in the server environment to allow the Vite origin. Build with `npm run build`; output is `client/dist/`, not the production `public/` directory.
 
-## Production checklist
+## Safety checklist
 
-- Keep `DEMO_MODE=false`.
+- Keep `DEMO_MODE=false` on the public service.
 - Never commit `.env` or expose `BOT_TOKEN` / `ADMIN_KEY`.
-- Keep the persistent disk attached and back up the SQLite database.
-- Replace any demo/test campaigns with real campaigns for which you have authorization.
-- Withdrawal processing is manual until a real payout provider and its verified API integration are added.
+- Replace demo/test campaigns with authorized campaigns.
+- Withdrawal processing is manual until a real payout provider is integrated.
 - Before public launch, add legal/privacy disclosures, support contact, monitoring, backups, anti-fraud review and a payment-provider integration appropriate to your jurisdiction. This starter project has not undergone an independent security or financial audit.
