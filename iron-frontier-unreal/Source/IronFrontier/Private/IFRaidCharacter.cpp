@@ -43,6 +43,7 @@ void AIFRaidCharacter::BeginPlay()
     Super::BeginPlay();
     Health = MaxHealth;
     MedkitsRemaining = FMath::Max(0, StartingMedkits);
+    if (RaidInventory) RaidInventory->SetCarryCapacity(BackpackCapacity);
 }
 
 void AIFRaidCharacter::ReceiveRaidDamage(float Amount)
@@ -55,11 +56,18 @@ void AIFRaidCharacter::ReceiveRaidDamage(float Amount)
         ArmorDurability = FMath::Max(0.0f, ArmorDurability - Absorbed);
         RemainingDamage -= Absorbed;
     }
+    if (HelmetDurability > 0.0f)
+    {
+        const float HelmetAbsorbed = FMath::Min(HelmetDurability, RemainingDamage * 0.25f);
+        HelmetDurability = FMath::Max(0.0f, HelmetDurability - HelmetAbsorbed);
+        RemainingDamage -= HelmetAbsorbed;
+    }
     Health = FMath::Max(0.0f, Health - RemainingDamage);
     if (Health > 0.0f) return;
     bIsEliminated = true;
     if (RaidInventory) RaidInventory->LoseCarriedScrap();
     ArmorDurability = 0.0f;
+    HelmetDurability = 0.0f;
     GetCharacterMovement()->DisableMovement();
     if (Cast<APlayerController>(Controller))
         GetWorldTimerManager().SetTimer(RespawnTimer, this, &AIFRaidCharacter::RespawnAfterDelay, 4.0f, false);
@@ -97,6 +105,33 @@ void AIFRaidCharacter::EquipFieldArmorInput()
     EquipFieldArmor();
 }
 
+bool AIFRaidCharacter::EquipFieldHelmet()
+{
+    if (bIsEliminated || !RaidInventory || HelmetDurability > 0.0f) return false;
+    if (!RaidInventory->ConsumeRaidParts(2)) return false;
+    HelmetDurability = FieldHelmetDurability;
+    return true;
+}
+
+bool AIFRaidCharacter::EquipFieldBackpack()
+{
+    if (bIsEliminated || !RaidInventory || BackpackCapacity >= UpgradedBackpackCapacity) return false;
+    if (!RaidInventory->ConsumeRaidParts(4)) return false;
+    BackpackCapacity = UpgradedBackpackCapacity;
+    RaidInventory->SetCarryCapacity(BackpackCapacity);
+    return true;
+}
+
+void AIFRaidCharacter::EquipFieldHelmetInput()
+{
+    EquipFieldHelmet();
+}
+
+void AIFRaidCharacter::EquipFieldBackpackInput()
+{
+    EquipFieldBackpack();
+}
+
 void AIFRaidCharacter::SelectPrimaryWeapon()
 {
     if (!bIsEliminated && WeaponComponent) WeaponComponent->SwitchWeapon(0);
@@ -129,6 +164,8 @@ void AIFRaidCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
     PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &AIFRaidCharacter::Interact);
     PlayerInputComponent->BindAction("UseMedkit", IE_Pressed, this, &AIFRaidCharacter::UseMedkitInput);
     PlayerInputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AIFRaidCharacter::EquipFieldArmorInput);
+    PlayerInputComponent->BindKey(EKeys::Five, IE_Pressed, this, &AIFRaidCharacter::EquipFieldHelmetInput);
+    PlayerInputComponent->BindKey(EKeys::Four, IE_Pressed, this, &AIFRaidCharacter::EquipFieldBackpackInput);
 }
 void AIFRaidCharacter::MoveForward(float Value)
 {
