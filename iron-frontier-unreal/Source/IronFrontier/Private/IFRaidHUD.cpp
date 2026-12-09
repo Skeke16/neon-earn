@@ -14,13 +14,21 @@ void AIFRaidHUD::DrawHUD()
     if (!Character || !Canvas || !GEngine) return;
 
     const float X = 36.0f;
-    float Y = Canvas->ClipY - 170.0f;
+    float Y = Canvas->ClipY - 190.0f;
     const float LineHeight = 28.0f;
     const auto DrawLine = [this, X, &Y, LineHeight](const FString& Text)
     {
         Canvas->DrawText(GEngine->GetSmallFont(), Text, X, Y, 1.35f, 1.35f);
         Y += LineHeight;
     };
+
+    const UIFRaidInventoryComponent* Inventory = Character->GetRaidInventory();
+    if (Inventory && !Inventory->IsRaidActive())
+    {
+        DrawLine(TEXT("RAID COMPLETE  //  LOOT SECURED"));
+        DrawLine(FString::Printf(TEXT("STASH  %d SCRAP"), Inventory->GetStashScrap()));
+        return;
+    }
 
     const float HealthRatio = Character->GetRaidMaxHealth() > 0.0f
         ? FMath::Clamp(Character->GetRaidHealth() / Character->GetRaidMaxHealth(), 0.0f, 1.0f) : 0.0f;
@@ -33,7 +41,7 @@ void AIFRaidHUD::DrawHUD()
     DrawLine(FString::Printf(TEXT("MEDKITS  %d  [H USE]"), Character->GetMedkitsRemaining()));
     if (const UIFWeaponComponent* Weapon = Character->GetRaidWeapon())
         DrawLine(FString::Printf(TEXT("AMMO  %d / %d"), Weapon->GetAmmoInMagazine(), Weapon->GetReserveAmmo()));
-    if (const UIFRaidInventoryComponent* Inventory = Character->GetRaidInventory())
+    if (Inventory)
     {
         DrawLine(FString::Printf(TEXT("RAID SCRAP  %d"), Inventory->GetCarriedScrap()));
         DrawLine(FString::Printf(TEXT("STASH  %d"), Inventory->GetStashScrap()));
