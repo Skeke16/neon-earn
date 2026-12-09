@@ -71,7 +71,7 @@ export function startTelegramBot(app) {
     if (!app) throw new Error('Express app is required when Telegram webhook mode is enabled.');
     app.use('/telegram/webhook', webhookCallback(bot, 'express', { secretToken: webhookSecret }));
     const webhookUrl = appUrl.replace(/\/$/, '') + '/telegram/webhook';
-    bot.api.setWebhook(webhookUrl, { secret_token: webhookSecret, drop_pending_updates: true })
+    bot.api.setWebhook(webhookUrl, { secret_token: webhookSecret })
       .then(() => console.log('Telegram bot webhook configured at ' + webhookUrl))
       .catch((error) => console.error('Could not configure Telegram webhook:', error));
   } else {
