@@ -4,11 +4,13 @@
 #include "IFRaidInventoryComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
+#include "GameFramework/PlayerController.h"
 
 void AIFRaidHUD::DrawHUD()
 {
     Super::DrawHUD();
-    const AIFRaidCharacter* Character = Cast<AIFRaidCharacter>(GetOwningPawn());
+    const APlayerController* PlayerController = GetOwningPlayerController();
+    const AIFRaidCharacter* Character = PlayerController ? Cast<AIFRaidCharacter>(PlayerController->GetPawn()) : nullptr;
     if (!Character || !Canvas || !GEngine) return;
 
     const float X = 36.0f;
