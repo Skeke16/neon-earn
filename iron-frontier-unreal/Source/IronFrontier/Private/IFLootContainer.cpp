@@ -28,6 +28,19 @@ void AIFLootContainer::SetContainerType(EIFLootContainerType NewType)
     }
 }
 
+void AIFLootContainer::SetContainerType(EIFLootContainerType NewType)
+{
+    ContainerType = NewType;
+    switch (ContainerType)
+    {
+    case EIFLootContainerType::Medical: SetActorScale3D(FVector(0.65f, 0.65f, 0.8f)); break;
+    case EIFLootContainerType::Technical: SetActorScale3D(FVector(1.0f, 0.8f, 0.65f)); break;
+    case EIFLootContainerType::Secure: SetActorScale3D(FVector(0.75f, 0.75f, 0.75f)); break;
+    case EIFLootContainerType::Supply:
+    default: SetActorScale3D(FVector(0.9f, 0.7f, 0.55f)); break;
+    }
+}
+
 void AIFLootContainer::Interact_Implementation(AIFRaidCharacter* Character)
 {
     if (!Character || bIsOpened) return;
