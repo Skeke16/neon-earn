@@ -4,6 +4,7 @@ const WORLD_SIZE := 72.0
 const ENEMY_COUNT := 8
 var player: CharacterBody3D
 var camera: Camera3D
+var camera_pivot: Node3D
 var yaw := 0.0
 var pitch := -0.18
 var move_touch := Vector2.ZERO
@@ -160,14 +161,14 @@ func _build_player() -> void:
 	shape.position.y = 0.95
 	player.add_child(shape)
 	_make_soldier(player)
-	var pivot := Node3D.new()
-	pivot.position = Vector3(0, 1.55, 0)
+	camera_pivot = Node3D.new()
+	camera_pivot.position = Vector3(0, 1.55, 0)
 	pivot.rotation.y = yaw
-	player.add_child(pivot)
+	player.add_child(camera_pivot)
 	var spring := SpringArm3D.new()
 	spring.spring_length = 5.2
 	spring.margin = 0.2
-	pivot.add_child(spring)
+	camera_pivot.add_child(spring)
 	camera = Camera3D.new()
 	camera.current = true
 	camera.fov = 75
@@ -325,9 +326,8 @@ func _input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _update_camera_rotation() -> void:
-	if player and player.get_child_count() > 2:
-		var pivot := player.get_child(2) as Node3D
-		pivot.rotation = Vector3(pitch, yaw, 0)
+	if is_instance_valid(camera_pivot):
+		camera_pivot.rotation = Vector3(pitch, yaw, 0)
 
 func _physics_process(delta: float) -> void:
 	if raid_over or not is_instance_valid(player):
