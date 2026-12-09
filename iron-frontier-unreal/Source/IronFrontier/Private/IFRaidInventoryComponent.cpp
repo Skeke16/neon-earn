@@ -1,20 +1,12 @@
 #include "IFRaidInventoryComponent.h"
 #include "Kismet/GameplayStatics.h"
-#include "GameFramework/SaveGame.h"
+#include "IFStashSaveGame.h"
 
 namespace
 {
     const TCHAR* IFStashSlot = TEXT("IF_PlayerStash");
     const int32 IFStashUser = 0;
 }
-
-UCLASS()
-class UIFStashSave : public USaveGame
-{
-    GENERATED_BODY()
-public:
-    UPROPERTY() int32 Scrap = 0;
-};
 
 UIFRaidInventoryComponent::UIFRaidInventoryComponent()
 {
@@ -42,12 +34,12 @@ bool UIFRaidInventoryComponent::ExtractRaid()
 void UIFRaidInventoryComponent::LoadStash()
 {
     if (!UGameplayStatics::DoesSaveGameExist(IFStashSlot, IFStashUser)) return;
-    UIFStashSave* Save = Cast<UIFStashSave>(UGameplayStatics::LoadGameFromSlot(IFStashSlot, IFStashUser));
+    UIFStashSaveGame* Save = Cast<UIFStashSave>(UGameplayStatics::LoadGameFromSlot(IFStashSlot, IFStashUser));
     if (Save) StashScrap = FMath::Max(0, Save->Scrap);
 }
 void UIFRaidInventoryComponent::SaveStash() const
 {
-    UIFStashSave* Save = Cast<UIFStashSave>(UGameplayStatics::CreateSaveGameObject(UIFStashSave::StaticClass()));
+    UIFStashSave* Save = Cast<UIFStashSave>(UGameplayStatics::CreateSaveGameObject(UIFStashSaveGame::StaticClass()));
     if (!Save) return;
     Save->Scrap = StashScrap;
     UGameplayStatics::SaveGameToSlot(Save, IFStashSlot, IFStashUser);
