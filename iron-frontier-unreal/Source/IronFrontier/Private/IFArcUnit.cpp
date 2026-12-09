@@ -10,6 +10,8 @@ AIFArcUnit::AIFArcUnit()
 {
     PrimaryActorTick.bCanEverTick = true;
     GetCharacterMovement()->MaxWalkSpeed = 300.0f;
+    GetCharacterMovement()->bOrientRotationToMovement = true;
+    GetCharacterMovement()->RotationRate = FRotator(0.0f, 360.0f, 0.0f);
     BlockoutBody = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BlockoutBody"));
     BlockoutBody->SetupAttachment(GetRootComponent());
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -46,15 +48,34 @@ void AIFArcUnit::Tick(float DeltaSeconds)
 void AIFArcUnit::UpdateTargeting()
 {
     APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-    if (!Player || CurrentHealth <= 0.0f) return;
-    const float Distance = FVector::Dist(GetActorLocation(), Player->GetActorLocation());
-    if (Distance > DetectionRange) { CurrentTarget.Reset(); return; }
-    CurrentTarget = Player;
-    if (Distance <= AttackRange && AttackCooldown <= 0.0f)
+    AIFRaidCharacter* RaidPlayer = Cast<AIFRaidCharacter>(Player);
+    if (!RaidPlayer || RaidPlayer->GetRaidHealth() <= 0.0f || CurrentHealth <= 0.0f)
     {
-        if (AIFRaidCharacter* RaidCharacter = Cast<AIFRaidCharacter>(Player))
+        GetCharacterMovement()->StopMovementImmediately();
+        CurrentTarget.Reset();
+        return;
+    }
+
+    const FVector ToPlayer = Player->GetActorLocation() - GetActorLocation();
+    const float Distance = ToPlayer.Size();
+    if (Distance > DetectionRange)
+    {
+        CurrentTarget.Reset();
+        GetCharacterMovement()->StopMovementImmediately();
+        return;
+    }
+
+    CurrentTarget = Player;
+    if (Distance > AttackRange * 0.8f)
+    {
+        AddMovementInput(ToPlayer.GetSafeNormal(), 1.0f);
+    }
+    else
+    {
+        GetCharacterMovement()->StopMovementImmediately();
+        if (AttackCooldown <= 0.0f)
         {
-            RaidCharacter->ReceiveRaidDamage(AttackDamage);
+            RaidPlayer->ReceiveRaidDamage(AttackDamage);
             AttackCooldown = 1.5f;
         }
     }
