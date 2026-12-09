@@ -54,6 +54,22 @@
         <div class="hero-bottom"><span class="balance-caption">Твой прогресс начинается здесь</span><button class="icon-button" id="refresh-btn" aria-label="Обновить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"/></svg></button></div>
       </section>
 
+      <section class="section" id="deposit-section">
+        <div class="section-heading"><div><span class="eyebrow">ПОПОЛНЕНИЕ USDT</span><h2>Пополнить баланс</h2></div><span class="min-pill">TRC20</span></div>
+        <div class="panel form-panel">
+          <p class="form-hint">Общий адрес Bybit для пополнений:</p>
+          <p><strong id="deposit-address">TR2HurMCrVHwvHVwVSYSEQ94oA76ojrnU5</strong></p>
+          <button class="btn btn-secondary" type="button" id="copy-deposit-address">Скопировать адрес</button>
+          <form id="deposit-form">
+            <label for="deposit-amount">Сумма перевода, USDT</label><input id="deposit-amount" type="number" min="0.01" step="0.01" required placeholder="Например, 10.00">
+            <label for="deposit-txid">TXID транзакции</label><input id="deposit-txid" type="text" minlength="64" maxlength="64" required placeholder="64 символа TXID">
+            <p class="form-hint">Зачисление будет доступно после подключения постоянной базы данных и Bybit API. Не отправляй средства, пока сайт не подтвердит готовность пополнений.</p>
+            <button class="btn btn-primary full" type="submit">Проверить депозит</button>
+          </form>
+          <p id="deposit-status" class="form-hint" role="status"></p>
+        </div>
+      </section>
+
       <section class="section" id="withdraw-section">
         <div class="section-heading"><div><span class="eyebrow">ВЫВОД СРЕДСТВ</span><h2>Получить выплату</h2></div><span class="min-pill">от $5</span></div>
         <form id="withdraw-form" class="panel form-panel">
