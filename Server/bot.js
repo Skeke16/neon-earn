@@ -1,0 +1,94 @@
+import { Bot } from 'grammy';
+
+const token = process.env.BOT_TOKEN || '';
+const appUrl = process.env.WEB_APP_URL || '';
+const adminTelegramId = process.env.ADMIN_TELEGRAM_ID || '';
+
+let bot;
+
+function webAppKeyboard() {
+  return { inline_keyboard: [[{ text: 'Открыть NEON EARN', web_app: { url: appUrl } }]] };
+}
+
+export function startTelegramBot() {
+  if (!token) {
+    if (process.env.DEMO_MODE === 'true') {
+      console.warn('Telegram bot is disabled in demo mode: BOT_TOKEN is empty.');
+      return null;
+    }
+    throw new Error('BOT_TOKEN is required to start the Telegram bot.');
+  }
+
+  if (!appUrl) throw new Error('WEB_APP_URL is required (the public HTTPS URL of the Mini App).');
+  const parsed = new URL(appUrl);
+  if (parsed.protocol !== 'https:' && process.env.NODE_ENV === 'production') {
+    throw new Error('WEB_APP_URL must use HTTPS in production.');
+  }
+
+  bot = new Bot(token);
+  bot.catch((error) => console.error('Telegram bot error:', error));
+
+  bot.command('start', async (ctx) => {
+    if (ctx.chat.type !== 'private') {
+      return ctx.reply('Открой NEON EARN в личном чате с ботом.');
+    }
+    await ctx.reply(
+      'Добро пожаловать в NEON EARN!\n\nВыполняй доступные задания, отправляй подтверждения и отслеживай баланс в приложении. Вознаграждения начисляются после проверки администратором.',
+      { reply_markup: webAppKeyboard() }
+    );
+  });
+
+  bot.command('help', (ctx) => ctx.reply(
+    'Команды NEON EARN:\n/start — открыть приложение\n/help — помощь' +
+    (adminTelegramId && String(ctx.from.id) === adminTelegramId ? '\n/admin — открыть панель администратора' : '')
+  ));
+
+  bot.command('admin', async (ctx) => {
+    if (!adminTelegramId || String(ctx.from.id) !== adminTelegramId) {
+      return ctx.reply('Эта команда доступна только администратору.');
+    }
+    await ctx.reply('Панель администратора: ' + appUrl.replace(/\/$/, '') + '/admin');
+  });
+
+  bot.api.setMyCommands([
+    { command: 'start', description: 'Открыть NEON EARN' },
+    { command: 'help', description: 'Помощь' }
+  ]).catch((error) => console.error('Could not configure Telegram bot commands:', error));
+
+  bot.api.setChatMenuButton({
+    menu_button: {
+      type: 'web_app',
+      text: 'Открыть приложение',
+      web_app: { url: appUrl }
+    }
+  }).catch((error) => console.error('Could not configure Telegram Mini App menu button:', error));
+
+  bot.start({
+    onStart: (info) => console.log('Telegram bot polling as @' + info.username)
+  }).catch((error) => console.error('Telegram bot polling stopped:', error));
+
+  return bot;
+}
+
+export async function notifyAdmin(message) {
+  if (!bot || !adminTelegramId) return;
+  try {
+    await bot.api.sendMessage(adminTelegramId, message, { disable_web_page_preview: true });
+  } catch (error) {
+    console.error('Could not notify Telegram admin:', error);
+  }
+}
+
+export async function notifyUser(telegramId, message) {
+  if (!bot || !telegramId) return;
+  try {
+    await bot.api.sendMessage(String(telegramId), message, { disable_web_page_preview: true });
+  } catch (error) {
+    // Users must start the bot before it can message them.
+    console.warn('Could not notify Telegram user:', String(telegramId), error.message);
+  }
+}
+
+export function stopTelegramBot() {
+  if (bot) bot.stop();
+}
