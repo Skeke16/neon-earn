@@ -106,7 +106,8 @@ CREATE TABLE IF NOT EXISTS withdrawals (
 
 for (const [table, column, definition] of [
   ['users','advertiser_balance','REAL NOT NULL DEFAULT 0'],
-  ['tasks','campaign_id','INTEGER']
+  ['tasks','campaign_id','INTEGER'],
+  ['advertiser_campaigns','url','TEXT']
 ]) {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name);
   if (!columns.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
@@ -503,7 +504,7 @@ process.once('SIGTERM', () => shutdown('SIGTERM'));
 process.once('SIGINT', () => shutdown('SIGINT'));
 +Number(user.advertiser_balance).toFixed(2));
       db.prepare('UPDATE users SET advertiser_balance=advertiser_balance-? WHERE id=?').run(total,req.user.id);
-      const result=db.prepare('INSERT INTO advertiser_campaigns (user_id,title,description,task_type,reward,quantity,total_budget) VALUES (?,?,?,?,?,?,?)').run(req.user.id,title,description,type,reward,quantity,total);
+      const result=db.prepare('INSERT INTO advertiser_campaigns (user_id,title,description,task_type,reward,quantity,total_budget,url) VALUES (?,?,?,?,?,?,?,?)').run(req.user.id,title,description,type,reward,quantity,total,safeUrl);
       return result.lastInsertRowid;
     });
     const id=tx(); notifyAdmin('NEON EARN: новая рекламная кампания на модерацию. ID: '+id+'. '+title+'. Бюджет: (PORT, '0.0.0.0', () => {
@@ -555,7 +556,7 @@ app.post('/api/admin/advertisers/campaigns/:id/review', admin, (req,res)=>{
       if(!c) throw Error('Кампания не найдена или уже обработана');
       telegramId=db.prepare('SELECT telegram_id FROM users WHERE id=?').get(c.user_id).telegram_id;
       if(approved){
-        const task=db.prepare('INSERT INTO tasks (title,description,reward,url,campaign_id) VALUES (?,?,?,?,?)').run(c.title,c.description+' Тип задания: '+({subscribe:'Подписка',like:'Лайк',repost:'Репост',other:'Другое'}[c.task_type])+'.',c.reward,null,c.id);
+        const task=db.prepare('INSERT INTO tasks (title,description,reward,url,campaign_id) VALUES (?,?,?,?,?)').run(c.title,c.description+' Тип задания: '+({subscribe:'Подписка',like:'Лайк',repost:'Репост',other:'Другое'}[c.task_type])+'.',c.reward,c.url,c.id);
         // URL may be added to description by advertiser in campaign form; tasks have a separate URL field.
         db.prepare('UPDATE advertiser_campaigns SET status=?,task_id=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?').run('approved',task.lastInsertRowid,c.id);
       } else {
