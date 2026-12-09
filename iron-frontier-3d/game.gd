@@ -618,7 +618,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _update_camera_rotation() -> void:
 	if is_instance_valid(camera_pivot):
-		camera_pivot.rotation = Vector3(pitch, yaw, 0)
+		camera_pivot.rotation = Vector3(pitch, yaw - player.rotation.y if is_instance_valid(player) else yaw, camera_pivot.rotation.z)
 
 
 func _process(delta: float) -> void:
@@ -655,6 +655,7 @@ func _physics_process(delta: float) -> void:
 	player.move_and_slide()
 	if direction.length() > 0.1:
 		player.rotation.y = lerp_angle(player.rotation.y, atan2(-direction.x, -direction.z), delta * 10.0)
+	_update_camera_rotation()
 	_tick_enemies(delta)
 	fire_cooldown = maxf(0, fire_cooldown - delta)
 	if (fire_held or Input.is_action_pressed("fire")) and fire_cooldown <= 0:
