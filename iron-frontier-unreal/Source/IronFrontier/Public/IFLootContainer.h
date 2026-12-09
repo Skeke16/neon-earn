@@ -22,6 +22,7 @@ public:
     AIFLootContainer();
     virtual void Interact_Implementation(class AIFRaidCharacter* Character) override;
     UFUNCTION(BlueprintPure, Category="Loot") bool IsOpened() const { return bIsOpened; }
+    void SetContainerType(EIFLootContainerType NewType);
 
 protected:
     UPROPERTY(VisibleAnywhere, Category="Loot")
