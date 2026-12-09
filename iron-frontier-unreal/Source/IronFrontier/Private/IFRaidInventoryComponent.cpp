@@ -27,21 +27,31 @@ void UIFRaidInventoryComponent::SetCarryCapacity(int32 NewCapacity)
 {
     CarryCapacity = FMath::Max(1, NewCapacity);
 }
-void UIFRaidInventoryComponent::AddRaidScrap(int32 Amount)
+int32 UIFRaidInventoryComponent::AddRaidScrap(int32 Amount)
 {
-    if (bRaidActive && Amount > 0)
-    {
-        CarriedScrap += FMath::Min(Amount, FMath::Max(0, CarryCapacity - GetCurrentCarryUnits()));
-        RebuildInventorySlots();
-    }
+    if (!bRaidActive || Amount <= 0) return 0;
+    const int32 Added = FMath::Min(Amount, FMath::Max(0, CarryCapacity - GetCurrentCarryUnits()));
+    CarriedScrap += Added;
+    if (Added > 0) RebuildInventorySlots();
+    return Added;
 }
-void UIFRaidInventoryComponent::AddRaidMedkits(int32 Amount)
+int32 UIFRaidInventoryComponent::AddRaidMedkits(int32 Amount)
 {
-    if (bRaidActive && Amount > 0) { const int32 Free = FMath::Max(0, CarryCapacity - GetCurrentCarryUnits()); CarriedMedkits += FMath::Min(Amount, Free / 5); RebuildInventorySlots(); }
+    if (!bRaidActive || Amount <= 0) return 0;
+    const int32 Free = FMath::Max(0, CarryCapacity - GetCurrentCarryUnits());
+    const int32 Added = FMath::Min(Amount, Free / 5);
+    CarriedMedkits += Added;
+    if (Added > 0) RebuildInventorySlots();
+    return Added;
 }
-void UIFRaidInventoryComponent::AddRaidParts(int32 Amount)
+int32 UIFRaidInventoryComponent::AddRaidParts(int32 Amount)
 {
-    if (bRaidActive && Amount > 0) { const int32 Free = FMath::Max(0, CarryCapacity - GetCurrentCarryUnits()); CarriedParts += FMath::Min(Amount, Free / 3); RebuildInventorySlots(); }
+    if (!bRaidActive || Amount <= 0) return 0;
+    const int32 Free = FMath::Max(0, CarryCapacity - GetCurrentCarryUnits());
+    const int32 Added = FMath::Min(Amount, Free / 3);
+    CarriedParts += Added;
+    if (Added > 0) RebuildInventorySlots();
+    return Added;
 }
 bool UIFRaidInventoryComponent::ConsumeRaidParts(int32 Amount)
 {
@@ -57,9 +67,14 @@ bool UIFRaidInventoryComponent::ConsumeCarriedMedkit()
     RebuildInventorySlots();
     return true;
 }
-void UIFRaidInventoryComponent::AddRaidDataCores(int32 Amount)
+int32 UIFRaidInventoryComponent::AddRaidDataCores(int32 Amount)
 {
-    if (bRaidActive && Amount > 0) { const int32 Free = FMath::Max(0, CarryCapacity - GetCurrentCarryUnits()); CarriedDataCores += FMath::Min(Amount, Free / 10); RebuildInventorySlots(); }
+    if (!bRaidActive || Amount <= 0) return 0;
+    const int32 Free = FMath::Max(0, CarryCapacity - GetCurrentCarryUnits());
+    const int32 Added = FMath::Min(Amount, Free / 10);
+    CarriedDataCores += Added;
+    if (Added > 0) RebuildInventorySlots();
+    return Added;
 }
 void UIFRaidInventoryComponent::LoseCarriedScrap()
 {
