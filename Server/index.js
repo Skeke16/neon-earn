@@ -27,7 +27,11 @@ if (!DEMO_MODE) {
 app.set('trust proxy', 1);
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    // Разрешаем запросы с собственного домена мини-приложения даже если WEB_ORIGIN не задан.
+    // Дополнительные внешние домены по-прежнему должны быть явно перечислены в WEB_ORIGIN.
+    let appOrigin = '';
+    try { appOrigin = webAppUrl ? new URL(webAppUrl).origin : ''; } catch {}
+    if (!origin || allowedOrigins.includes(origin) || origin === appOrigin) return callback(null, true);
     return callback(new Error('Запрос с этого адреса запрещён.'));
   }
 }));
