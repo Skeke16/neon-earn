@@ -220,11 +220,21 @@ function auth(req, res, next) {
 }
 
 function admin(req, res, next) {
-  const key = req.get('x-admin-key') || '';
-  if (!process.env.ADMIN_KEY || !safeEqual(key, process.env.ADMIN_KEY)) {
-    return res.status(401).json({ error: 'Требуется авторизация администратора' });
+  try {
+    const initData = req.get('x-telegram-init-data') || '';
+    if (initData) {
+      const telegramUser = validateTelegramInitData(initData);
+      if (process.env.ADMIN_TELEGRAM_ID && String(telegramUser.id) === String(process.env.ADMIN_TELEGRAM_ID)) {
+        req.adminTelegramUser = telegramUser;
+        return next();
+      }
+    }
+  } catch (error) {
+    // Invalid or expired Telegram Web App data must not grant admin access.
   }
-  next();
+  const key = req.get('x-admin-key') || '';
+  if (process.env.ADMIN_KEY && safeEqual(key, process.env.ADMIN_KEY)) return next();
+  return res.status(401).json({ error: 'Открой админ-панель из Telegram под аккаунтом администратора.' });
 }
 
 app.get('/api/health', (_req, res) => res.json({
