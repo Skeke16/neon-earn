@@ -31,7 +31,7 @@ For a local browser preview only, leave `DEMO_MODE=true` and open `http://localh
 2. Deploy the service using the Render settings below.
 3. Set `WEB_APP_URL` to the final HTTPS URL, for example `https://your-service.onrender.com`.
 4. Set `ADMIN_KEY` to a long random secret of at least 32 characters.
-5. Set `ADMIN_TELEGRAM_ID` to the administrator's numeric Telegram user ID. The bot sends new task-submission and withdrawal notifications to this account.
+5. Send `/id` to the bot to see your numeric Telegram ID, then set that value as `ADMIN_TELEGRAM_ID`. The bot sends new task-submission and withdrawal notifications to this account.
 6. Set `DEMO_MODE=false`.
 7. After deployment, send `/start` to the bot. It replies with an Open App button. The server also configures the persistent bot menu button to open the Mini App.
 8. Open `/admin` on the deployed domain and sign in with `ADMIN_KEY`. Use `/admin` in the bot to get the admin-panel URL (only the configured admin Telegram ID can use this command).
