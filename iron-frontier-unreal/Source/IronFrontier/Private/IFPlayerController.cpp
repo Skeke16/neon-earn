@@ -71,7 +71,6 @@ void AIFPlayerController::BuildMainMenu()
         Button->AddChild(Label);
         UVerticalBoxSlot* Slot = Panel->AddChildToVerticalBox(Button);
         Slot->SetPadding(FMargin(0, 8, 0, 4));
-        Slot->SetSize(ESlateSizeRule::Automatic);
     };
 
     AddMenuRow(TEXT("PLAY  —  PvE / PvPvE"));
