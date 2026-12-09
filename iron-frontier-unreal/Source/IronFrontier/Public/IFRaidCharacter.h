@@ -12,6 +12,8 @@ public:
     UFUNCTION(BlueprintCallable, Category="Health") void ReceiveRaidDamage(float Amount);
     UFUNCTION(BlueprintPure, Category="Health") float GetRaidHealth() const { return Health; }
     UFUNCTION(BlueprintPure, Category="Health") float GetRaidMaxHealth() const { return MaxHealth; }
+    class UIFWeaponComponent* GetRaidWeapon() const { return WeaponComponent; }
+    class UIFRaidInventoryComponent* GetRaidInventory() const { return RaidInventory; }
 protected:
     virtual void BeginPlay() override;
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
