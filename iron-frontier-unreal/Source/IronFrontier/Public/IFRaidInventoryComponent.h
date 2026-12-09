@@ -9,6 +9,9 @@ class IRONFRONTIER_API UIFRaidInventoryComponent : public UActorComponent
     GENERATED_BODY()
 public:
     UIFRaidInventoryComponent();
+protected:
+    virtual void BeginPlay() override;
+private:
     UFUNCTION(BlueprintCallable, Category="Raid") void AddRaidScrap(int32 Amount);
     UFUNCTION(BlueprintCallable, Category="Raid") bool ExtractRaid();
     UFUNCTION(BlueprintPure, Category="Raid") int32 GetCarriedScrap() const { return CarriedScrap; }
