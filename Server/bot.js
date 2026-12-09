@@ -75,8 +75,8 @@ export function startTelegramBot(app) {
   bot.command('id', (ctx) => ctx.reply('Твой Telegram ID: ' + ctx.from.id));
 
   bot.command('help', (ctx) => ctx.reply(
-    'Команды NEON EARN:\\n/start — главное меню\\n/balance — мой баланс\\n/tasks — задания и выполнение\\n/stats — статистика\\n/id — мой Telegram ID\\n/help — помощь' +
-    (adminTelegramId && String(ctx.from.id) === adminTelegramId ? '\\n/admin — панель администратора' : ''),
+    'Команды NEON EARN:\n/start — главное меню\n/balance — мой баланс\n/tasks — задания и выполнение\n/stats — статистика\n/id — мой Telegram ID\n/help — помощь' +
+    (adminTelegramId && String(ctx.from.id) === adminTelegramId ? '\n/admin — панель администратора' : ''),
     { reply_markup: dashboardKeyboard() }
   ));
 
