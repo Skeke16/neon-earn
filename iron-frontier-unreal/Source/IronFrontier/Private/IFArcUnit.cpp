@@ -3,11 +3,21 @@
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/Pawn.h"
 #include "IFRaidCharacter.h"
+#include "Components/StaticMeshComponent.h"
+#include "UObject/ConstructorHelpers.h"
 
 AIFArcUnit::AIFArcUnit()
 {
     PrimaryActorTick.bCanEverTick = true;
     GetCharacterMovement()->MaxWalkSpeed = 300.0f;
+    BlockoutBody = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BlockoutBody"));
+    BlockoutBody->SetupAttachment(GetRootComponent());
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+    if (Cube.Succeeded()) BlockoutBody->SetStaticMesh(Cube.Object);
+    BlockoutBody->SetRelativeLocation(FVector(0.0f, 0.0f, 35.0f));
+    BlockoutBody->SetRelativeScale3D(FVector(0.8f, 0.8f, 1.1f));
+    BlockoutBody->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    BlockoutBody->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 }
 void AIFArcUnit::BeginPlay() { Super::BeginPlay(); }
