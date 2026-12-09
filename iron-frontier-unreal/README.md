@@ -32,6 +32,10 @@ A cinematic industrial safehouse / underground outpost, a visible operator chara
 
 This is an early Unreal migration prototype. It includes a native third-person character with keyboard/mouse movement and camera, a runtime-generated greybox industrial test yard, data-asset definitions for operator cosmetics, weapon families, weapon skins and ARC machine archetypes, an ARC enemy prototype, a basic game mode, and a runtime-built main-menu shell, and a first hitscan weapon component with magazine/reserve ammunition, fire-rate gating, reload timing and ARC damage. The weapon currently has no HUD, animation, sound, recoil, projectile types or replicated networking. The menu entries are visual placeholders and are not wired to gameplay screens yet. The greybox arena uses engine primitive geometry, not final art. The customization and ARC systems are data/code foundations only: final meshes, materials, animation, combat AI, unlock/equip UI and saving are still outstanding. No Unreal compile has been run in this environment, so source compatibility still needs editor/build validation. No Android/iOS package is claimed until an Unreal build and device test succeed.
 
+## Product quality plan
+
+See [VISUAL_AND_RETENTION_PLAN.md](VISUAL_AND_RETENTION_PLAN.md) for the art direction, raid loop, fair long-term progression, mobile performance budgets, PvPvE integrity requirements, quality gates and production roadmap. These are target requirements, not claims of implemented features.
+
 ## Next implementation milestones
 
 1. Open in Unreal Engine 5.4, generate project files, compile, and validate the character, greybox arena, menu and ARC prototype.
