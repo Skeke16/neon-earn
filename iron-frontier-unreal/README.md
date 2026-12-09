@@ -22,7 +22,7 @@ Implemented in the Unreal branch:
 - Raid inventory tracks scrap, medkits, technical parts, and data cores separately; all four categories transfer to the local SaveGame stash only after extraction and are lost on elimination.
 - HUD includes a 12-slot raid inventory panel with resource stacks and carried/stash totals.
 - Equipment prototypes: field vest (3 parts, 60 durability, absorbs up to 50% of incoming damage), field helmet (2 parts, 35 durability, absorbs up to 25% of remaining damage), and upgraded backpack (4 parts, increases carry capacity from 80 to 140 units). Keys 3/5/4 equip these items. Helmet and vest are lost on elimination; backpack capacity currently resets with a new character.
-- Carry weight is now enforced: scrap weighs 1 unit, medkits 5, mechanical parts 3, and data cores 10. Pickups are limited by equipped backpack capacity.
+- Carry weight is now enforced: scrap weighs 1 unit, medkits 5, mechanical parts 3, and data cores 10. Pickups and containers remain available when the bag is full; the player can free space before collecting them. Loot additions report accepted amounts so full bags do not consume world pickups.
 - Local SaveGame-backed stash; carried scrap transfers only after extraction.
 - Six-second extraction countdown; leaving the extraction radius or player elimination cancels the countdown.
 - Extraction completion feedback in the HUD, with the secured stash total.
