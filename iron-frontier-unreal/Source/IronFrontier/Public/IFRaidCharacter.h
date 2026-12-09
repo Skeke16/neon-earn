@@ -11,8 +11,10 @@ class IRONFRONTIER_API AIFRaidCharacter : public ACharacter
 public:
     AIFRaidCharacter();
     UFUNCTION(BlueprintCallable, Category="Health") void ReceiveRaidDamage(float Amount);
+    UFUNCTION(BlueprintCallable, Category="Health") bool UseMedkit();
     UFUNCTION(BlueprintPure, Category="Health") float GetRaidHealth() const { return Health; }
     UFUNCTION(BlueprintPure, Category="Health") float GetRaidMaxHealth() const { return MaxHealth; }
+    UFUNCTION(BlueprintPure, Category="Health") int32 GetMedkitsRemaining() const { return MedkitsRemaining; }
     class UIFWeaponComponent* GetRaidWeapon() const { return WeaponComponent; }
     class UIFRaidInventoryComponent* GetRaidInventory() const { return RaidInventory; }
 protected:
@@ -25,6 +27,9 @@ private:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Raid", meta=(AllowPrivateAccess="true")) class UIFRaidInventoryComponent* RaidInventory;
     UPROPERTY(EditDefaultsOnly, Category="Health") float MaxHealth = 100.0f;
     UPROPERTY(VisibleAnywhere, Category="Health") float Health = 100.0f;
+    UPROPERTY(EditDefaultsOnly, Category="Health") int32 StartingMedkits = 2;
+    UPROPERTY(VisibleAnywhere, Category="Health") int32 MedkitsRemaining = 2;
+    UPROPERTY(EditDefaultsOnly, Category="Health") float MedkitHealAmount = 45.0f;
     bool bIsEliminated = false;
     FTimerHandle RespawnTimer;
     void RespawnAfterDelay();
