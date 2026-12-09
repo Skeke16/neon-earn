@@ -56,14 +56,14 @@ function renderAdvertiser() {
     : '<p class="empty">Заявок на пополнение пока нет.</p>';
   $('campaign-history').innerHTML = (a.campaigns || []).length
     ? '<div class="history-title">Мои кампании</div>' + a.campaigns.map(x =>
-      '<article class="task-card"><div class="task-top"><div><h3>' + escapeHtml(x.title) + '</h3><p>' + (labels[x.taskType] || 'Другое действие') + ' · ' + x.paidCount + '/' + x.quantity + ' выполнено</p></div><span class="reward">$' + money(x.totalBudget) + '</span></div><p class="task-status ' + escapeHtml(x.status) + '">' + (labels[x.status] || 'Неизвестный статус') + '</p></article>').join('')
+      '<article class="task-card"><div class="task-top"><div><h3>' + escapeHtml(x.title) + '</h3><p>' + (labels[x.taskType] || 'Другое действие') + ' · ' + x.paidCount + '/' + x.quantity + ' выполнено</p><p class="muted">Бюджет заданий $' + money(x.totalBudget) + ' · комиссия 15% $' + money(x.platformFee || 0) + '</p></div><span class="reward">Всего $' + money(x.chargedTotal ?? x.totalBudget) + '</span></div><p class="task-status ' + escapeHtml(x.status) + '">' + (labels[x.status] || 'Неизвестный статус') + '</p></article>').join('')
     : '<p class="empty">Рекламных кампаний пока нет.</p>';
 }
 
 function updateCampaignTotal() {
   const reward = Number($('campaign-reward').value) || 0;
   const quantity = Number($('campaign-quantity').value) || 0;
-  $('campaign-total').textContent = 'Общий бюджет: $' + money(reward * quantity);
+  const budget=Math.round(reward*quantity*100)/100; const fee=Math.round(budget*0.15*100)/100; $('campaign-total').textContent='Бюджет заданий: $'+money(budget)+' · комиссия 15%: $'+money(fee)+' · всего: $'+money(budget+fee);
 }
 $('campaign-reward').addEventListener('input', updateCampaignTotal);
 $('campaign-quantity').addEventListener('input', updateCampaignTotal);
@@ -78,7 +78,7 @@ function renderLedger(items) {
 function renderWithdrawals(items) {
   const labels = { pending:'На проверке', approved:'Одобрена · ожидает выплаты', paid:'Выплачена', rejected:'Отклонена' };
   $('withdrawals-list').innerHTML = items.length ? items.map(item =>
-    '<div class="history-row"><div class="history-main"><strong>$' + money(item.amount) + ' · ' + escapeHtml(item.method) +
+    '<div class="history-row"><div class="history-main"><strong>$' + money(item.amount) + ' · комиссия $' + money(item.fee) + ' · к выплате $' + money(item.netAmount ?? item.amount) + ' · ' + escapeHtml(item.method) +
     '</strong><small>' + escapeHtml(new Date(item.createdAt).toLocaleString('ru-RU')) +
     (item.note ? ' · ' + escapeHtml(item.note) : '') + '</small></div><span class="task-status ' +
     escapeHtml(item.status) + '">' + (labels[item.status] || 'Неизвестный статус') + '</span></div>').join('')
@@ -141,7 +141,7 @@ $('withdraw-form').addEventListener('submit', async event => {
   const form = event.currentTarget;
   const button = form.querySelector('[type="submit"]');
   const payload = { amount:Number($('withdraw-amount').value), method:$('withdraw-method').value, details:$('withdraw-details').value.trim() };
-  if (!Number.isFinite(payload.amount) || payload.amount < 5) return showToast('Минимальная сумма вывода — $5.00.');
+  if (!Number.isFinite(payload.amount) || payload.amount < 5) return showToast('Минимальная сумма вывода — $5.00.'); const feePreview=Math.round(payload.amount*0.10*100)/100; const netPreview=Math.round((payload.amount-feePreview)*100)/100; if(!confirm('Вывод $'+money(payload.amount)+' | комиссия NEON EARN 10%: $'+money(feePreview)+' | к выплате: $'+money(netPreview)+'. Продолжить?')) return;
   button.disabled = true;
   try {
     const result = await api('/api/withdrawals', { method:'POST', body:JSON.stringify(payload) });
