@@ -24,7 +24,8 @@ function dashboardKeyboard() {
         { text: '💰 Мой баланс', web_app: { url: appLink('home') } },
         { text: '📊 Моя статистика', web_app: { url: appLink('stats-section') } }
       ],
-      [{ text: '🎯 Задания и выполнение', web_app: { url: appLink('tasks-section') } }]
+      [{ text: '🎯 Задания и выполнение', web_app: { url: appLink('tasks-section') } }],
+      [{ text: '🆘 Поддержка', url: 'https://t.me/AD9392' }]
     ]
   };
 }
