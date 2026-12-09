@@ -197,7 +197,8 @@ function tabFromHash() {
   if (hash === '#tasks-section') return 'tasks';
   if (hash === '#withdraw-section' || hash === '#balance-section') return 'balance';
   if (hash === '#history-section') return 'history';
-  if (hash === '#advertiser-section') return 'advertiser';\n  if (hash === '#support-section') return 'support';
+  if (hash === '#advertiser-section') return 'advertiser';\n  
+  if (hash === '#support-section') return 'support';
   return 'home';
 }
 document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('click', event => {
