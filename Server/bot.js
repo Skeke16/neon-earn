@@ -21,11 +21,11 @@ function dashboardKeyboard() {
     inline_keyboard: [
       [{ text: '🚀 Открыть NEON EARN', web_app: { url: appLink() } }],
       [
-        { text: '💰 Мой баланс', web_app: { url: appLink('home') } },
-        { text: '📊 Моя статистика', web_app: { url: appLink('stats-section') } }
+        { text: '💰 Мой баланс', web_app: { url: appLink('withdraw-section') } },
+        { text: '📊 Моя статистика', web_app: { url: appLink('history-section') } }
       ],
       [{ text: '🎯 Задания и выполнение', web_app: { url: appLink('tasks-section') } }],
-      [{ text: '🆘 Поддержка', url: 'https://t.me/AD9392' }]
+      [{ text: '🆘 Поддержка', web_app: { url: appLink('support-section') } }]
     ]
   };
 }
@@ -72,7 +72,7 @@ export function startTelegramBot(app) {
 
   bot.command('balance', (ctx) => sendSection(ctx, '💰 Твой баланс и доступная сумма находятся в личном кабинете.', 'home'));
   bot.command('tasks', (ctx) => sendSection(ctx, '🎯 Здесь можно посмотреть задания, статусы выполнения и отправить подтверждение.', 'tasks-section'));
-  bot.command('stats', (ctx) => sendSection(ctx, '📊 Здесь отображаются выполненные задания, заявки и история операций.', 'stats-section'));
+  bot.command('stats', (ctx) => sendSection(ctx, '📊 Здесь отображаются выполненные задания, заявки и история операций.', 'history-section'));
   bot.command('id', (ctx) => ctx.reply('Твой Telegram ID: ' + ctx.from.id));
 
   bot.command('help', (ctx) => ctx.reply(
@@ -83,7 +83,7 @@ export function startTelegramBot(app) {
 
   bot.command('admin', async (ctx) => {
     if (!adminTelegramId || String(ctx.from.id) !== adminTelegramId) return ctx.reply('Эта команда доступна только администратору.');
-    await ctx.reply('Панель администратора: ' + appUrl.replace(/\/$/, '') + '/admin');
+    await ctx.reply('Панель администратора NEON EARN:', { reply_markup: { inline_keyboard: [[{ text: '🔐 Открыть админ-панель', web_app: { url: appUrl.replace(/\/$/, '') + '/admin' } }]] } });
   });
 
   bot.api.setMyCommands([
