@@ -28,6 +28,8 @@ bool UIFRaidInventoryComponent::ExtractRaid()
     StashScrap += CarriedScrap;
     CarriedScrap = 0;
     bRaidActive = false;
+    bIsExtracting = false;
+    ExtractionProgress = 0.0f;
     SaveStash();
     return true;
 }
