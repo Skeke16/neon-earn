@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS withdrawals (
 );
 `);
 
-if (DEMO_MODE && db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n === 0) {
+if ((DEMO_MODE || process.env.SEED_SAMPLE_TASKS === 'true') && db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n === 0) {
   const add = db.prepare('INSERT INTO tasks (title, description, reward, url) VALUES (?, ?, ?, ?)');
   add.run('Explore the campaign', 'Review the campaign details and submit a short, honest summary of what you learned.', 0.50, null);
   add.run('Review a product feature', 'Read the task instructions and describe one useful product feature in your own words.', 1.25, null);
