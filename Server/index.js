@@ -106,8 +106,7 @@ CREATE TABLE IF NOT EXISTS withdrawals (
 
 for (const [table, column, definition] of [
   ['users','advertiser_balance','REAL NOT NULL DEFAULT 0'],
-  ['tasks','campaign_id','INTEGER'],
-  ['advertiser_campaigns','url','TEXT']
+  ['tasks','campaign_id','INTEGER']
 ]) {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name);
   if (!columns.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
@@ -138,6 +137,8 @@ CREATE TABLE IF NOT EXISTS advertiser_campaigns (
   reviewed_at TEXT
 );
 `);
+const campaignColumns = db.prepare('PRAGMA table_info(advertiser_campaigns)').all().map(row => row.name);
+if (!campaignColumns.includes('url')) db.exec('ALTER TABLE advertiser_campaigns ADD COLUMN url TEXT');
 
 if ((DEMO_MODE || process.env.SEED_SAMPLE_TASKS === 'true') && db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n === 0) {
   const add = db.prepare('INSERT INTO tasks (title, description, reward, url) VALUES (?, ?, ?, ?)');
