@@ -208,3 +208,116 @@ body{
 @media(max-width:430px){.bottom-nav{gap:3px!important}.nav-item{font-size:9px;min-height:56px;padding-left:2px;padding-right:2px}.nav-item svg{width:21px;height:21px}.nav-item span{font-size:9px}.welcome-panel{padding:25px 20px}.section-heading h2{font-size:20px}}
 @media(min-width:900px){.bottom-nav{bottom:12px!important;width:min(850px,calc(100% - 48px))!important;border:1px solid rgba(145,177,235,.2)!important;border-radius:22px!important;padding:9px 14px!important}.nav-item{flex:1;min-height:62px}}
 @media(prefers-reduced-motion:reduce){.tab-page,.nav-item svg,.btn-primary:before{animation:none;transition:none}}
+
+
+/* Compact light interface — softer colors and smaller controls */
+:root{
+ --bg:#f4f6fb;--panel:#ffffff;--panel2:#f8f9fd;--line:#e5e9f2;
+ --text:#20283a;--muted:#7c879d;--purple:#8265dc;--purple2:#7052cf;
+ --green:#159b70;--red:#d95c75;--cyan:#319dbb;--gold:#b78328;
+}
+body{
+ color:var(--text);
+ background:radial-gradient(ellipse at 8% 0%,rgba(166,145,235,.12),transparent 30rem),
+ linear-gradient(180deg,#f8f9fd 0%,#f1f4fa 100%);
+}
+.ambient{opacity:.08}
+.topbar{border-bottom-color:#e6eaf2}
+.brand-mark{width:32px;height:32px;border-radius:10px;box-shadow:0 3px 10px #8165dc22}
+.brand-light{color:#8064d6}
+.profile-chip{color:#526078;background:#fff;border-color:#e7eaf2}
+.avatar{background:#eee9ff;color:#7052cf;border-color:#ded5ff}
+.hero,.welcome-panel{
+ color:#273149;border:1px solid #e1dcf5;border-radius:18px;
+ background:linear-gradient(125deg,#f1edff 0%,#eef8fb 100%);
+ box-shadow:0 7px 22px rgba(50,62,95,.06);
+}
+.welcome-panel{padding:22px 20px;min-height:0;margin-bottom:15px}
+.welcome-panel:after{color:rgba(111,91,176,.035)}
+.welcome-panel h1{font-size:clamp(21px,4vw,29px);margin:9px 0 6px;letter-spacing:-.8px}
+.welcome-panel p{font-size:12px;color:#68748c}
+.eyebrow{color:#7961c6;font-size:9px;letter-spacing:1.5px}
+.live-dot{background:#27b887;box-shadow:0 0 7px #27b88755}
+.hero{padding:20px}
+.hero-cover{height:92px;border-color:#e2e7f2;box-shadow:none;border-radius:12px}
+.hero-label{color:#7c879d}
+.balance-line strong{font-size:clamp(36px,7vw,48px);letter-spacing:-2px;color:#29334a}
+.currency{font-size:20px;color:#8064d6}
+.balance-caption{color:#77839a}
+.icon-button{width:34px;height:34px;background:#fff;border:1px solid #e4e7f0;color:#7860c5;border-radius:10px}
+.icon-button svg{width:17px;height:17px}
+.stats-grid{gap:10px;margin:13px 0 22px}
+.stat-card,.task-card,.panel{
+ background:#fff;border:1px solid #e7eaf2;border-radius:14px;
+ box-shadow:0 4px 14px rgba(39,52,82,.045);
+}
+.stat-card{padding:13px}
+.stat-card:after{display:none}
+.stat-icon{width:29px;height:29px;border-radius:9px;font-size:14px;margin-bottom:8px}
+.stat-icon svg{width:16px;height:16px}
+.purple{background:#f0ebff;color:#8064d6}
+.green{background:#e6f7f0;color:#159b70}
+.stat-value{font-size:22px;color:#273149}
+.stat-label{font-size:10px;color:#8791a5}
+.section{margin-bottom:23px}
+.section-heading{margin-bottom:12px}
+.section-heading h2{font-size:18px;letter-spacing:-.35px;color:#29334a}
+.section-heading h2:before{width:3px;height:17px;background:#9b86e5;box-shadow:none}
+.count-pill,.min-pill{border-color:#e5e0f5;background:#f4f1ff;color:#7861c2;padding:5px 9px}
+.task-list{gap:9px}
+.task-card{padding:13px}
+.task-card:hover{transform:translateY(-1px);border-color:#d8d0f1;box-shadow:0 7px 18px rgba(39,52,82,.07)}
+.task-card h3{font-size:13px;color:#29334a}
+.task-card p{font-size:11px;color:#7d879b}
+.reward{font-size:13px;color:#159b70}
+.task-status{font-size:10px;color:#7c879d}
+.btn{border-radius:10px;padding:9px 12px;font-size:10px}
+.btn-primary{color:#fff;background:linear-gradient(105deg,#8c75dc,#7660c9);box-shadow:0 4px 12px #8064d622}
+.btn-primary:hover{filter:brightness(1.04);box-shadow:0 5px 14px #8064d622}
+.btn-secondary{background:#f7f8fc;border:1px solid #e5e8f0;color:#59657c}
+.form-panel{padding:15px}
+.form-panel label,.dialog label{font-size:10px;color:#59657c}
+.form-panel input,.form-panel select,.form-panel textarea,.dialog textarea{
+ background:#fbfcfe;border:1px solid #e2e6ef;border-radius:9px;
+ padding:10px 11px;color:#29334a;font-size:11px;
+}
+.form-panel input:focus,.form-panel select:focus,.form-panel textarea:focus,.dialog textarea:focus{
+ border-color:#9b86e5;box-shadow:0 0 0 2px #9b86e51c
+}
+.form-panel input::placeholder,.form-panel textarea::placeholder,.dialog textarea::placeholder{color:#a2aabd}
+.form-hint{font-size:9px;color:#8b95a8}
+.history-panel{background:#fff}
+.history-title{font-size:12px;color:#536078}
+.history-main strong{font-size:11px;color:#303b52}
+.history-main small{font-size:9px;color:#929caf}
+.history-row{border-bottom-color:#edf0f5}
+.bottom-nav{
+ background:rgba(255,255,255,.96)!important;border-top:1px solid #e5e9f1!important;
+ box-shadow:0 -4px 16px rgba(38,50,80,.06)!important;backdrop-filter:blur(14px)!important;
+ padding-top:6px!important;padding-bottom:calc(6px + env(safe-area-inset-bottom))!important;
+}
+.nav-item{min-height:48px;padding:5px 3px;border-radius:10px;color:#8a94a8;font-size:9px;gap:3px}
+.nav-item svg{width:18px;height:18px;stroke-width:1.8}
+.nav-item span{font-size:9px;color:inherit}
+.nav-item.active{color:#755dc4;background:#f1edfc;box-shadow:none;text-shadow:none}
+.nav-item.active:before{display:none}
+.nav-item.active svg{transform:none;filter:none}
+.dialog{background:#fff;color:#29334a;border-color:#e4e7f0;border-radius:17px}
+.toast{background:#303a50;border-color:#46516a;color:#fff;box-shadow:0 8px 24px #26334a22}
+.state-card{background:#fff;border-color:#e5e9f1;color:#29334a}
+@media(min-width:700px){.welcome-panel{padding:25px 26px}.task-card{padding:15px}}
+@media(max-width:430px){
+ .topbar{height:62px;margin-bottom:15px}
+ .welcome-panel{padding:19px 17px;min-height:0}
+ .welcome-panel h1{font-size:22px}
+ .hero{padding:16px}
+ .hero-cover{height:78px}
+ .stat-card{padding:11px}
+ .stat-value{font-size:20px}
+ .nav-item{min-height:45px}
+ .nav-item svg{width:17px;height:17px}
+}
+@media(min-width:900px){
+ .bottom-nav{bottom:10px!important;width:min(720px,calc(100% - 48px))!important;border:1px solid #e5e9f1!important;border-radius:15px!important;padding:5px 10px!important}
+ .nav-item{min-height:46px}
+}
