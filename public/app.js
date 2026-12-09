@@ -150,6 +150,27 @@ $('withdraw-form').addEventListener('submit', async event => {
   finally { button.disabled = false; }
 });
 
+$('copy-deposit-address').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('deposit-address').textContent.trim()); showToast('Адрес скопирован.'); }
+  catch { showToast('Не удалось скопировать адрес. Выдели его вручную.'); }
+});
+$('deposit-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button=event.currentTarget.querySelector('[type="submit"]');
+  button.disabled=true;
+  $('deposit-status').textContent='Проверяем транзакцию…';
+  try {
+    const result=await api('/api/deposits/verify',{method:'POST',body:JSON.stringify({
+      amount:Number($('deposit-amount').value), txId:$('deposit-txid').value.trim()
+    })});
+    $('deposit-status').textContent=result.message || 'Депозит подтверждён.';
+    event.currentTarget.reset();
+    await loadApp();
+  } catch(error) {
+    $('deposit-status').textContent=error.message;
+  } finally { button.disabled=false; }
+});
+
 $('topup-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
