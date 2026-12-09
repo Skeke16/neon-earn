@@ -126,6 +126,15 @@ CREATE TABLE IF NOT EXISTS support_tickets (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   replied_at TEXT
 );
+CREATE TABLE IF NOT EXISTS crypto_deposits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  tx_id TEXT NOT NULL UNIQUE,
+  amount REAL NOT NULL CHECK(amount > 0),
+  address TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'credited',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS advertiser_topups (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id),
@@ -483,6 +492,70 @@ app.get('/api/advertiser', auth, (req,res) => {
   const campaigns = db.prepare('SELECT id,title,task_type AS taskType,reward,quantity,total_budget AS totalBudget,status,paid_count AS paidCount,created_at AS createdAt FROM advertiser_campaigns WHERE user_id=? ORDER BY id DESC LIMIT 30').all(req.user.id);
   res.json({balance:Number(req.user.advertiser_balance||0),topups,campaigns});
 });
+app.post('/api/deposits/verify', auth, async (req,res) => {
+  const amount = Number(req.body?.amount);
+  const txId = String(req.body?.txId || '').trim();
+  const depositAddress = 'TR2HurMCrVHwvHVwVSYSEQ94oA76ojrnU5';
+  if (process.env.PAYMENTS_ENABLED !== 'true' || !process.env.BYBIT_API_KEY || !process.env.BYBIT_API_SECRET || databasePath.startsWith('/tmp/')) {
+    return res.status(503).json({ error: 'Автопополнение пока отключено: сначала подключаются постоянная база данных и Bybit API.' });
+  }
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000 || Math.round(amount * 100) !== amount * 100) {
+    return res.status(400).json({ error: 'Укажи корректную сумму USDT с точностью до двух знаков.' });
+  }
+  if (!/^[a-fA-F0-9]{64}$/.test(txId)) {
+    return res.status(400).json({ error: 'TXID должен содержать 64 шестнадцатеричных символа.' });
+  }
+  try {
+    const existing = db.prepare('SELECT id FROM crypto_deposits WHERE tx_id=?').get(txId);
+    if (existing) return res.status(409).json({ error: 'Эта транзакция уже была использована для пополнения.' });
+    const timestamp = String(Date.now());
+    const recvWindow = '5000';
+    const query = new URLSearchParams({ coin: 'USDT', txID: txId }).toString();
+    const signaturePayload = timestamp + process.env.BYBIT_API_KEY + recvWindow + query;
+    const signature = crypto.createHmac('sha256', process.env.BYBIT_API_SECRET).update(signaturePayload).digest('hex');
+    const response = await fetch('https://api.bybit.com/v5/asset/deposit/query-record?' + query, {
+      method: 'GET',
+      headers: {
+        'X-BAPI-API-KEY': process.env.BYBIT_API_KEY,
+        'X-BAPI-TIMESTAMP': timestamp,
+        'X-BAPI-RECV-WINDOW': recvWindow,
+        'X-BAPI-SIGN': signature
+      },
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error('Bybit API HTTP ' + response.status);
+    const payload = await response.json();
+    if (payload.retCode !== 0) throw new Error('Bybit API error ' + payload.retCode);
+    const rows = payload.result?.rows || [];
+    const deposit = rows.find(row => row.txID?.toLowerCase() === txId.toLowerCase());
+    if (!deposit) return res.status(404).json({ error: 'Bybit пока не находит эту транзакцию. Проверь TXID и попробуй позже.' });
+    if (deposit.coin !== 'USDT' || deposit.chain !== 'TRX' || deposit.toAddress !== depositAddress) {
+      return res.status(400).json({ error: 'Транзакция не совпадает с USDT TRC20 адресом NEON EARN.' });
+    }
+    if (Number(deposit.status) !== 3 || String(deposit.depositType ?? '0') !== '0' || (deposit.travelRuleStatus !== undefined && Number(deposit.travelRuleStatus) !== 0)) {
+      return res.status(409).json({ error: 'Депозит ещё не подтверждён Bybit или ожидает проверки соответствия требованиям.' });
+    }
+    const received = Number(deposit.amount);
+    if (!Number.isFinite(received) || Math.round(received * 100) !== Math.round(amount * 100)) {
+      return res.status(400).json({ error: 'Сумма TXID не совпадает с указанной суммой. Получено: ' + (Number.isFinite(received) ? received : 0) + ' USDT.' });
+    }
+    const credited = db.transaction(() => {
+      const duplicate = db.prepare('SELECT id FROM crypto_deposits WHERE tx_id=?').get(txId);
+      if (duplicate) throw new Error('Эта транзакция уже была зачислена.');
+      db.prepare('INSERT INTO crypto_deposits (user_id,tx_id,amount,address) VALUES (?,?,?,?)').run(req.user.id, txId, received, depositAddress);
+      db.prepare('UPDATE users SET balance=balance+? WHERE id=?').run(received, req.user.id);
+      db.prepare('INSERT INTO ledger (user_id,amount,kind,description) VALUES (?,?,?,?)')
+        .run(req.user.id, received, 'credit', 'Пополнение USDT TRC20 · ' + txId.slice(0, 12) + '…');
+      return received;
+    });
+    credited();
+    res.json({ ok: true, amount: received, message: 'Депозит подтверждён. USDT зачислены на твой баланс NEON EARN.' });
+  } catch (error) {
+    console.error('Ошибка проверки Bybit-депозита:', error);
+    res.status(502).json({ error: 'Не удалось проверить депозит через Bybit. Попробуй позже.' });
+  }
+});
+
 app.post('/api/advertiser/topups', auth, (req,res) => {
   const amount = Number(req.body?.amount);
   const details = String(req.body?.paymentDetails || '').trim();
