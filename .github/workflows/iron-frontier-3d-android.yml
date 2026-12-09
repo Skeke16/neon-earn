@@ -37,13 +37,23 @@ jobs:
           export/android/force_system_user = false
           EOF
           test -f /root/debug.keystore
+          # Ensure matching Godot 4.3 export templates exist; the editor binary alone cannot export APKs.
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.3.stable"
+          if [ ! -f "$TEMPLATE_DIR/android_debug.apk" ]; then
+            mkdir -p "$TEMPLATE_DIR" /tmp/godot-templates
+            wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -O /tmp/godot-templates/templates.tpz
+            unzip -q /tmp/godot-templates/templates.tpz -d /tmp/godot-templates
+            cp -a /tmp/godot-templates/templates/. "$TEMPLATE_DIR/"
+          fi
+          test -s "$TEMPLATE_DIR/android_debug.apk"
+          test -s "$TEMPLATE_DIR/android_release.apk"
           godot --headless --editor --quit
 
       - name: Import project
         run: godot --headless --path iron-frontier-3d --editor --quit
 
       - name: Export Android APK
-        run: godot --headless --path iron-frontier-3d --export-debug Android ../build/iron-frontier-android.apk
+        run: godot --headless --verbose --path iron-frontier-3d --export-debug Android ../build/iron-frontier-android.apk
 
       - name: Verify APK
         run: |
