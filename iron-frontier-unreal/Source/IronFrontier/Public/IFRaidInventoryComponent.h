@@ -29,12 +29,12 @@ class IRONFRONTIER_API UIFRaidInventoryComponent : public UActorComponent
     GENERATED_BODY()
 public:
     UIFRaidInventoryComponent();
-    UFUNCTION(BlueprintCallable, Category="Raid") void AddRaidScrap(int32 Amount);
-    UFUNCTION(BlueprintCallable, Category="Raid") void AddRaidMedkits(int32 Amount);
-    UFUNCTION(BlueprintCallable, Category="Raid") void AddRaidParts(int32 Amount);
+    UFUNCTION(BlueprintCallable, Category="Raid") int32 AddRaidScrap(int32 Amount);
+    UFUNCTION(BlueprintCallable, Category="Raid") int32 AddRaidMedkits(int32 Amount);
+    UFUNCTION(BlueprintCallable, Category="Raid") int32 AddRaidParts(int32 Amount);
     UFUNCTION(BlueprintCallable, Category="Inventory") bool ConsumeRaidParts(int32 Amount);
     UFUNCTION(BlueprintCallable, Category="Inventory") bool ConsumeCarriedMedkit();
-    UFUNCTION(BlueprintCallable, Category="Raid") void AddRaidDataCores(int32 Amount);
+    UFUNCTION(BlueprintCallable, Category="Raid") int32 AddRaidDataCores(int32 Amount);
     UFUNCTION(BlueprintCallable, Category="Inventory") void SetCarryCapacity(int32 NewCapacity);
     UFUNCTION(BlueprintPure, Category="Inventory") int32 GetCarryCapacity() const { return CarryCapacity; }
     UFUNCTION(BlueprintPure, Category="Inventory") int32 GetCurrentCarryUnits() const;
