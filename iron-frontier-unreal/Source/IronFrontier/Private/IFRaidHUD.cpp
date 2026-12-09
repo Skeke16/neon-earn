@@ -14,7 +14,7 @@ void AIFRaidHUD::DrawHUD()
     const float X = 36.0f;
     float Y = Canvas->ClipY - 150.0f;
     const float LineHeight = 28.0f;
-    const auto DrawLine = [this, X, &Y](const FString& Text)
+    const auto DrawLine = [this, X, &Y, LineHeight](const FString& Text)
     {
         Canvas->DrawText(GEngine->GetSmallFont(), Text, X, Y, 1.35f, 1.35f);
         Y += LineHeight;
