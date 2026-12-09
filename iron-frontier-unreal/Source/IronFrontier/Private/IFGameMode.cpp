@@ -55,17 +55,17 @@ void AIFGameMode::SpawnBlockoutArena()
 
     // Temporary raid objectives: collectible scrap caches and a clearly marked extraction pad.
     const FVector LootLocations[] = {
-        FVector(350, 420, 45), FVector(-420, 260, 45),
-        FVector(720, -520, 45), FVector(-900, -620, 45),
-        FVector(1050, 300, 45), FVector(-250, 1050, 45)
+        FVector(350, 420, -82.5f), FVector(-420, 260, -82.5f),
+        FVector(720, -520, -82.5f), FVector(-900, -620, -82.5f),
+        FVector(1050, 300, -82.5f), FVector(-250, 1050, -82.5f)
     };
     for (const FVector& LootLocation : LootLocations)
         World->SpawnActor<AIFRaidPickup>(AIFRaidPickup::StaticClass(), LootLocation, FRotator::ZeroRotator);
 
     World->SpawnActor<AIFExtractionZone>(
-        AIFExtractionZone::StaticClass(), FVector(1180, 1180, 12), FRotator::ZeroRotator);
+        AIFExtractionZone::StaticClass(), FVector(1180, 1180, -96), FRotator::ZeroRotator);
 
     // One close-range ARC unit for the first combat loop prototype.
-    World->SpawnActor<AIFArcUnit>(AIFArcUnit::StaticClass(), FVector(650, -850, 110), FRotator::ZeroRotator);
+    World->SpawnActor<AIFArcUnit>(AIFArcUnit::StaticClass(), FVector(650, -850, 0), FRotator::ZeroRotator);
 
 }
