@@ -14,6 +14,7 @@ An original mobile-first extraction survival shooter inspired by the extraction-
 
 Implemented in the Unreal branch:
 - Unreal Engine 5.4 C++ project scaffold and runtime greybox arena.
+- Runtime-spawned PlayerStart so the empty project can spawn the player into its generated test yard.
 - Third-person character movement/camera and a runtime-built main menu with a working Deploy button.
 - Basic hitscan weapon with magazine/reserve ammo, fire-rate gating and reload timing.
 - One ARC blockout enemy with basic direct pursuit and close-range damage.
@@ -28,7 +29,7 @@ This remains an early single-player prototype. No Unreal compile or editor playt
 
 - The arena is greybox geometry; there is no final environment art, character art, animation, audio, VFX, or polished UI.
 - Enemy movement is simple direct pursuit, not NavMesh pathfinding; obstacle avoidance, perception/line-of-sight, varied attacks, and squad tactics are absent.
-- Extraction is immediate on interaction; there is no hold-to-extract countdown, contested extraction event, or results screen.
+- Extraction is immediate on interaction; there is no hold-to-extract countdown, contested extraction event, or full results screen.
 - Operations, loadout, stash UI, workbench, and settings screens are not implemented.
 - There are no real human multiplayer sessions, replication, matchmaking, dedicated servers, anti-cheat, accounts, or cloud persistence.
 - Touch controls, mobile-specific UI, Android/iOS packaging, and real-device performance testing are not implemented.
