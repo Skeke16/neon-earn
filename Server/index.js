@@ -20,6 +20,7 @@ if (!DEMO_MODE) {
   if (!process.env.BOT_TOKEN) throw new Error('BOT_TOKEN is required in production.');
   if (!process.env.ADMIN_KEY || process.env.ADMIN_KEY.length < 32) throw new Error('ADMIN_KEY must contain at least 32 characters in production.');
   if (!process.env.WEB_APP_URL) throw new Error('WEB_APP_URL is required in production.');
+  if (!process.env.DATABASE_PATH) throw new Error('DATABASE_PATH must point to the persistent disk in production.');
 }
 
 app.set('trust proxy', 1);
