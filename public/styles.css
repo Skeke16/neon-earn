@@ -179,3 +179,32 @@ body{
  .nav-item{font-size:8px}
  .nav-item span{font-size:18px}
 }
+
+
+/* Refined iconography and polished tab surfaces */
+.stat-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.icon-button{display:grid;place-items:center;width:42px;height:42px}
+.icon-button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bottom-nav{gap:8px!important;padding-left:max(12px,env(safe-area-inset-left))!important;padding-right:max(12px,env(safe-area-inset-right))!important}
+.nav-item{position:relative;min-height:58px;align-content:center;justify-items:center;gap:5px;padding:7px 5px 6px;border-radius:15px;font-size:10px;letter-spacing:.01em}
+.nav-item svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s,filter .2s}
+.nav-item span{font-size:10px;line-height:1.2}
+.nav-item.active{color:#a9f1ff;background:linear-gradient(145deg,rgba(116,218,255,.14),rgba(155,119,255,.12));box-shadow:inset 0 0 0 1px rgba(143,221,255,.16),0 5px 18px rgba(79,145,255,.09);text-shadow:none}
+.nav-item.active:before{content:"";position:absolute;top:0;left:30%;right:30%;height:2px;border-radius:4px;background:linear-gradient(90deg,#8deaff,#b8a0ff);box-shadow:0 0 12px #8deaff88}
+.nav-item.active svg{transform:translateY(-1px);filter:drop-shadow(0 0 6px rgba(120,220,255,.42))}
+.tab-page{animation:tab-enter .28s ease both}
+@keyframes tab-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.section-heading h2{display:flex;align-items:center;gap:9px}
+.section-heading h2:before{content:"";width:4px;height:21px;flex:0 0 4px;border-radius:5px;background:linear-gradient(180deg,#8deaff,#a88aff);box-shadow:0 0 12px #8deaff55}
+.form-panel,.history-panel{box-shadow:0 16px 38px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.04)}
+.form-panel label{letter-spacing:.015em}
+.form-panel input:hover,.form-panel select:hover,.form-panel textarea:hover{border-color:rgba(145,194,255,.35)}
+.task-card,.stat-card,.welcome-panel,.hero{transition:border-color .2s,box-shadow .2s}
+.task-card:focus-within,.form-panel:focus-within{border-color:rgba(137,220,255,.38)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn-primary{position:relative;overflow:hidden}
+.btn-primary:before{content:"";position:absolute;inset:0;transform:translateX(-120%);background:linear-gradient(105deg,transparent,rgba(255,255,255,.22),transparent);transition:transform .55s}
+.btn-primary:hover:before{transform:translateX(120%)}
+@media(max-width:430px){.bottom-nav{gap:3px!important}.nav-item{font-size:9px;min-height:56px;padding-left:2px;padding-right:2px}.nav-item svg{width:21px;height:21px}.nav-item span{font-size:9px}.welcome-panel{padding:25px 20px}.section-heading h2{font-size:20px}}
+@media(min-width:900px){.bottom-nav{bottom:12px!important;width:min(850px,calc(100% - 48px))!important;border:1px solid rgba(145,177,235,.2)!important;border-radius:22px!important;padding:9px 14px!important}.nav-item{flex:1;min-height:62px}}
+@media(prefers-reduced-motion:reduce){.tab-page,.nav-item svg,.btn-primary:before{animation:none;transition:none}}
