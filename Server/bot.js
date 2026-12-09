@@ -38,8 +38,9 @@ export function startTelegramBot(app) {
     if (ctx.chat.type !== 'private') {
       return ctx.reply('Открой NEON EARN в личном чате с ботом.');
     }
+    const firstName = ctx.from.first_name || 'друг';
     await ctx.reply(
-      'Добро пожаловать в NEON EARN!\n\nВыполняй доступные задания, отправляй подтверждения и отслеживай баланс в приложении. Вознаграждения начисляются после проверки администратором.',
+      `Привет, ${firstName}! 👋\\n\\nДобро пожаловать в NEON EARN — твою площадку с заданиями и вознаграждениями.\\n\\n✦ Выбирай задания и выполняй их.\\n✓ Отправляй подтверждения на проверку.\\n↗ Следи за балансом и заявками на вывод.\\n\\nНажми кнопку ниже, чтобы открыть приложение. Вознаграждения начисляются после проверки.`,
       { reply_markup: webAppKeyboard() }
     );
   });
@@ -78,7 +79,13 @@ export function startTelegramBot(app) {
     const webhookUrl = appUrl.replace(/\/$/, '') + '/telegram/webhook';
     bot.api.setWebhook(webhookUrl, { secret_token: webhookSecret })
       .then(() => console.log('Telegram bot webhook configured at ' + webhookUrl))
-      .catch((error) => console.error('Could not configure Telegram webhook:', safeTelegramError(error)));
+      .catch((error) => {
+        console.error('Could not configure Telegram webhook:', safeTelegramError(error));
+        console.warn('Falling back to Telegram long polling.');
+        bot.start({
+          onStart: (info) => console.log('Telegram bot polling as @' + info.username)
+        }).catch((pollError) => console.error('Telegram bot polling stopped:', safeTelegramError(pollError)));
+      });
   } else {
     bot.start({
       onStart: (info) => console.log('Telegram bot polling as @' + info.username)
