@@ -7,6 +7,7 @@
 #include "IFArcUnit.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/PlayerStart.h"
 
 AIFGameMode::AIFGameMode()
 {
@@ -26,6 +27,9 @@ void AIFGameMode::SpawnBlockoutArena()
 {
     UWorld* World = GetWorld();
     if (!World) return;
+
+    // The project has no authored level yet. Create a valid player start in the runtime test yard.
+    World->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), FVector(0.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
 
     UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
     if (!Cube) return;
@@ -53,7 +57,6 @@ void AIFGameMode::SpawnBlockoutArena()
     AddBlock(FVector(-800, 650, 70), FVector(3, 0.8f, 1.4f));
     AddBlock(FVector(850, 850, 110), FVector(1.5f, 1.5f, 2.2f));
 
-    // Temporary raid objectives: collectible scrap caches and a clearly marked extraction pad.
     const FVector LootLocations[] = {
         FVector(350, 420, -82.5f), FVector(-420, 260, -82.5f),
         FVector(720, -520, -82.5f), FVector(-900, -620, -82.5f),
@@ -64,8 +67,5 @@ void AIFGameMode::SpawnBlockoutArena()
 
     World->SpawnActor<AIFExtractionZone>(
         AIFExtractionZone::StaticClass(), FVector(1180, 1180, -96), FRotator::ZeroRotator);
-
-    // One close-range ARC unit for the first combat loop prototype.
     World->SpawnActor<AIFArcUnit>(AIFArcUnit::StaticClass(), FVector(650, -850, 0), FRotator::ZeroRotator);
-
 }
