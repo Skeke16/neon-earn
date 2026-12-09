@@ -9,12 +9,7 @@ AIFArcUnit::AIFArcUnit()
     GetCharacterMovement()->MaxWalkSpeed = 300.0f;
     AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 }
-
-void AIFArcUnit::BeginPlay()
-{
-    Super::BeginPlay();
-}
-
+void AIFArcUnit::BeginPlay() { Super::BeginPlay(); }
 void AIFArcUnit::ConfigureFromArchetype(UIFArcArchetype* Archetype)
 {
     if (!Archetype) return;
@@ -25,35 +20,27 @@ void AIFArcUnit::ConfigureFromArchetype(UIFArcArchetype* Archetype)
     AttackDamage = Archetype->AttackDamage;
     AttackRange = Archetype->AttackRange;
     GetCharacterMovement()->MaxWalkSpeed = Archetype->MoveSpeed;
-    if (Archetype->MachineMesh.IsValid())
-        GetMesh()->SetSkeletalMesh(Archetype->MachineMesh.Get());
+    if (USkeletalMesh* Machine = Archetype->MachineMesh.LoadSynchronous())
+        GetMesh()->SetSkeletalMesh(Machine);
+    for (int32 Index = 0; Index < Archetype->MachineMaterials.Num(); ++Index)
+        if (UMaterialInterface* Material = Archetype->MachineMaterials[Index].LoadSynchronous())
+            GetMesh()->SetMaterial(Index, Material);
 }
-
 void AIFArcUnit::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     AttackCooldown = FMath::Max(0.0f, AttackCooldown - DeltaSeconds);
     UpdateTargeting();
 }
-
 void AIFArcUnit::UpdateTargeting()
 {
     APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
     if (!Player || CurrentHealth <= 0.0f) return;
     const float Distance = FVector::Dist(GetActorLocation(), Player->GetActorLocation());
-    if (Distance > DetectionRange)
-    {
-        CurrentTarget.Reset();
-        return;
-    }
+    if (Distance > DetectionRange) { CurrentTarget.Reset(); return; }
     CurrentTarget = Player;
-    if (Distance <= AttackRange && AttackCooldown <= 0.0f)
-    {
-        // Prototype placeholder: replace with role-specific projectiles/melee and perception/LOS.
-        AttackCooldown = 1.5f;
-    }
+    // Target acquisition only; navigation, line-of-sight and role-specific attacks remain future work.
 }
-
 void AIFArcUnit::ReceiveRaidDamage(float Damage)
 {
     if (Damage <= 0.0f || CurrentHealth <= 0.0f) return;
