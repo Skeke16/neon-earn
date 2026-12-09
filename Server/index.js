@@ -39,14 +39,14 @@ const apiLimiter = rateLimit({
   limit: 120,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: { error: 'Too many requests. Please try again later.' }
+  message: { error: 'Слишком много запросов. Попробуй позже.' }
 });
 const adminLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: { error: 'Too many admin requests. Please try again later.' }
+  message: { error: 'Слишком много запросов к панели администратора. Попробуй позже.' }
 });
 app.use('/api', apiLimiter);
 app.use('/api/admin', adminLimiter);
@@ -105,9 +105,9 @@ CREATE TABLE IF NOT EXISTS withdrawals (
 
 if ((DEMO_MODE || process.env.SEED_SAMPLE_TASKS === 'true') && db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n === 0) {
   const add = db.prepare('INSERT INTO tasks (title, description, reward, url) VALUES (?, ?, ?, ?)');
-  add.run('Explore the campaign', 'Review the campaign details and submit a short, honest summary of what you learned.', 0.50, null);
-  add.run('Review a product feature', 'Read the task instructions and describe one useful product feature in your own words.', 1.25, null);
-  add.run('Share campaign feedback', 'Read the campaign brief and submit useful, honest feedback. Do not post spam or misleading reviews.', 0.75, null);
+  add.run('Изучи предложение', 'Ознакомься с условиями предложения и отправь краткое честное описание того, что узнал.', 0.50, null);
+  add.run('Изучи функцию продукта', 'Прочитай инструкцию к заданию и своими словами опиши одну полезную функцию продукта.', 1.25, null);
+  add.run('Поделись мнением о предложении', 'Ознакомься с описанием предложения и отправь полезный и честный отзыв. Не публикуй спам или вводящие в заблуждение отзывы.', 0.75, null);
 }
 
 function safeEqual(a, b) {
@@ -117,16 +117,16 @@ function safeEqual(a, b) {
 }
 
 function validateTelegramInitData(initData) {
-  if (!process.env.BOT_TOKEN) throw new Error('BOT_TOKEN is not configured');
+  if (!process.env.BOT_TOKEN) throw new Error('Не настроен токен Telegram-бота');
   const params = new URLSearchParams(initData);
   const hash = params.get('hash');
-  if (!hash) throw new Error('Missing Telegram signature');
+  if (!hash) throw new Error('Отсутствует подпись Telegram');
   params.delete('hash');
 
   const authDate = Number(params.get('auth_date') || 0);
   const now = Math.floor(Date.now() / 1000);
   if (!authDate || authDate > now + 60 || now - authDate > 3600) {
-    throw new Error('Telegram login data expired');
+    throw new Error('Срок действия данных входа Telegram истёк');
   }
 
   const dataCheckString = [...params.entries()]
@@ -135,10 +135,10 @@ function validateTelegramInitData(initData) {
     .join('\n');
   const secretKey = crypto.createHmac('sha256', 'WebAppData').update(process.env.BOT_TOKEN).digest();
   const expected = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
-  if (!safeEqual(expected, hash)) throw new Error('Invalid Telegram signature');
+  if (!safeEqual(expected, hash)) throw new Error('Неверная подпись Telegram');
 
   const user = JSON.parse(params.get('user') || '{}');
-  if (!user.id || !Number.isSafeInteger(Number(user.id))) throw new Error('Telegram user is missing or invalid');
+  if (!user.id || !Number.isSafeInteger(Number(user.id))) throw new Error('Данные пользователя Telegram отсутствуют или некорректны');
   return user;
 }
 
@@ -154,19 +154,19 @@ function auth(req, res, next) {
     db.prepare(`
       INSERT INTO users (telegram_id, username, first_name) VALUES (?, ?, ?)
       ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username, first_name=excluded.first_name
-    `).run(String(tgUser.id), tgUser.username || null, tgUser.first_name || 'Telegram user');
+    `).run(String(tgUser.id), tgUser.username || null, tgUser.first_name || 'Пользователь Telegram');
 
     req.user = db.prepare('SELECT * FROM users WHERE telegram_id=?').get(String(tgUser.id));
     next();
   } catch (error) {
-    res.status(401).json({ error: error.message || 'Unauthorized' });
+    res.status(401).json({ error: error.message || 'Требуется авторизация' });
   }
 }
 
 function admin(req, res, next) {
   const key = req.get('x-admin-key') || '';
   if (!process.env.ADMIN_KEY || !safeEqual(key, process.env.ADMIN_KEY)) {
-    return res.status(401).json({ error: 'Admin authorization required' });
+    return res.status(401).json({ error: 'Требуется авторизация администратора' });
   }
   next();
 }
@@ -205,15 +205,15 @@ app.get('/api/tasks', auth, (req, res) => {
 app.post('/api/tasks/:id/submit', auth, (req, res) => {
   const task = db.prepare('SELECT id,title FROM tasks WHERE id=? AND active=1').get(req.params.id);
   const proof = String(req.body?.proof || '').trim();
-  if (!task) return res.status(404).json({ error: 'Task not found' });
+  if (!task) return res.status(404).json({ error: 'Задание не найдено' });
   if (proof.length < 4 || proof.length > 1000) {
-    return res.status(400).json({ error: 'Add proof between 4 and 1000 characters' });
+    return res.status(400).json({ error: 'Добавь подтверждение длиной от 4 до 1000 символов' });
   }
 
   try {
     const existing = db.prepare('SELECT id,status FROM submissions WHERE user_id=? AND task_id=?').get(req.user.id, task.id);
     if (existing && existing.status !== 'rejected') {
-      return res.status(409).json({ error: 'You have already submitted this task' });
+      return res.status(409).json({ error: 'Ты уже отправил это задание на проверку' });
     }
     if (existing) {
       db.prepare("UPDATE submissions SET proof=?,status='pending',created_at=CURRENT_TIMESTAMP,reviewed_at=NULL WHERE id=?").run(proof, existing.id);
@@ -222,10 +222,10 @@ app.post('/api/tasks/:id/submit', auth, (req, res) => {
     }
 
     notifyAdmin('NEON EARN: новое подтверждение задания. Telegram ID: ' + req.user.telegram_id + '. Задание: ' + task.title + '. Проверь его в панели администратора.');
-    res.json({ ok: true, message: 'Proof submitted for review' });
+    res.json({ ok: true, message: 'Подтверждение отправлено на проверку' });
   } catch (error) {
     console.error('Task submission failed:', error);
-    res.status(500).json({ error: 'Could not submit proof. Please try again.' });
+    res.status(500).json({ error: 'Не удалось отправить подтверждение. Попробуй ещё раз.' });
   }
 });
 
@@ -241,23 +241,23 @@ app.post('/api/withdrawals', auth, (req, res) => {
   const details = String(req.body?.details || '').trim();
 
   if (!Number.isFinite(amount) || amount < 5 || amount > 10000 || Math.round(amount * 100) !== amount * 100) {
-    return res.status(400).json({ error: 'Withdrawal amount must be between $5.00 and $10,000.00 with at most two decimals' });
+    return res.status(400).json({ error: 'Сумма вывода должна быть от $5.00 до $10,000.00, не более двух знаков после запятой' });
   }
   if (method.length < 2 || details.length < 4 || details.length > 500) {
-    return res.status(400).json({ error: 'Enter a payout method and valid payout details' });
+    return res.status(400).json({ error: 'Укажи способ выплаты и корректные платёжные реквизиты' });
   }
 
   const tx = db.transaction(() => {
     const user = db.prepare('SELECT balance FROM users WHERE id=?').get(req.user.id);
     const pending = db.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM withdrawals WHERE user_id=? AND status='pending'").get(req.user.id).n;
-    if (user.balance - pending < amount) throw new Error('Insufficient available balance');
+    if (user.balance - pending < amount) throw new Error('Недостаточно средств для вывода');
     db.prepare('INSERT INTO withdrawals (user_id,amount,method,details) VALUES (?,?,?,?)').run(req.user.id, amount, method, details);
   });
 
   try {
     tx();
     notifyAdmin('NEON EARN: новая заявка на вывод $' + amount.toFixed(2) + '. Telegram ID: ' + req.user.telegram_id + '. Способ: ' + method + '. Проверь реквизиты в панели администратора.');
-    res.json({ ok: true, message: 'Withdrawal request sent for manual review' });
+    res.json({ ok: true, message: 'Заявка на вывод отправлена на ручную проверку' });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -283,7 +283,7 @@ app.post('/api/admin/submissions/:id/review', admin, (req, res) => {
 
   const tx = db.transaction(() => {
     const submission = db.prepare('SELECT * FROM submissions WHERE id=?').get(req.params.id);
-    if (!submission || submission.status !== 'pending') throw new Error('Submission not found or already reviewed');
+    if (!submission || submission.status !== 'pending') throw new Error('Подтверждение не найдено или уже проверено');
     reviewedTelegramId = db.prepare('SELECT telegram_id FROM users WHERE id=?').get(submission.user_id).telegram_id;
     db.prepare("UPDATE submissions SET status=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?")
       .run(approved ? 'approved' : 'rejected', submission.id);
@@ -292,7 +292,7 @@ app.post('/api/admin/submissions/:id/review', admin, (req, res) => {
       const reward = db.prepare('SELECT reward FROM tasks WHERE id=?').get(submission.task_id).reward;
       db.prepare('UPDATE users SET balance=balance+? WHERE id=?').run(reward, submission.user_id);
       db.prepare('INSERT INTO ledger (user_id,amount,kind,description) VALUES (?,?,?,?)')
-        .run(submission.user_id, reward, 'credit', 'Task reward');
+        .run(submission.user_id, reward, 'credit', 'Вознаграждение за задание');
     }
   });
 
@@ -321,15 +321,15 @@ app.post('/api/admin/withdrawals/:id/review', admin, (req, res) => {
 
   const tx = db.transaction(() => {
     const withdrawal = db.prepare('SELECT * FROM withdrawals WHERE id=?').get(req.params.id);
-    if (!withdrawal || withdrawal.status !== 'pending') throw new Error('Withdrawal not found or already reviewed');
+    if (!withdrawal || withdrawal.status !== 'pending') throw new Error('Заявка на вывод не найдена или уже обработана');
     reviewedTelegramId = db.prepare('SELECT telegram_id FROM users WHERE id=?').get(withdrawal.user_id).telegram_id;
 
     if (approved) {
       const user = db.prepare('SELECT balance FROM users WHERE id=?').get(withdrawal.user_id);
-      if (user.balance < withdrawal.amount) throw new Error('Insufficient balance');
+      if (user.balance < withdrawal.amount) throw new Error('Недостаточно средств на балансе');
       db.prepare('UPDATE users SET balance=balance-? WHERE id=?').run(withdrawal.amount, withdrawal.user_id);
       db.prepare('INSERT INTO ledger (user_id,amount,kind,description) VALUES (?,?,?,?)')
-        .run(withdrawal.user_id, -withdrawal.amount, 'debit', 'Withdrawal approved — manual payout');
+        .run(withdrawal.user_id, -withdrawal.amount, 'debit', 'Вывод одобрен — выплата выполняется вручную');
     }
 
     db.prepare('UPDATE withdrawals SET status=?,note=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?')
@@ -341,7 +341,7 @@ app.post('/api/admin/withdrawals/:id/review', admin, (req, res) => {
     notifyUser(reviewedTelegramId, approved
       ? 'Твоя заявка на вывод одобрена. Администратор должен выполнить выплату вручную.'
       : 'Твоя заявка на вывод отклонена.' + (note ? ' Причина: ' + note : ''));
-    res.json({ ok: true, message: approved ? 'Approved. Complete payout manually.' : 'Rejected.' });
+    res.json({ ok: true, message: approved ? 'Заявка одобрена. Выполни выплату вручную.' : 'Заявка отклонена.' });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -357,16 +357,16 @@ app.post('/api/admin/tasks', admin, (req, res) => {
   if (url) {
     try {
       const parsed = new URL(url);
-      if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Invalid protocol');
+      if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Недопустимый протокол ссылки');
       safeUrl = parsed.toString();
     } catch {
-      return res.status(400).json({ error: 'Task link must be a valid HTTP or HTTPS URL' });
+      return res.status(400).json({ error: 'Ссылка на задание должна начинаться с HTTP или HTTPS' });
     }
   }
 
   if (title.length < 3 || description.length < 5 || !Number.isFinite(reward) ||
       reward <= 0 || reward > 1000 || Math.round(reward * 100) !== reward * 100) {
-    return res.status(400).json({ error: 'Provide a title, description and reward from $0.01 to $1,000.00 with at most two decimals' });
+    return res.status(400).json({ error: 'Укажи название, описание и вознаграждение от $0.01 до $1,000.00, не более двух знаков после запятой' });
   }
 
   const result = db.prepare('INSERT INTO tasks (title,description,reward,url) VALUES (?,?,?,?)')
