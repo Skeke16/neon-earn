@@ -26,8 +26,8 @@ void AIFRaidHUD::DrawHUD()
         ? FMath::Clamp(Character->GetRaidHealth() / Character->GetRaidMaxHealth(), 0.0f, 1.0f) : 0.0f;
     const float BarWidth = 220.0f;
     const float BarHeight = 12.0f;
-    Canvas->K2_DrawBox(FVector2D(X, Y), FVector2D(BarWidth, BarHeight), 1.0f);
-    Canvas->K2_DrawBox(FVector2D(X, Y), FVector2D(BarWidth * HealthRatio, BarHeight), 1.0f);
+    DrawRect(FLinearColor(0.12f, 0.12f, 0.12f, 0.9f), X, Y, BarWidth, BarHeight);
+    DrawRect(FLinearColor(0.15f, 0.85f, 0.35f, 1.0f), X, Y, BarWidth * HealthRatio, BarHeight);
     Y += 20.0f;
     DrawLine(FString::Printf(TEXT("HEALTH  %.0f / %.0f"), Character->GetRaidHealth(), Character->GetRaidMaxHealth()));
     DrawLine(FString::Printf(TEXT("MEDKITS  %d  [H USE]"), Character->GetMedkitsRemaining()));
