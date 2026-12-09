@@ -12,8 +12,37 @@ function safeTelegramError(error) {
 
 let bot;
 
-function webAppKeyboard() {
-  return { inline_keyboard: [[{ text: 'Открыть NEON EARN', web_app: { url: appUrl } }]] };
+function appLink(section = '') {
+  return appUrl.replace(/\/$/, '') + (section ? '/#' + section : '/');
+}
+
+function dashboardKeyboard() {
+  return {
+    inline_keyboard: [
+      [{ text: '🚀 Открыть NEON EARN', web_app: { url: appLink() } }],
+      [
+        { text: '💰 Мой баланс', web_app: { url: appLink('home') } },
+        { text: '📊 Моя статистика', web_app: { url: appLink('history-section') } }
+      ],
+      [{ text: '🎯 Задания и выполнение', web_app: { url: appLink('tasks-section') } }]
+    ]
+  };
+}
+
+async function sendWelcome(ctx) {
+  const firstName = ctx.from.first_name || 'друг';
+  const caption = `Привет, ${firstName}! 👋\n\nДобро пожаловать в NEON EARN — площадку с заданиями и вознаграждениями.\n\n🎯 Выполняй задания и отправляй подтверждения.\n📊 Следи за выполнением и своей статистикой.\n💰 Проверяй баланс и историю операций.\n\nВыбери нужный раздел ниже. Вознаграждения начисляются после проверки.`;
+  const photoUrl = 'https://images.weserv.nl/?url=' + encodeURIComponent(appLink('neon-earn-cover.svg')) + '&w=1200&h=560&fit=cover&output=jpg';
+  try {
+    await ctx.replyWithPhoto(photoUrl, { caption, reply_markup: dashboardKeyboard() });
+  } catch (error) {
+    console.error('Telegram welcome photo failed:', safeTelegramError(error));
+    await ctx.reply(caption, { reply_markup: dashboardKeyboard() });
+  }
+}
+
+function sendSection(ctx, title, section) {
+  return ctx.reply(title, { reply_markup: { inline_keyboard: [[{ text: 'Открыть раздел', web_app: { url: appLink(section) } }], [{ text: 'Главное меню', web_app: { url: appLink() } }]] } });
 }
 
 export function startTelegramBot(app) {
@@ -35,42 +64,37 @@ export function startTelegramBot(app) {
   bot.catch((error) => console.error('Telegram bot error:', safeTelegramError(error)));
 
   bot.command('start', async (ctx) => {
-    if (ctx.chat.type !== 'private') {
-      return ctx.reply('Открой NEON EARN в личном чате с ботом.');
-    }
-    const firstName = ctx.from.first_name || 'друг';
-    await ctx.reply(
-      `Привет, ${firstName}! 👋\n\nДобро пожаловать в NEON EARN — твою площадку с заданиями и вознаграждениями.\n\n✦ Выбирай задания и выполняй их.\n✓ Отправляй подтверждения на проверку.\n↗ Следи за балансом и заявками на вывод.\n\nНажми кнопку ниже, чтобы открыть приложение. Вознаграждения начисляются после проверки.`,
-      { reply_markup: webAppKeyboard() }
-    );
+    if (ctx.chat.type !== 'private') return ctx.reply('Открой NEON EARN в личном чате с ботом.');
+    await sendWelcome(ctx);
   });
 
+  bot.command('balance', (ctx) => sendSection(ctx, '💰 Твой баланс и доступная сумма находятся в личном кабинете.', 'home'));
+  bot.command('tasks', (ctx) => sendSection(ctx, '🎯 Здесь можно посмотреть задания, статусы выполнения и отправить подтверждение.', 'tasks-section'));
+  bot.command('stats', (ctx) => sendSection(ctx, '📊 Здесь отображаются выполненные задания, заявки и история операций.', 'history-section'));
   bot.command('id', (ctx) => ctx.reply('Твой Telegram ID: ' + ctx.from.id));
 
   bot.command('help', (ctx) => ctx.reply(
-    'Команды NEON EARN:\n/start — открыть приложение\n/help — помощь' +
-    (adminTelegramId && String(ctx.from.id) === adminTelegramId ? '\n/admin — открыть панель администратора' : '')
+    'Команды NEON EARN:\\n/start — главное меню\\n/balance — мой баланс\\n/tasks — задания и выполнение\\n/stats — статистика\\n/id — мой Telegram ID\\n/help — помощь' +
+    (adminTelegramId && String(ctx.from.id) === adminTelegramId ? '\\n/admin — панель администратора' : ''),
+    { reply_markup: dashboardKeyboard() }
   ));
 
   bot.command('admin', async (ctx) => {
-    if (!adminTelegramId || String(ctx.from.id) !== adminTelegramId) {
-      return ctx.reply('Эта команда доступна только администратору.');
-    }
+    if (!adminTelegramId || String(ctx.from.id) !== adminTelegramId) return ctx.reply('Эта команда доступна только администратору.');
     await ctx.reply('Панель администратора: ' + appUrl.replace(/\/$/, '') + '/admin');
   });
 
   bot.api.setMyCommands([
-    { command: 'start', description: 'Открыть NEON EARN' },
+    { command: 'start', description: 'Главное меню NEON EARN' },
+    { command: 'balance', description: 'Мой баланс' },
+    { command: 'tasks', description: 'Задания и выполнение' },
+    { command: 'stats', description: 'Моя статистика' },
     { command: 'help', description: 'Помощь' },
     { command: 'id', description: 'Показать мой Telegram ID' }
   ]).catch((error) => console.error('Could not configure Telegram bot commands:', safeTelegramError(error)));
 
   bot.api.setChatMenuButton({
-    menu_button: {
-      type: 'web_app',
-      text: 'Открыть приложение',
-      web_app: { url: appUrl }
-    }
+    menu_button: { type: 'web_app', text: 'Открыть приложение', web_app: { url: appUrl } }
   }).catch((error) => console.error('Could not configure Telegram Mini App menu button:', safeTelegramError(error)));
 
   if (webhookSecret) {
@@ -84,9 +108,8 @@ export function startTelegramBot(app) {
         console.error('Telegram webhook mode is enabled; not starting long polling to avoid conflicting update handlers.');
       });
   } else {
-    bot.start({
-      onStart: (info) => console.log('Telegram bot polling as @' + info.username)
-    }).catch((error) => console.error('Telegram bot polling stopped:', safeTelegramError(error)));
+    bot.start({ onStart: (info) => console.log('Telegram bot polling as @' + info.username) })
+      .catch((error) => console.error('Telegram bot polling stopped:', safeTelegramError(error)));
   }
 
   return bot;
@@ -94,21 +117,14 @@ export function startTelegramBot(app) {
 
 export async function notifyAdmin(message) {
   if (!bot || !adminTelegramId) return;
-  try {
-    await bot.api.sendMessage(adminTelegramId, message, { disable_web_page_preview: true });
-  } catch (error) {
-    console.error('Could not notify Telegram admin:', error);
-  }
+  try { await bot.api.sendMessage(adminTelegramId, message, { disable_web_page_preview: true }); }
+  catch (error) { console.error('Could not notify Telegram admin:', safeTelegramError(error)); }
 }
 
 export async function notifyUser(telegramId, message) {
   if (!bot || !telegramId) return;
-  try {
-    await bot.api.sendMessage(String(telegramId), message, { disable_web_page_preview: true });
-  } catch (error) {
-    // Users must start the bot before it can message them.
-    console.warn('Could not notify Telegram user:', String(telegramId), safeTelegramError(error));
-  }
+  try { await bot.api.sendMessage(String(telegramId), message, { disable_web_page_preview: true }); }
+  catch (error) { console.warn('Could not notify Telegram user:', String(telegramId), safeTelegramError(error)); }
 }
 
 export function stopTelegramBot() {
