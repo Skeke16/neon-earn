@@ -2,6 +2,7 @@
 #include "IFPlayerController.h"
 #include "IFRaidCharacter.h"
 #include "IFRaidPickup.h"
+#include "IFLootContainer.h"
 #include "IFExtractionZone.h"
 #include "IFRaidHUD.h"
 #include "IFArcUnit.h"
@@ -64,6 +65,14 @@ void AIFGameMode::SpawnBlockoutArena()
     };
     for (const FVector& LootLocation : LootLocations)
         World->SpawnActor<AIFRaidPickup>(AIFRaidPickup::StaticClass(), LootLocation, FRotator::ZeroRotator);
+
+    // One-time searchable containers with randomized scrap rewards.
+    const FVector ContainerLocations[] = {
+        FVector(980, -260, -95), FVector(-1080, 180, -95),
+        FVector(280, 1120, -95), FVector(-720, -1080, -95)
+    };
+    for (const FVector& ContainerLocation : ContainerLocations)
+        World->SpawnActor<AIFLootContainer>(AIFLootContainer::StaticClass(), ContainerLocation, FRotator::ZeroRotator);
 
     World->SpawnActor<AIFExtractionZone>(
         AIFExtractionZone::StaticClass(), FVector(1180, 1180, -96), FRotator::ZeroRotator);
