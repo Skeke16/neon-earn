@@ -1,18 +1,18 @@
 # NEON EARN
 
-Telegram Mini App with a responsive browser version, Express API, SQLite storage and an admin panel.
+Telegram Mini App with a responsive interface, Express API, SQLite storage and an admin panel.
 
 ## Project structure
 - `Server/` — Express API, SQLite database and server dependencies.
-- `public/` — production frontend served by Express (mobile and desktop layouts).
-- `client/` and `src/` — separate React/Vite prototype; not required for the production deployment below.
+- `public/` — production frontend served by Express; responsive on phones and desktop.
+- `client/` and `src/` — optional React/Vite development build. The production Render setup below serves `public/`, not the Vite build.
 
 ## Requirements
 - Node.js 20 or newer
 - Telegram bot created with @BotFather
 - HTTPS hosting for Telegram Mini App
 
-## Run locally
+## Run the production app locally
 From the repository root:
 ```bash
 cd Server
@@ -21,6 +21,17 @@ cp .env.example .env
 npm start
 ```
 Set `BOT_TOKEN` and `ADMIN_KEY` in `Server/.env`. For a local browser preview only, set `DEMO_MODE=true`, then open `http://localhost:3001/`. Never enable demo mode on a public deployment.
+
+## Optional React/Vite development app
+From the repository root, in a second terminal:
+```bash
+cd client
+npm install
+npm run dev
+```
+Open the Vite address shown in the terminal, at `/client/index.html`. The API defaults to `http://localhost:3001`; set `VITE_API_URL` in the shell environment if the API is hosted elsewhere. For local demo login, the API must have `DEMO_MODE=true`.
+
+Build the optional React app with `cd client && npm run build`. It outputs to `client/dist/`; it is separate from the production `public/` frontend.
 
 ## Render deployment
 Create a Web Service connected to this repository:
@@ -42,7 +53,7 @@ After deployment:
 - Admin panel: `https://YOUR-SERVICE.onrender.com/admin`
 - Health check: `https://YOUR-SERVICE.onrender.com/api/health`
 
-In @BotFather, set the Mini App/menu button URL to the HTTPS main-app URL. Launch it from Telegram so Telegram supplies signed `initData`.
+In @BotFather, set the Mini App/menu button URL to the HTTPS main-app URL. Real user access requires launching through Telegram so the app receives signed `initData`. Opening the URL in an ordinary browser without Telegram authentication will show the Telegram launch notice; a separate website login system has not been implemented.
 
 ## Admin panel
 Open `/admin` and enter the `ADMIN_KEY`. Never publish the key or put it in frontend source.

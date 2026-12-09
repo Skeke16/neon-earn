@@ -1,6 +1,6 @@
 # NEON EARN — Render deployment
 
-The production frontend is in the repository-root `public/` directory. The Express server is in `Server/` and serves that directory directly.
+The production frontend is in the repository-root `public/` directory. The Express server is in `Server/` and serves that directory directly. The React/Vite app in `client/` and `src/` is optional development code and is not used by this Render service.
 
 ## Render Web Service
 Connect `Skeke16/neon-earn` and use:
@@ -20,11 +20,11 @@ Do not move `public/` into `Server/`. The server resolves it as the sibling dire
 Attach a persistent disk with mount path `/var/data`. Otherwise the SQLite database may be lost on redeploy/replacement.
 
 ## URLs
-- Main app / desktop browser version: `https://YOUR-SERVICE.onrender.com/`
+- Main app: `https://YOUR-SERVICE.onrender.com/`
 - Admin panel: `https://YOUR-SERVICE.onrender.com/admin`
 - Health: `https://YOUR-SERVICE.onrender.com/api/health`
 
-Configure the main HTTPS URL as the Mini App/menu button URL in @BotFather. The app must be opened from Telegram for real-user authentication.
+Configure the main HTTPS URL as the Mini App/menu button URL in @BotFather. Users must launch it through Telegram to authenticate. Direct access from a normal browser without Telegram `initData` is not enabled; a separate website login has not been built.
 
 ## Local preview
 From the repository root:

@@ -22,3 +22,5 @@
  .shell { width:min(100% - 40px,960px); }
  #app-content { grid-template-columns:minmax(0,1fr) minmax(300px,.85fr); gap:18px; }
 }
+
+@media (min-width: 900px) { #app-content > footer { grid-column: 1 / -1; } }
