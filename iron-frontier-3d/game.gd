@@ -137,6 +137,15 @@ func _make_soldier(parent: Node3D, hostile := false) -> void:
 	_detail_box(parent, Vector3(0,1.12,0), Vector3(0.72,0.82,0.42), uniform)
 	_detail_box(parent, Vector3(0,1.18,-0.245), Vector3(0.57,0.52,0.10), armor)
 	_detail_box(parent, Vector3(0,1.12,0.30), Vector3(0.42,0.55,0.16), armor)
+	# Chest rig pouches, radio, backpack and shoulder armor break up the silhouette.
+	for side in [-1.0,0.0,1.0]:
+		_detail_box(parent, Vector3(side*0.17,1.12,-0.315), Vector3(0.13,0.17,0.055), fabric)
+	_detail_box(parent, Vector3(-0.31,1.30,0.28), Vector3(0.22,0.42,0.16), armor)
+	_detail_box(parent, Vector3(-0.31,1.48,0.28), Vector3(0.25,0.10,0.18), fabric)
+	_detail_box(parent, Vector3(-0.44,1.50,0.02), Vector3(0.28,0.20,0.30), armor)
+	_detail_box(parent, Vector3(0.44,1.50,0.02), Vector3(0.28,0.20,0.30), armor)
+	_detail_box(parent, Vector3(0,1.46,0.36), Vector3(0.43,0.54,0.24), uniform)
+	_detail_box(parent, Vector3(0,1.52,0.49), Vector3(0.28,0.20,0.08), armor)
 	_detail_box(parent, Vector3(-0.40,1.12,0), Vector3(0.22,0.68,0.25), uniform)
 	_detail_box(parent, Vector3(0.40,1.12,0), Vector3(0.22,0.68,0.25), uniform)
 	var head := MeshInstance3D.new()
@@ -156,6 +165,8 @@ func _make_soldier(parent: Node3D, hostile := false) -> void:
 	helmet.position = Vector3(0,2.02,0.015)
 	parent.add_child(helmet)
 	_detail_box(parent, Vector3(0,1.83,-0.205), Vector3(0.34,0.10,0.08), fabric)
+	_detail_box(parent, Vector3(0,1.88,-0.238), Vector3(0.31,0.07,0.035), Color(0.035,0.07,0.075))
+	_detail_box(parent, Vector3(0,2.12,0.02), Vector3(0.12,0.08,0.25), fabric)
 	for side in [-1.0,1.0]:
 		var leg := MeshInstance3D.new()
 		var leg_mesh := CapsuleMesh.new()
@@ -241,7 +252,7 @@ func _build_weapon_viewmodel() -> void:
 func _muzzle_flash() -> void:
 	if not is_instance_valid(camera):
 		return
-	var weapon := camera.get_node_or_null("RifleViewModel")
+	var weapon := camera.get_node_or_null("RifleViewModel") as Node3D
 	if weapon == null:
 		return
 	var flash := weapon.get_meta("flash") as OmniLight3D
@@ -382,7 +393,7 @@ func _build_hud() -> void:
 	aim_btn.anchor_bottom = 1.0
 	aim_btn.pressed.connect(_toggle_aim)
 	hud.add_child(aim_btn)
-	var reload_btn := _button("RELOAD", Vector2(-160,-55), Vector2(125,42))
+	var reload_btn := _button("RELOAD", Vector2(-160,-220), Vector2(125,42))
 	reload_btn.anchor_left = 1.0
 	reload_btn.anchor_top = 1.0
 	reload_btn.anchor_right = 1.0
