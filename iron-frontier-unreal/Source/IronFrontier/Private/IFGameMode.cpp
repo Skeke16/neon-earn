@@ -66,13 +66,24 @@ void AIFGameMode::SpawnBlockoutArena()
     for (const FVector& LootLocation : LootLocations)
         World->SpawnActor<AIFRaidPickup>(AIFRaidPickup::StaticClass(), LootLocation, FRotator::ZeroRotator);
 
-    // One-time searchable containers with randomized scrap rewards.
-    const FVector ContainerLocations[] = {
-        FVector(980, -260, -95), FVector(-1080, 180, -95),
-        FVector(280, 1120, -95), FVector(-720, -1080, -95)
+    // Four searchable container classes: supplies, medical, technical and secure.
+    struct FContainerSpawn
+    {
+        FVector Location;
+        EIFLootContainerType Type;
     };
-    for (const FVector& ContainerLocation : ContainerLocations)
-        World->SpawnActor<AIFLootContainer>(AIFLootContainer::StaticClass(), ContainerLocation, FRotator::ZeroRotator);
+    const FContainerSpawn Containers[] = {
+        { FVector(980, -260, -95), EIFLootContainerType::Supply },
+        { FVector(-1080, 180, -95), EIFLootContainerType::Medical },
+        { FVector(280, 1120, -95), EIFLootContainerType::Technical },
+        { FVector(-720, -1080, -95), EIFLootContainerType::Secure }
+    };
+    for (const FContainerSpawn& Entry : Containers)
+    {
+        AIFLootContainer* Container = World->SpawnActor<AIFLootContainer>(
+            AIFLootContainer::StaticClass(), Entry.Location, FRotator::ZeroRotator);
+        if (Container) Container->SetContainerType(Entry.Type);
+    }
 
     World->SpawnActor<AIFExtractionZone>(
         AIFExtractionZone::StaticClass(), FVector(1180, 1180, -96), FRotator::ZeroRotator);
