@@ -158,12 +158,12 @@ $('deposit-form').addEventListener('submit', async event => {
   event.preventDefault();
   const button=event.currentTarget.querySelector('[type="submit"]');
   button.disabled=true;
-  $('deposit-status').textContent='Проверяем транзакцию…';
+  $('deposit-status').textContent='Отправляем заявку администратору…';
   try {
     const result=await api('/api/deposits/verify',{method:'POST',body:JSON.stringify({
       amount:Number($('deposit-amount').value), txId:$('deposit-txid').value.trim()
     })});
-    $('deposit-status').textContent=result.message || 'Депозит подтверждён.';
+    $('deposit-status').textContent=result.message || 'Заявка отправлена на проверку.';
     event.currentTarget.reset();
     await loadApp();
   } catch(error) {
