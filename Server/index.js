@@ -337,20 +337,14 @@ app.get('/api/tasks', auth, (req, res) => {
 });
 
 app.post('/api/tasks/:id/check', auth, async (req, res) => {
-  const task = db.prepare(`
-    SELECT t.id,t.title,t.reward,t.url,t.campaign_id,COALESCE(ac.task_type,t.task_type,'other') AS task_type,ac.quantity
-    FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id
-    WHERE t.id=? AND t.active=1
-  `).get(req.params.id);
+  const task = db.prepare('SELECT t.id,t.title,t.reward,t.url,t.campaign_id,COALESCE(ac.task_type,t.task_type,\'other\') AS task_type,ac.quantity FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id WHERE t.id=? AND t.active=1').get(req.params.id);
   if (!task) return res.status(404).json({ error: 'Задание не найдено или уже неактивно.' });
-  if (task.task_type !== 'subscribe') return res.status(400).json({ error: 'Автоматическая проверка доступна только для подписки на Telegram-канал. Для этого задания отправь подтверждение.' });
+  if (task.task_type !== 'subscribe') return res.status(400).json({ error: 'Автоматическая проверка доступна только для подписки на Telegram-канал.' });
   if (!process.env.BOT_TOKEN) return res.status(503).json({ error: 'Проверка Telegram временно недоступна.' });
   let channelUsername = '';
   try {
     const channelUrl = new URL(String(task.url || ''));
-    if (channelUrl.hostname.toLowerCase() === 't.me' || channelUrl.hostname.toLowerCase() === 'www.t.me') {
-      channelUsername = channelUrl.pathname.split('/').filter(Boolean)[0] || '';
-    }
+    if (channelUrl.hostname.toLowerCase() === 't.me' || channelUrl.hostname.toLowerCase() === 'www.t.me') channelUsername = channelUrl.pathname.split('/').filter(Boolean)[0] || '';
   } catch {}
   if (!/^[A-Za-z0-9_]{5,}$/.test(channelUsername) || ['joinchat','share','addstickers'].includes(channelUsername.toLowerCase())) {
     return res.status(400).json({ error: 'Для автопроверки укажи публичную ссылку канала вида https://t.me/channel_name.' });
@@ -361,35 +355,24 @@ app.post('/api/tasks/:id/check', auth, async (req, res) => {
     const telegramData = await telegramResponse.json();
     if (!telegramResponse.ok || !telegramData.ok) {
       console.warn('Telegram membership check failed:', telegramData.description || telegramResponse.status);
-      return res.status(503).json({ error: 'Не удалось проверить канал. Убедись, что бот добавлен в канал администратором, и попробуй позже.' });
+      return res.status(503).json({ error: 'Не удалось проверить канал. Добавь бота администратором канала и попробуй снова.' });
     }
     const member = telegramData.result;
-    const isMember = Boolean(member && (
-      ['creator','administrator','member'].includes(member.status) ||
-      (member.status === 'restricted' && member.is_member === true)
-    ));
-    if (!isMember) {
-      return res.status(400).json({ error: 'Подписка не найдена. Подпишись на канал и нажми «Проверить подписку» ещё раз.' });
-    }
-    const tx = db.transaction(() => {
+    const isMember = Boolean(member && (['creator','administrator','member'].includes(member.status) || (member.status === 'restricted' && member.is_member === true)));
+    if (!isMember) return res.status(400).json({ error: 'Подписка не найдена. Подпишись на канал и нажми «Проверить подписку» ещё раз.' });
+    const result = db.transaction(() => {
       const existing = db.prepare('SELECT id,status FROM submissions WHERE user_id=? AND task_id=?').get(req.user.id, task.id);
-      if (existing?.status === 'approved') return { already: true };
+      if (existing && existing.status === 'approved') return { already: true };
       const count = db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE task_id=? AND status IN ('pending','approved')").get(task.id).n;
-      if (task.campaign_id && count >= task.quantity && existing?.status !== 'pending') throw new Error('Все места в этом задании уже заняты.');
-      if (existing) {
-        db.prepare("UPDATE submissions SET proof=?,status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=?")
-          .run('Telegram membership verified: ' + chatId, existing.id);
-      } else {
-        db.prepare("INSERT INTO submissions (user_id,task_id,proof,status,reviewed_at) VALUES (?,?,?,'approved',CURRENT_TIMESTAMP)")
-          .run(req.user.id, task.id, 'Telegram membership verified: ' + chatId);
-      }
+      if (task.campaign_id && count >= task.quantity && (!existing || existing.status !== 'pending')) throw new Error('Все места в этом задании уже заняты.');
+      if (existing) db.prepare("UPDATE submissions SET proof=?,status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=?").run('Telegram membership verified: ' + chatId, existing.id);
+      else db.prepare("INSERT INTO submissions (user_id,task_id,proof,status,reviewed_at) VALUES (?,?,?,'approved',CURRENT_TIMESTAMP)").run(req.user.id, task.id, 'Telegram membership verified: ' + chatId);
       db.prepare('UPDATE users SET balance=balance+? WHERE id=?').run(task.reward, req.user.id);
-      db.prepare('INSERT INTO ledger (user_id,amount,kind,description) VALUES (?,?,?,?)')
-        .run(req.user.id, task.reward, 'credit', 'Вознаграждение за задание: ' + task.title);
+      db.prepare('INSERT INTO ledger (user_id,amount,kind,description) VALUES (?,?,?,?)').run(req.user.id, task.reward, 'credit', 'Вознаграждение за задание: ' + task.title);
       if (task.campaign_id) db.prepare('UPDATE advertiser_campaigns SET paid_count=paid_count+1 WHERE id=?').run(task.campaign_id);
       return { already: false };
     })();
-    if (tx.already) return res.json({ ok: true, already: true, message: 'Это задание уже было засчитано.' });
+    if (result.already) return res.json({ ok: true, already: true, message: 'Это задание уже было засчитано.' });
     notifyUser(req.user.telegram_id, 'Подписка подтверждена автоматически! На баланс NEON EARN начислено 
   const task = db.prepare('SELECT t.id,t.title,t.campaign_id,ac.quantity FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id WHERE t.id=? AND t.active=1').get(req.params.id);
   const proof = String(req.body?.proof || '').trim();
@@ -584,19 +567,16 @@ app.post('/api/admin/tasks', admin, (req, res) => {
 });
 
 app.get('/api/admin/tasks', admin, (_req, res) => {
-  res.json(db.prepare(`SELECT t.id,t.title,t.description,t.reward,t.url,t.active,t.created_at AS createdAt,
-    COALESCE(ac.task_type,t.task_type,'other') AS task_type,
-    (SELECT COUNT(*) FROM submissions s WHERE s.task_id=t.id AND s.status='approved') AS completed
-    FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.task_id=t.id ORDER BY t.id DESC LIMIT 200`).all());
+  res.json(db.prepare("SELECT t.id,t.title,t.description,t.reward,t.url,t.active,t.created_at AS createdAt,COALESCE(ac.task_type,t.task_type,'other') AS task_type,(SELECT COUNT(*) FROM submissions s WHERE s.task_id=t.id AND s.status='approved') AS completed FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.task_id=t.id ORDER BY t.id DESC LIMIT 200").all());
 });
 
-// Soft-delete: hide task from users but preserve submissions, ledger and campaign history.
+// Soft-delete hides the task while preserving submission and payment history.
 app.delete('/api/admin/tasks/:id', admin, (req, res) => {
   const task = db.prepare('SELECT id,active FROM tasks WHERE id=?').get(req.params.id);
   if (!task) return res.status(404).json({ error: 'Задание не найдено.' });
   if (!task.active) return res.json({ ok: true, message: 'Задание уже удалено.' });
   db.prepare('UPDATE tasks SET active=0 WHERE id=?').run(task.id);
-  res.json({ ok: true, message: 'Задание удалено из списка активных. История выполнений сохранена.' });
+  res.json({ ok: true, message: 'Задание удалено из активного списка. История выполнений сохранена.' });
 });
 
 
@@ -797,7 +777,6 @@ process.once('SIGINT', () => shutdown('SIGINT'));
     return res.status(400).json({ error: error.message || 'Не удалось подтвердить задание.' });
   }
 });
-
 app.post('/api/tasks/:id/submit', auth, (req, res) => {
   const task = db.prepare('SELECT t.id,t.title,t.campaign_id,ac.quantity FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id WHERE t.id=? AND t.active=1').get(req.params.id);
   const proof = String(req.body?.proof || '').trim();
