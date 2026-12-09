@@ -40,6 +40,10 @@ This remains an early single-player prototype. No Unreal compile or editor playt
 - Touch controls, mobile-specific UI, Android/iOS packaging, and real-device performance testing are not implemented.
 - Cosmetics and ARC archetypes are data/code foundations; complete equip/unlock flows and finished assets are outstanding.
 
+## First playtest
+
+See [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) for the UE 5.4 setup, Development build steps, controls, smoke-test checklist, Android prerequisites, and bug-report template. Start with Windows editor testing; do not treat the prototype as playable until the compile and smoke tests pass.
+
 ## Technical direction
 
 - Keep baseline mobile rendering independent of Nanite and Lumen; prioritize baked lighting, LODs, efficient materials, and scalable settings.
