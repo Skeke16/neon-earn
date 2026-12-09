@@ -18,7 +18,9 @@ Implemented in the Unreal branch:
 - Third-person character movement/camera and a runtime-built main menu with a working Deploy button.
 - Basic hitscan weapon with magazine/reserve ammo, fire-rate gating and reload timing.
 - One ARC blockout enemy with AIController possession, direct pursuit, simple side-steering around visible cover, line-of-sight-gated attacks, role-based attack cadence/range/damage tuning, and directional hit stagger.
-- Six interactable scrap pickups plus four one-time searchable containers with randomized scrap rewards, all using the E-key interaction trace.
+- Six interactable scrap pickups plus four one-time searchable container types: supply (scrap), medical (medkits), technical (parts + scrap), and secure (data core + higher scrap reward).
+- Raid inventory tracks scrap, medkits, technical parts, and data cores separately; all four categories transfer to the local SaveGame stash only after extraction and are lost on elimination.
+- HUD displays carried quantities and persistent stash totals for each loot category.
 - Local SaveGame-backed stash; carried scrap transfers only after extraction.
 - Six-second extraction countdown; leaving the extraction radius or player elimination cancels the countdown.
 - Extraction completion feedback in the HUD, with the secured stash total.
@@ -31,7 +33,7 @@ This remains an early single-player prototype. No Unreal compile or editor playt
 - The arena is greybox geometry; there is no final environment art, character art, animation, audio, VFX, or polished UI.
 - ARC navigation is still lightweight trace-based steering, not NavMesh pathfinding; it can fail around complex geometry. Role tuning changes attack cadence, preferred distance, and damage output, but attacks still share a basic damage application path; distinct projectile/melee implementations, animation-driven telegraphs, a full perception system, and squad tactics are not yet implemented.
 - Extraction currently starts by interacting with the marker and checks that the player stays within a radius; there is no hold-key input, contested extraction event, or full results screen.
-- Operations, loadout, stash UI, workbench, and settings screens are not implemented.
+- Operations, loadout, stash UI, workbench, and settings screens are not implemented. Loot categories are currently prototype resources; medkits/parts/data cores do not yet have crafting, trading, equipping, or item-specific use flows.
 - There are no real human multiplayer sessions, replication, matchmaking, dedicated servers, anti-cheat, accounts, or cloud persistence.
 - Touch controls, mobile-specific UI, Android/iOS packaging, and real-device performance testing are not implemented.
 - Cosmetics and ARC archetypes are data/code foundations; complete equip/unlock flows and finished assets are outstanding.
@@ -45,7 +47,7 @@ This remains an early single-player prototype. No Unreal compile or editor playt
 ## Production roadmap
 
 1. Compile and playtest the current project in Unreal Engine 5.4; resolve compiler/runtime issues.
-2. Complete combat, enemy navigation/perception, richer loot item types and container feedback, contested extraction, and raid results flow.
+2. Complete combat, enemy navigation/perception, container animations/audio, item-specific use and crafting, contested extraction, and raid results flow.
 3. Build safehouse, stash, loadout, operations, crafting, and progression UI.
 4. Add mobile touch controls and profile performance on real Android devices.
 5. Implement authoritative PvPvE networking and backend services.
