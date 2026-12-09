@@ -32,6 +32,8 @@ public:
     UFUNCTION(BlueprintCallable, Category="Raid") void AddRaidScrap(int32 Amount);
     UFUNCTION(BlueprintCallable, Category="Raid") void AddRaidMedkits(int32 Amount);
     UFUNCTION(BlueprintCallable, Category="Raid") void AddRaidParts(int32 Amount);
+    UFUNCTION(BlueprintCallable, Category="Inventory") bool ConsumeRaidParts(int32 Amount);
+    UFUNCTION(BlueprintCallable, Category="Inventory") bool ConsumeCarriedMedkit();
     UFUNCTION(BlueprintCallable, Category="Raid") void AddRaidDataCores(int32 Amount);
     UFUNCTION(BlueprintCallable, Category="Raid") bool ExtractRaid();
     UFUNCTION(BlueprintCallable, Category="Raid") void LoseCarriedScrap();
