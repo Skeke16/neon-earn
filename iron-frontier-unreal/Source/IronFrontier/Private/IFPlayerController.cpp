@@ -5,9 +5,6 @@
 #include "Components/Button.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
-#include "Components/HorizontalBox.h"
-#include "Components/HorizontalBoxSlot.h"
-#include "Components/Spacer.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -29,58 +26,62 @@ namespace
 void AIFPlayerController::BeginPlay()
 {
     Super::BeginPlay();
-    if (IsLocalController())
-    {
-        BuildMainMenu();
-    }
+    if (IsLocalController()) BuildMainMenu();
 }
 
 void AIFPlayerController::BuildMainMenu()
 {
-    UUserWidget* Menu = CreateWidget<UUserWidget>(this, UUserWidget::StaticClass());
-    if (!Menu) return;
+    MainMenuWidget = CreateWidget<UUserWidget>(this, UUserWidget::StaticClass());
+    if (!MainMenuWidget) return;
 
-    UCanvasPanel* Canvas = Menu->WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-    Menu->WidgetTree->RootWidget = Canvas;
+    UWidgetTree* Tree = MainMenuWidget->WidgetTree;
+    UCanvasPanel* Canvas = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
+    Tree->RootWidget = Canvas;
 
-    UBorder* Backdrop = Menu->WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-    Backdrop->SetBrushColor(FLinearColor(0.025f, 0.045f, 0.055f, 1.0f));
+    UBorder* Backdrop = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
+    Backdrop->SetBrushColor(FLinearColor(0.018f, 0.028f, 0.035f, 0.98f));
     UCanvasPanelSlot* BackdropSlot = Canvas->AddChildToCanvas(Backdrop);
     BackdropSlot->SetAnchors(FAnchors(0, 0, 1, 1));
     BackdropSlot->SetOffsets(FMargin(0));
 
-    UVerticalBox* Panel = Menu->WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+    UVerticalBox* Panel = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
     UCanvasPanelSlot* PanelSlot = Canvas->AddChildToCanvas(Panel);
-    PanelSlot->SetAnchors(FAnchors(0.08f, 0.10f, 0.52f, 0.90f));
-    PanelSlot->SetOffsets(FMargin(18));
+    PanelSlot->SetAnchors(FAnchors(0.06f, 0.12f, 0.58f, 0.88f));
+    PanelSlot->SetOffsets(FMargin(22));
 
-    UTextBlock* Title = MakeLabel(Menu->WidgetTree, TEXT("IRON FRONTIER"), 42, FLinearColor(0.82f, 0.91f, 0.88f));
-    Panel->AddChildToVerticalBox(Title);
+    Panel->AddChildToVerticalBox(MakeLabel(Tree, TEXT("IRON FRONTIER"), 40, FLinearColor(0.86f, 0.94f, 0.91f)));
+    Panel->AddChildToVerticalBox(MakeLabel(Tree, TEXT("BLOCK OPS  /  EXTRACTION SURVIVAL"), 15, FLinearColor(0.25f, 0.82f, 0.72f)));
+    Panel->AddChildToVerticalBox(MakeLabel(Tree, TEXT("FRONTIER OUTPOST  //  DEPLOYMENT READY"), 12, FLinearColor(0.62f, 0.72f, 0.73f)));
 
-    UTextBlock* Subtitle = MakeLabel(Menu->WidgetTree, TEXT("BLOCK OPS  /  EXTRACTION SURVIVAL"), 16, FLinearColor(0.35f, 0.82f, 0.72f));
-    Panel->AddChildToVerticalBox(Subtitle);
-
-    UTextBlock* Status = MakeLabel(Menu->WidgetTree, TEXT("SAFEHOUSE  //  READY FOR DEPLOYMENT"), 13, FLinearColor(0.65f, 0.72f, 0.72f));
-    Panel->AddChildToVerticalBox(Status);
-
-    auto AddMenuRow = [&](const FString& Text)
+    auto AddMenuRow = [&](const FString& Text, bool bPrimary = false) -> UButton*
     {
-        UButton* Button = Menu->WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
-        Button->SetBackgroundColor(FLinearColor(0.08f, 0.15f, 0.16f, 0.96f));
-        UTextBlock* Label = MakeLabel(Menu->WidgetTree, Text, 21, FLinearColor::White);
+        UButton* Button = Tree->ConstructWidget<UButton>(UButton::StaticClass());
+        Button->SetBackgroundColor(bPrimary ? FLinearColor(0.08f, 0.42f, 0.36f, 1.0f) : FLinearColor(0.07f, 0.12f, 0.14f, 0.96f));
+        Button->SetBackgroundColor(FLinearColor(0.07f, 0.12f, 0.14f, 0.96f));
+        UTextBlock* Label = MakeLabel(Tree, Text, bPrimary ? 22 : 17, FLinearColor::White);
         Button->AddChild(Label);
         UVerticalBoxSlot* Slot = Panel->AddChildToVerticalBox(Button);
-        Slot->SetPadding(FMargin(0, 8, 0, 4));
+        Slot->SetPadding(FMargin(0, 7, 0, 3));
+        Slot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+        return Button;
     };
 
-    AddMenuRow(TEXT("PLAY  —  PvE / PvPvE"));
-    AddMenuRow(TEXT("OPERATIONS  —  Contracts & objectives"));
-    AddMenuRow(TEXT("LOADOUT  —  Weapons & armor"));
-    AddMenuRow(TEXT("STASH  —  Extracted resources"));
-    AddMenuRow(TEXT("WORKBENCH  —  Craft & upgrade"));
-    AddMenuRow(TEXT("SETTINGS  —  Controls & graphics"));
+    UButton* Deploy = AddMenuRow(TEXT("DEPLOY  —  ENTER PRACTICE RAID"), true);
+    Deploy->OnClicked.AddDynamic(this, &AIFPlayerController::OnDeployClicked);
+    AddMenuRow(TEXT("OPERATIONS  —  Coming soon"));
+    AddMenuRow(TEXT("LOADOUT  —  Prototype equipment"));
+    AddMenuRow(TEXT("STASH  —  Coming soon"));
+    AddMenuRow(TEXT("WORKBENCH  —  Coming soon"));
+    AddMenuRow(TEXT("SETTINGS  —  Coming soon"));
 
-    Menu->AddToViewport(100);
+    MainMenuWidget->AddToViewport(100);
     bShowMouseCursor = true;
     SetInputMode(FInputModeUIOnly());
+}
+
+void AIFPlayerController::OnDeployClicked()
+{
+    if (MainMenuWidget) MainMenuWidget->RemoveFromParent();
+    bShowMouseCursor = false;
+    SetInputMode(FInputModeGameOnly());
 }
