@@ -337,3 +337,94 @@ body{
 .ambient{opacity:.12;filter:blur(105px)}
 .ambient-one{background:#9aaeff}
 .ambient-two{background:#8ed8c6}
+
+
+/* CYBERPUNK LIGHT — neon city accents on a clean readable base */
+:root{
+  --bg:#eef3f8;--panel:#fdfefe;--panel2:#f5f8fc;--line:#d9e3ef;
+  --text:#18283b;--muted:#687b91;--purple:#8b4dff;--purple2:#6e42df;
+  --green:#00a98a;--cyan:#00aeca;--red:#e34f83;--gold:#c58b22;
+}
+html{background:#eaf1f7}
+body{
+ background:
+  linear-gradient(rgba(27,65,95,.035) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(27,65,95,.035) 1px,transparent 1px),
+  radial-gradient(ellipse at 8% 4%,rgba(0,210,255,.19),transparent 30rem),
+  radial-gradient(ellipse at 92% 18%,rgba(202,65,255,.14),transparent 29rem),
+  radial-gradient(ellipse at 52% 100%,rgba(0,230,180,.12),transparent 34rem),
+  linear-gradient(145deg,#f7faff 0%,#edf4f8 52%,#f5f0fa 100%)!important;
+ background-size:26px 26px,26px 26px,auto,auto,auto,auto!important;
+ background-attachment:fixed!important;
+}
+.ambient{opacity:.16;filter:blur(90px)}
+.ambient-one{background:#00cfff}
+.ambient-two{background:#d84cff}
+.topbar{border-bottom:1px solid rgba(0,166,207,.22)}
+.brand{letter-spacing:2.2px}
+.brand-mark{
+ background:linear-gradient(135deg,#00d9f5,#8e61ff 58%,#ec5ad9);
+ color:#fff;border-radius:9px;
+ box-shadow:0 0 0 1px rgba(0,190,230,.2),0 0 18px rgba(0,194,235,.26);
+}
+.brand-light{color:#00a6c7}
+.profile-chip{border-color:rgba(0,174,205,.2);box-shadow:0 3px 12px rgba(30,65,100,.04)}
+.avatar{background:linear-gradient(135deg,#dffaff,#f1e6ff);color:#6745bb;border-color:#b9dff0}
+.hero,.welcome-panel{
+ border:1px solid rgba(0,174,213,.36);
+ background:
+  linear-gradient(110deg,rgba(0,204,232,.09),transparent 42%),
+  radial-gradient(ellipse at 92% 5%,rgba(210,73,255,.13),transparent 38%),
+  linear-gradient(125deg,#f1faff 0%,#f5f1ff 58%,#edfbfa 100%);
+ box-shadow:0 8px 26px rgba(39,79,115,.075),inset 0 1px 0 #fff;
+}
+.welcome-panel:after{color:rgba(0,166,207,.07);letter-spacing:-.12em}
+.eyebrow{color:#008eae;text-shadow:0 0 12px rgba(0,190,220,.18)}
+.live-dot{background:#00c99a;box-shadow:0 0 0 3px rgba(0,201,154,.1),0 0 10px #00c99a88}
+.hero-label{color:#607b91}
+.balance-line strong{color:#192c43;text-shadow:0 0 22px rgba(0,194,225,.12)}
+.currency{color:#8b4dff}
+.icon-button{border-color:rgba(0,168,207,.28);color:#008eae;background:#f5fcff}
+.stat-card,.task-card,.panel{
+ border-color:rgba(92,132,168,.2);
+ box-shadow:0 5px 16px rgba(31,61,91,.055),inset 0 1px 0 #fff;
+}
+.stat-card{background:linear-gradient(145deg,#fff,#f3f9ff)}
+.stat-icon.purple{background:#f1eaff;color:#874dff}
+.stat-icon.green{background:#e2faf3;color:#009f7c}
+.section-heading h2:before{
+ background:linear-gradient(180deg,#00cce8,#b34cff);
+ box-shadow:0 0 9px rgba(0,190,225,.24);
+}
+.count-pill,.min-pill{border-color:rgba(0,169,207,.25);background:#eafaff;color:#008eaa}
+.task-card{background:linear-gradient(125deg,#fff 0%,#f7fbff 72%,#fff7ff 100%)}
+.task-card:hover{border-color:rgba(0,180,220,.48);box-shadow:0 7px 20px rgba(0,155,205,.10)}
+.reward{color:#009d83}
+.btn-primary{
+ color:#fff;background:linear-gradient(105deg,#00bcd4 0%,#7654e8 58%,#bd4edb 100%);
+ box-shadow:0 5px 16px rgba(81,111,220,.2),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.btn-primary:hover{box-shadow:0 6px 20px rgba(0,177,215,.25)}
+.btn-secondary{border-color:#dce4ef;background:#f8fbff;color:#52647b}
+.form-panel input,.form-panel select,.form-panel textarea,.dialog textarea{
+ border-color:#d6e3ee;background:#f9fcff;
+}
+.form-panel input:focus,.form-panel select:focus,.form-panel textarea:focus,.dialog textarea:focus{
+ border-color:#00b7d6;box-shadow:0 0 0 3px rgba(0,183,214,.12);
+}
+.bottom-nav{
+ background:rgba(250,253,255,.94)!important;
+ border-top:1px solid rgba(0,168,207,.2)!important;
+ box-shadow:0 -5px 22px rgba(31,68,105,.08)!important;
+}
+.nav-item.active{
+ color:#008fae;background:linear-gradient(135deg,rgba(0,207,231,.12),rgba(181,75,239,.10));
+ box-shadow:inset 0 0 0 1px rgba(0,174,207,.17),0 3px 12px rgba(0,174,207,.07);
+}
+.nav-item.active svg{filter:drop-shadow(0 0 4px rgba(0,174,207,.25))}
+.dialog{border-color:rgba(0,174,207,.28);box-shadow:0 18px 60px rgba(30,57,90,.18)}
+.toast{background:#172d45;border-color:#00aeca;color:#eaffff}
+@media(prefers-reduced-motion:no-preference){
+ .brand-mark{animation:cyber-pulse 4s ease-in-out infinite}
+ @keyframes cyber-pulse{0%,100%{box-shadow:0 0 0 1px rgba(0,190,230,.2),0 0 14px rgba(0,194,235,.2)}50%{box-shadow:0 0 0 1px rgba(197,80,255,.25),0 0 20px rgba(197,80,255,.24)}}
+}
