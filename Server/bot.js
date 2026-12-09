@@ -38,6 +38,8 @@ export function startTelegramBot() {
     );
   });
 
+  bot.command('id', (ctx) => ctx.reply('Твой Telegram ID: ' + ctx.from.id));
+
   bot.command('help', (ctx) => ctx.reply(
     'Команды NEON EARN:\n/start — открыть приложение\n/help — помощь' +
     (adminTelegramId && String(ctx.from.id) === adminTelegramId ? '\n/admin — открыть панель администратора' : '')
@@ -52,7 +54,8 @@ export function startTelegramBot() {
 
   bot.api.setMyCommands([
     { command: 'start', description: 'Открыть NEON EARN' },
-    { command: 'help', description: 'Помощь' }
+    { command: 'help', description: 'Помощь' },
+    { command: 'id', description: 'Показать мой Telegram ID' }
   ]).catch((error) => console.error('Could not configure Telegram bot commands:', error));
 
   bot.api.setChatMenuButton({
