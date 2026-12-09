@@ -34,12 +34,12 @@ bool UIFRaidInventoryComponent::ExtractRaid()
 void UIFRaidInventoryComponent::LoadStash()
 {
     if (!UGameplayStatics::DoesSaveGameExist(IFStashSlot, IFStashUser)) return;
-    UIFStashSaveGame* Save = Cast<UIFStashSave>(UGameplayStatics::LoadGameFromSlot(IFStashSlot, IFStashUser));
+    UIFStashSaveGame* Save = Cast<UIFStashSaveGame>(UGameplayStatics::LoadGameFromSlot(IFStashSlot, IFStashUser));
     if (Save) StashScrap = FMath::Max(0, Save->Scrap);
 }
 void UIFRaidInventoryComponent::SaveStash() const
 {
-    UIFStashSave* Save = Cast<UIFStashSave>(UGameplayStatics::CreateSaveGameObject(UIFStashSaveGame::StaticClass()));
+    UIFStashSaveGame* Save = Cast<UIFStashSave>(UGameplayStatics::CreateSaveGameObject(UIFStashSaveGame::StaticClass()));
     if (!Save) return;
     Save->Scrap = StashScrap;
     UGameplayStatics::SaveGameToSlot(Save, IFStashSlot, IFStashUser);
