@@ -198,7 +198,7 @@ function validateTelegramInitData(initData) {
   const dataCheckString = [...params.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([key, value]) => key + '=' + value)
-    .join('\\n');
+    .join('\n');
   const secretKey = crypto.createHmac('sha256', 'WebAppData').update(process.env.BOT_TOKEN).digest();
   const expected = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
   if (!safeEqual(expected, hash)) throw new Error('Неверная подпись Telegram');
