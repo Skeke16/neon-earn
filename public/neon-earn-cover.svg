@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+<title id="title">NEON EARN</title><desc id="desc">Neon blue and violet emblem with an upward arrow and reward coins.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#080d25"/><stop offset=".55" stop-color="#11102a"/><stop offset="1" stop-color="#210d3c"/></linearGradient>
+ <linearGradient id="edge"><stop stop-color="#18eaff"/><stop offset=".52" stop-color="#4f7cff"/><stop offset="1" stop-color="#e044ff"/></linearGradient>
+ <linearGradient id="coin"><stop stop-color="#20e8ff"/><stop offset="1" stop-color="#974dff"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <pattern id="grid" width="54" height="54" patternUnits="userSpaceOnUse"><path d="M54 0H0V54" fill="none" stroke="#416cff" stroke-opacity=".16"/></pattern>
+</defs>
+<rect width="1200" height="560" rx="38" fill="url(#bg)"/><rect width="1200" height="560" rx="38" fill="url(#grid)"/>
+<g fill="none" stroke="url(#edge)" stroke-width="4" opacity=".65"><path d="M0 100h160l54-54h120"/><path d="M1200 420h-140l-60 60H850"/><path d="M60 500h200m680-440h200"/></g>
+<g filter="url(#glow)"><path d="M365 95 600 40l235 55 55 195-55 175-235 55-235-55-55-175z" fill="#11172e" stroke="url(#edge)" stroke-width="12"/><path d="m455 300 100-8 70-108 70 108 100 8-170 150z" fill="url(#edge)" stroke="#a8f7ff" stroke-width="5"/></g>
+<g fill="url(#coin)" stroke="#b6faff" stroke-width="4" filter="url(#glow)"><ellipse cx="270" cy="340" rx="65" ry="23"/><path d="M205 340v40c0 14 29 26 65 26s65-12 65-26v-40" fill="#242e71"/><ellipse cx="930" cy="200" rx="65" ry="23"/><path d="M865 200v40c0 14 29 26 65 26s65-12 65-26v-40" fill="#242e71"/></g>
+<g fill="#fff" font-family="Arial,sans-serif" font-weight="800" text-anchor="middle"><text x="600" y="500" font-size="82" letter-spacing="12">NEON EARN</text></g>
+<path d="M365 520h470" stroke="url(#edge)" stroke-width="5" stroke-linecap="round" filter="url(#glow)"/>
+</svg>
