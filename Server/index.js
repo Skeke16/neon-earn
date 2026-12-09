@@ -8,7 +8,7 @@ import Database from 'better-sqlite3';
 
 const app = express();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const publicDir = path.join(__dirname, 'public');
+const publicDir = path.resolve(__dirname, '..', 'public');
 const databasePath = process.env.DATABASE_PATH || path.join(__dirname, 'neon-earn.sqlite');
 const db = new Database(databasePath);
 const PORT = Number(process.env.PORT || 3001);
