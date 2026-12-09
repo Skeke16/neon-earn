@@ -30,13 +30,24 @@ function renderTasks() {
     const statusText = status === 'approved' ? 'Выполнено' : status === 'pending' ? 'На проверке' : status === 'rejected' ? 'Отклонено — можно отправить снова' : 'Доступно';
     const action = status === 'pending' || status === 'approved'
       ? '<button class="btn btn-secondary" disabled>' + (status === 'pending' ? 'На проверке' : 'Зачтено') + '</button>'
-      : '<button class="btn btn-primary" data-submit="' + task.id + '">Подтвердить</button>';
+      : task.task_type === 'subscribe'
+        ? '<button class="btn btn-primary" data-check="' + task.id + '">Проверить подписку</button>'
+        : '<button class="btn btn-primary" data-submit="' + task.id + '">Подтвердить</button>';
     const safeUrl = safeHttpUrl(task.url);
     const link = safeUrl && new URL(safeUrl).hostname !== 'example.com'
       ? '<a class="btn btn-secondary" href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">Открыть задание ↗</a>' : '';
     return '<article class="task-card"><div class="task-top"><div><h3>' + escapeHtml(task.title) + '</h3><p>' + escapeHtml(task.description) + '</p></div><div class="reward">+$' + money(task.reward) + '</div></div><div class="task-actions"><span class="task-status ' + escapeHtml(status) + '">' + statusText + '</span><div style="display:flex;gap:7px">' + link + action + '</div></div></article>';
   }).join('');
   document.querySelectorAll('[data-submit]').forEach(btn => btn.addEventListener('click', () => openProof(Number(btn.dataset.submit))));
+  document.querySelectorAll('[data-check]').forEach(btn => btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    const oldText = btn.textContent; btn.textContent = 'Проверяем…';
+    try {
+      const result = await api('/api/tasks/' + btn.dataset.check + '/check', { method:'POST', body:JSON.stringify({}) });
+      showToast(result.message || 'Проверка завершена.');
+      await loadApp();
+    } catch (error) { showToast(error.message); btn.disabled = false; btn.textContent = oldText; }
+  }));
 }
 
 function renderSupport() {
