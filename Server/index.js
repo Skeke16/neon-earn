@@ -166,21 +166,20 @@ for (const [table, column, definition] of [['withdrawals','fee','REAL NOT NULL D
 db.prepare('UPDATE advertiser_campaigns SET charged_total=total_budget WHERE charged_total=0 AND platform_fee=0').run();
 db.prepare('UPDATE withdrawals SET net_amount=amount WHERE net_amount=0 AND fee=0').run();
 
-if ((DEMO_MODE || process.env.SEED_SAMPLE_TASKS === 'true') && db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n === 0) {
+// Sample tasks are disabled. Keep historical submissions, but hide the old demo tasks.
+db.prepare("UPDATE tasks SET active=0 WHERE title IN (?,?,?)")
+  .run('Изучи предложение','Изучи функцию продукта','Поделись мнением о предложении');
+db.prepare("UPDATE tasks SET active=0 WHERE title IN (?,?,?)")
+  .run('Explore the campaign','Review a product feature','Share campaign feedback');
+
+// Seed tasks may be enabled only deliberately with SEED_SAMPLE_TASKS=true.
+// DEMO_MODE alone must never create public sample tasks.
+if (process.env.SEED_SAMPLE_TASKS === 'true' && db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE active=1').get().n === 0) {
   const add = db.prepare('INSERT INTO tasks (title, description, reward, url) VALUES (?, ?, ?, ?)');
   add.run('Изучи предложение', 'Ознакомься с условиями предложения и отправь краткое честное описание того, что узнал.', 0.50, null);
   add.run('Изучи функцию продукта', 'Прочитай инструкцию к заданию и своими словами опиши одну полезную функцию продукта.', 1.25, null);
   add.run('Поделись мнением о предложении', 'Ознакомься с описанием предложения и отправь полезный и честный отзыв. Не публикуй спам или вводящие в заблуждение отзывы.', 0.75, null);
-
 }
-
-// Обновляем демонстрационные задания, созданные предыдущими версиями на английском.
-db.prepare("UPDATE tasks SET title=?, description=? WHERE title='Explore the campaign'")
-  .run('Изучи предложение', 'Ознакомься с условиями предложения и отправь краткое честное описание того, что узнал.');
-db.prepare("UPDATE tasks SET title=?, description=? WHERE title='Review a product feature'")
-  .run('Изучи функцию продукта', 'Прочитай инструкцию к заданию и своими словами опиши одну полезную функцию продукта.');
-db.prepare("UPDATE tasks SET title=?, description=? WHERE title='Share campaign feedback'")
-  .run('Поделись мнением о предложении', 'Ознакомься с описанием предложения и отправь полезный и честный отзыв. Не публикуй спам или вводящие в заблуждение отзывы.');
 
 function safeEqual(a, b) {
   const aa = Buffer.from(String(a));
