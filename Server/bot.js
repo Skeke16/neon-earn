@@ -61,7 +61,8 @@ export function startTelegramBot(app) {
     throw new Error('WEB_APP_URL must use HTTPS in production.');
   }
 
-  bot = new Bot(token);\n  if (!adminTelegramId) console.warn('ADMIN_TELEGRAM_ID is not configured; admin notifications are disabled.');
+  bot = new Bot(token);
+  if (!adminTelegramId) console.warn('ADMIN_TELEGRAM_ID is not configured; admin notifications are disabled.');
   bot.catch((error) => console.error('Telegram bot error:', safeTelegramError(error)));
 
   bot.command('start', async (ctx) => {
