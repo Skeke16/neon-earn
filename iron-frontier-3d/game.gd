@@ -120,6 +120,14 @@ func _build_environment() -> void:
 	_box(self, Vector3(25, 2.2, 25), Vector3(0.35, 4.4, 0.35), Color(0.12,0.9,0.46), false)
 
 func _make_soldier(parent: Node3D, hostile := false) -> void:
+	if hostile:
+		var raider_model := _load_embedded_glb("raider_robot")
+		if raider_model:
+			raider_model.name = "ScrapRaider"
+			raider_model.scale = Vector3(1.0, 1.0, 1.0)
+			raider_model.position.y = 0.0
+			parent.add_child(raider_model)
+			return
 	var uniform := Color(0.20,0.27,0.20) if not hostile else Color(0.34,0.12,0.10)
 	var armor := Color(0.075,0.105,0.09) if not hostile else Color(0.19,0.075,0.065)
 	var fabric := Color(0.31,0.34,0.24) if not hostile else Color(0.43,0.19,0.14)
@@ -186,6 +194,17 @@ func _build_city_landmarks() -> void:
 		for z in [-26.0,0.0,26.0]:
 			_box(self, Vector3(x,3.8,z), Vector3(0.18,7.6,0.18), Color(0.10,0.13,0.13), false)
 			_box(self, Vector3(x,7.55,z), Vector3(1.2,0.16,0.55), Color(0.78,0.72,0.52), false)
+	# Imported CC0 industrial architecture creates a more distinctive skyline.
+	var structure_a := _load_embedded_glb("industrial_building_a")
+	if structure_a:
+		structure_a.position = Vector3(-23,0,-22)
+		structure_a.scale = Vector3(2.2,2.2,2.2)
+		add_child(structure_a)
+	var structure_c := _load_embedded_glb("industrial_building_c")
+	if structure_c:
+		structure_c.position = Vector3(22,0,-23)
+		structure_c.scale = Vector3(2.0,2.0,2.0)
+		add_child(structure_c)
 	# A visible elevated radio mast gives the skyline a focal point.
 	for y in [1.0,2.0,3.0,4.0,5.0,6.0,7.0]:
 		_box(self, Vector3(-31,y,-5), Vector3(0.16,0.95,0.16), Color(0.15,0.19,0.18), false)
@@ -196,11 +215,17 @@ func _build_weapon_viewmodel() -> void:
 	weapon.name = "RifleViewModel"
 	weapon.position = Vector3(0.34,-0.28,-0.62)
 	camera.add_child(weapon)
-	_detail_box(weapon, Vector3(0,0,0), Vector3(0.13,0.15,0.66), Color(0.075,0.09,0.085))
-	_detail_box(weapon, Vector3(0,0,-0.46), Vector3(0.075,0.075,0.43), Color(0.035,0.045,0.043))
-	_detail_box(weapon, Vector3(0,-0.13,-0.02), Vector3(0.095,0.26,0.15), Color(0.12,0.13,0.11))
-	_detail_box(weapon, Vector3(0,0.12,-0.06), Vector3(0.10,0.07,0.22), Color(0.025,0.03,0.028))
-	_detail_box(weapon, Vector3(0,0.10,-0.28), Vector3(0.08,0.06,0.10), Color(0.16,0.19,0.17))
+	var imported_rifle := _load_embedded_glb("assault_rifle")
+	if imported_rifle:
+		imported_rifle.name = "DetailedAssaultRifle"
+		imported_rifle.scale = Vector3(0.58,0.58,0.58)
+		weapon.add_child(imported_rifle)
+	else:
+		_detail_box(weapon, Vector3(0,0,0), Vector3(0.13,0.15,0.66), Color(0.075,0.09,0.085))
+		_detail_box(weapon, Vector3(0,0,-0.46), Vector3(0.075,0.075,0.43), Color(0.035,0.045,0.043))
+		_detail_box(weapon, Vector3(0,-0.13,-0.02), Vector3(0.095,0.26,0.15), Color(0.12,0.13,0.11))
+		_detail_box(weapon, Vector3(0,0.12,-0.06), Vector3(0.10,0.07,0.22), Color(0.025,0.03,0.028))
+		_detail_box(weapon, Vector3(0,0.10,-0.28), Vector3(0.08,0.06,0.10), Color(0.16,0.19,0.17))
 	var flash := OmniLight3D.new()
 	flash.name = "MuzzleFlash"
 	flash.light_color = Color(1.0,0.62,0.22)
