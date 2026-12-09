@@ -57,7 +57,6 @@ void AIFPlayerController::BuildMainMenu()
     {
         UButton* Button = Tree->ConstructWidget<UButton>(UButton::StaticClass());
         Button->SetBackgroundColor(bPrimary ? FLinearColor(0.08f, 0.42f, 0.36f, 1.0f) : FLinearColor(0.07f, 0.12f, 0.14f, 0.96f));
-        Button->SetBackgroundColor(FLinearColor(0.07f, 0.12f, 0.14f, 0.96f));
         UTextBlock* Label = MakeLabel(Tree, Text, bPrimary ? 22 : 17, FLinearColor::White);
         Button->AddChild(Label);
         UVerticalBoxSlot* Slot = Panel->AddChildToVerticalBox(Button);
