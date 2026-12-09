@@ -34,17 +34,21 @@ Open the Vite address shown in the terminal, at `/client/index.html`. The API de
 Build the optional React app with `cd client && npm run build`. It outputs to `client/dist/`; it is separate from the production `public/` frontend.
 
 ## Render deployment
-Create a Web Service connected to this repository:
-- **Root Directory:** `Server`
-- **Build Command:** `npm install`
-- **Start Command:** `npm start`
-- **Runtime:** Node
+
+**Important: leave Render Root Directory empty (repository root).** The Express server serves the sibling `public/` folder. If Root Directory is set to `Server`, files outside that directory might not be available to the service, depending on the runtime/deployment configuration.
+
+Create a Node Web Service connected to this repository and configure:
+
+- **Root Directory:** leave blank (repository root)
+- **Build Command:** `cd Server && npm install`
+- **Start Command:** `cd Server && npm start`
+- **Health Check Path:** `/api/health`
 
 Environment variables:
 - `BOT_TOKEN` — token from BotFather (keep it secret).
 - `ADMIN_KEY` — long random secret for the admin panel.
 - `DEMO_MODE` — `false`.
-- `DATABASE_PATH` — `/var/data/neon-earn.sqlite` when using the persistent disk below.
+- `DATABASE_PATH` — `/var/data/neon-earn.sqlite`.
 
 Attach a Render persistent disk mounted at `/var/data`. Without persistent storage, SQLite data may be lost when the service is replaced or redeployed.
 
