@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import rateLimit from 'express-rate-limit';
-import { startTelegramBot, notifyAdmin, notifyUser, stopTelegramBot } from './bot.js';
+import { startTelegramBot, notifyAdmin, notifyUser, stopTelegramBot, getBotUsername } from './bot.js';
 
 const app = express();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -107,6 +107,8 @@ CREATE TABLE IF NOT EXISTS withdrawals (
 
 for (const [table, column, definition] of [
   ['users','advertiser_balance','REAL NOT NULL DEFAULT 0'],
+  ['users','referral_code','TEXT'],
+  ['users','referred_by','INTEGER REFERENCES users(id)'],
   ['tasks','campaign_id','INTEGER']
 ]) {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name);
@@ -162,6 +164,20 @@ if (!campaignColumns.includes('url')) db.exec('ALTER TABLE advertiser_campaigns 
 for (const [table, column, definition] of [['withdrawals','fee','REAL NOT NULL DEFAULT 0'],['withdrawals','net_amount','REAL NOT NULL DEFAULT 0'],['advertiser_campaigns','platform_fee','REAL NOT NULL DEFAULT 0'],['advertiser_campaigns','charged_total','REAL NOT NULL DEFAULT 0']]) { const columns=db.prepare('PRAGMA table_info('+table+')').all().map(row=>row.name); if(!columns.includes(column)) db.exec('ALTER TABLE '+table+' ADD COLUMN '+column+' '+definition); }
 db.prepare('UPDATE advertiser_campaigns SET charged_total=total_budget WHERE charged_total=0 AND platform_fee=0').run();
 db.prepare('UPDATE withdrawals SET net_amount=amount WHERE net_amount=0 AND fee=0').run();
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_referral_code_unique ON users(referral_code) WHERE referral_code IS NOT NULL');
+for (const user of db.prepare('SELECT id FROM users WHERE referral_code IS NULL OR referral_code=\'\'').all()) {
+  let code;
+  do { code = crypto.randomBytes(6).toString('hex'); } while (db.prepare('SELECT 1 FROM users WHERE referral_code=?').get(code));
+  db.prepare('UPDATE users SET referral_code=? WHERE id=?').run(code, user.id);
+}
+db.exec(`CREATE TABLE IF NOT EXISTS referral_commissions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  deposit_id INTEGER NOT NULL UNIQUE REFERENCES crypto_deposits(id),
+  referrer_id INTEGER NOT NULL REFERENCES users(id),
+  referred_user_id INTEGER NOT NULL REFERENCES users(id),
+  amount REAL NOT NULL CHECK(amount > 0),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+)`);
 
 // One-time cleanup: hide every task that existed before this deployment.
 // Keep submissions and campaign history intact. Tasks created afterwards stay active.
@@ -205,6 +221,7 @@ function validateTelegramInitData(initData) {
 
   const user = JSON.parse(params.get('user') || '{}');
   if (!user.id || !Number.isSafeInteger(Number(user.id))) throw new Error('Данные пользователя Telegram отсутствуют или некорректны');
+  user.start_param = params.get('start_param') || '';
   return user;
 }
 
@@ -217,12 +234,20 @@ function auth(req, res, next) {
       tgUser = validateTelegramInitData(req.get('x-telegram-init-data') || '');
     }
 
+    const telegramId = String(tgUser.id);
+    const existingUser = db.prepare('SELECT id FROM users WHERE telegram_id=?').get(telegramId);
     db.prepare(`
-      INSERT INTO users (telegram_id, username, first_name) VALUES (?, ?, ?)
+      INSERT INTO users (telegram_id, username, first_name, referral_code) VALUES (?, ?, ?, ?)
       ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username, first_name=excluded.first_name
-    `).run(String(tgUser.id), tgUser.username || null, tgUser.first_name || 'Пользователь Telegram');
-
-    req.user = db.prepare('SELECT * FROM users WHERE telegram_id=?').get(String(tgUser.id));
+    `).run(telegramId, tgUser.username || null, tgUser.first_name || 'Пользователь Telegram', crypto.randomBytes(6).toString('hex'));
+    req.user = db.prepare('SELECT * FROM users WHERE telegram_id=?').get(telegramId);
+    if (!existingUser && /^ref_[a-f0-9]{12}$/i.test(tgUser.start_param || '')) {
+      const referrer = db.prepare('SELECT id FROM users WHERE referral_code=?').get(tgUser.start_param.slice(4).toLowerCase());
+      if (referrer && referrer.id !== req.user.id) {
+        db.prepare('UPDATE users SET referred_by=? WHERE id=? AND referred_by IS NULL').run(referrer.id, req.user.id);
+        req.user = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
+      }
+    }
     next();
   } catch (error) {
     res.status(401).json({ error: error.message || 'Требуется авторизация' });
@@ -268,6 +293,32 @@ app.get('/api/me', auth, (req, res) => {
     completed,
     isAdmin: Boolean(process.env.ADMIN_TELEGRAM_ID && String(user.telegram_id) === String(process.env.ADMIN_TELEGRAM_ID))
   });
+});
+
+app.get('/api/referrals', auth, (_req, res) => {
+  const user = db.prepare('SELECT referral_code FROM users WHERE id=?').get(_req.user.id);
+  const invited = db.prepare('SELECT COUNT(*) AS n FROM users WHERE referred_by=?').get(_req.user.id).n;
+  const earned = db.prepare('SELECT COALESCE(SUM(amount),0) AS n FROM referral_commissions WHERE referrer_id=?').get(_req.user.id).n;
+  const username = getBotUsername();
+  res.json({ code: user.referral_code, link: username ? 'https://t.me/' + username + '?start=ref_' + user.referral_code : '', invited, earned: Number(earned.toFixed(2)), rate: 3 });
+});
+
+app.post('/api/referrals/claim', auth, (req, res) => {
+  const code = String(req.body?.code || '').trim().toLowerCase();
+  if (!/^[a-f0-9]{12}$/.test(code)) return res.status(400).json({ error: 'Некорректная реферальная ссылка.' });
+  try {
+    const result = db.transaction(() => {
+      const current = db.prepare('SELECT referred_by FROM users WHERE id=?').get(req.user.id);
+      if (current.referred_by) return { linked: false, message: 'Реферальный код уже был использован.' };
+      const deposits = db.prepare('SELECT COUNT(*) AS n FROM crypto_deposits WHERE user_id=?').get(req.user.id).n;
+      if (deposits > 0) return { linked: false, message: 'После первой заявки на депозит привязать реферала нельзя.' };
+      const referrer = db.prepare('SELECT id FROM users WHERE referral_code=?').get(code);
+      if (!referrer || referrer.id === req.user.id) return { linked: false, message: 'Реферальный код недействителен.' };
+      db.prepare('UPDATE users SET referred_by=? WHERE id=? AND referred_by IS NULL').run(referrer.id, req.user.id);
+      return { linked: true, message: 'Пригласивший пользователь привязан.' };
+    })();
+    res.json({ ok: true, ...result });
+  } catch (error) { res.status(400).json({ error: error.message }); }
 });
 
 app.get('/api/tasks', auth, (req, res) => {
@@ -432,6 +483,8 @@ app.post('/api/admin/withdrawals/:id/review', admin, (req, res) => {
 
 app.post('/api/admin/withdrawals/:id/mark-paid', admin, (req,res) => {
   let telegramId;
+  let referrerTelegramId = null;
+  let referralBonus = 0;
   try {
     db.transaction(() => {
       const item=db.prepare("SELECT * FROM withdrawals WHERE id=? AND status='approved'").get(req.params.id);
@@ -545,12 +598,26 @@ app.post('/api/admin/deposits/:id/review', admin, (req,res) => {
         db.prepare('UPDATE users SET balance=balance+? WHERE id=?').run(item.amount,item.user_id);
         db.prepare('INSERT INTO ledger (user_id,amount,kind,description) VALUES (?,?,?,?)')
           .run(item.user_id,item.amount,'credit','Пополнение USDT TRC20 · '+item.tx_id.slice(0,12)+'…');
+        const referral = db.prepare('SELECT referred_by FROM users WHERE id=?').get(item.user_id);
+        if (referral?.referred_by) {
+          const commission = Math.round(item.amount * 3) / 100;
+          if (commission > 0) {
+            db.prepare('INSERT INTO referral_commissions (deposit_id,referrer_id,referred_user_id,amount) VALUES (?,?,?,?)')
+              .run(item.id, referral.referred_by, item.user_id, commission);
+            db.prepare('UPDATE users SET balance=balance+? WHERE id=?').run(commission, referral.referred_by);
+            referrerTelegramId = db.prepare('SELECT telegram_id FROM users WHERE id=?').get(referral.referred_by).telegram_id;
+            referralBonus = commission;
+            db.prepare('INSERT INTO ledger (user_id,amount,kind,description) VALUES (?,?,?,?)')
+              .run(referral.referred_by, commission, 'credit', 'Реферальный бонус 3% с депозита пользователя · заявка №' + item.id);
+          }
+        }
       }
       db.prepare("UPDATE crypto_deposits SET status=?,created_at=created_at WHERE id=?")
         .run(approved?'approved':'rejected',item.id);
     })();
     notifyUser(telegramId,approved?'Твоё пополнение USDT TRC20 проверено администратором и зачислено на баланс.':'Заявка на пополнение USDT TRC20 отклонена администратором.');
-    res.json({ok:true,message:approved?'Пополнение подтверждено и зачислено.':'Заявка отклонена.'});
+    if (approved && referrerTelegramId && referralBonus > 0) notifyUser(referrerTelegramId, 'Тебе начислен реферальный бонус $' + referralBonus.toFixed(2) + ' (3%) за подтверждённый депозит приглашённого пользователя.');
+    res.json({ok:true,message:approved?'Пополнение подтверждено и зачислено.'+(referralBonus>0?' Реферальный бонус: $'+referralBonus.toFixed(2)+'.':''):'Заявка отклонена.'});
   } catch(error) { res.status(400).json({error:error.message}); }
 });
 
