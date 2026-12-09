@@ -34,26 +34,41 @@ void AIFLootContainer::Interact_Implementation(AIFRaidCharacter* Character)
     UIFRaidInventoryComponent* Inventory = Character->GetRaidInventory();
     if (!Inventory || !Inventory->IsRaidActive()) return;
 
-    int32 AddedUnits = 0;
-    switch (ContainerType)
+    // Roll contents once. Any loot that does not fit stays in this container.
+    if (!bLootRolled)
     {
-    case EIFLootContainerType::Medical:
-        AddedUnits += Inventory->AddRaidMedkits(FMath::RandRange(1, 2)) * 5;
-        break;
-    case EIFLootContainerType::Technical:
-        AddedUnits += Inventory->AddRaidParts(FMath::RandRange(1, 3)) * 3;
-        AddedUnits += Inventory->AddRaidScrap(FMath::RandRange(8, 18));
-        break;
-    case EIFLootContainerType::Secure:
-        AddedUnits += Inventory->AddRaidDataCores(1) * 10;
-        AddedUnits += Inventory->AddRaidScrap(FMath::RandRange(25, 55));
-        break;
-    case EIFLootContainerType::Supply:
-    default:
-        AddedUnits += Inventory->AddRaidScrap(FMath::RandRange(18, 42));
-        break;
+        switch (ContainerType)
+        {
+        case EIFLootContainerType::Medical:
+            PendingMedkits = FMath::RandRange(1, 2);
+            break;
+        case EIFLootContainerType::Technical:
+            PendingParts = FMath::RandRange(1, 3);
+            PendingScrap = FMath::RandRange(8, 18);
+            break;
+        case EIFLootContainerType::Secure:
+            PendingDataCores = 1;
+            PendingScrap = FMath::RandRange(25, 55);
+            break;
+        case EIFLootContainerType::Supply:
+        default:
+            PendingScrap = FMath::RandRange(18, 42);
+            break;
+        }
+        bLootRolled = true;
     }
-    if (AddedUnits <= 0) return;
+
+    if (PendingDataCores > 0)
+        PendingDataCores -= Inventory->AddRaidDataCores(PendingDataCores);
+    if (PendingMedkits > 0)
+        PendingMedkits -= Inventory->AddRaidMedkits(PendingMedkits);
+    if (PendingParts > 0)
+        PendingParts -= Inventory->AddRaidParts(PendingParts);
+    if (PendingScrap > 0)
+        PendingScrap -= Inventory->AddRaidScrap(PendingScrap);
+
+    if (PendingScrap > 0 || PendingMedkits > 0 || PendingParts > 0 || PendingDataCores > 0)
+        return;
 
     bIsOpened = true;
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
