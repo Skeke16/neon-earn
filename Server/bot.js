@@ -11,34 +11,38 @@ function safeTelegramError(error) {
 }
 
 let bot;
+let botUsername = process.env.BOT_USERNAME || '';
 
-function appLink(section = '') {
-  return appUrl.replace(/\/$/, '') + (section ? '/#' + section : '/');
+export function getBotUsername() { return botUsername; }
+
+function appLink(section = '', referralCode = '') {
+  const base = appUrl.replace(/\/$/, '');
+  return base + (referralCode ? '?ref=' + encodeURIComponent(referralCode) : '') + (section ? '#' + section : '/');
 }
 
-function dashboardKeyboard() {
+function dashboardKeyboard(referralCode = '') {
   return {
     inline_keyboard: [
-      [{ text: '🚀 Открыть NEON EARN', web_app: { url: appLink() } }],
+      [{ text: '🚀 Открыть NEON EARN', web_app: { url: appLink('', referralCode) } }],
       [
-        { text: '💰 Мой баланс', web_app: { url: appLink('withdraw-section') } },
-        { text: '📊 Моя статистика', web_app: { url: appLink('history-section') } }
+        { text: '💰 Мой баланс', web_app: { url: appLink('withdraw-section', referralCode) } },
+        { text: '📊 Моя статистика', web_app: { url: appLink('history-section', referralCode) } }
       ],
-      [{ text: '🎯 Задания и выполнение', web_app: { url: appLink('tasks-section') } }],
-      [{ text: '🆘 Поддержка', web_app: { url: appLink('support-section') } }]
+      [{ text: '🎯 Задания и выполнение', web_app: { url: appLink('tasks-section', referralCode) } }],
+      [{ text: '🆘 Поддержка', web_app: { url: appLink('support-section', referralCode) } }]
     ]
   };
 }
 
-async function sendWelcome(ctx) {
+async function sendWelcome(ctx, referralCode = '') {
   const firstName = ctx.from.first_name || 'друг';
   const caption = `Привет, ${firstName}! 👋\n\nДобро пожаловать в NEON EARN — площадку с заданиями и вознаграждениями.\n\n🎯 Выполняй задания и отправляй подтверждения.\n📊 Следи за выполнением и своей статистикой.\n💰 Проверяй баланс и историю операций.\n\nВыбери нужный раздел ниже. Вознаграждения начисляются после проверки.`;
   const photoUrl = 'https://images.weserv.nl/?url=' + encodeURIComponent(appUrl.replace(/\/$/, '') + '/neon-earn-cover.svg') + '&w=1200&h=560&fit=cover&output=jpg';
   try {
-    await ctx.replyWithPhoto(photoUrl, { caption, reply_markup: dashboardKeyboard() });
+    await ctx.replyWithPhoto(photoUrl, { caption, reply_markup: dashboardKeyboard(referralCode) });
   } catch (error) {
     console.error('Telegram welcome photo failed:', safeTelegramError(error));
-    await ctx.reply(caption, { reply_markup: dashboardKeyboard() });
+    await ctx.reply(caption, { reply_markup: dashboardKeyboard(referralCode) });
   }
 }
 
@@ -62,12 +66,14 @@ export function startTelegramBot(app) {
   }
 
   bot = new Bot(token);
+  bot.api.getMe().then((me) => { botUsername = me.username || botUsername; }).catch((error) => console.error('Could not read Telegram bot username:', safeTelegramError(error)));
   if (!adminTelegramId) console.warn('ADMIN_TELEGRAM_ID is not configured; admin notifications are disabled.');
   bot.catch((error) => console.error('Telegram bot error:', safeTelegramError(error)));
 
   bot.command('start', async (ctx) => {
     if (ctx.chat.type !== 'private') return ctx.reply('Открой NEON EARN в личном чате с ботом.');
-    await sendWelcome(ctx);
+    const match = /^ref_([a-f0-9]{12})$/i.exec(String(ctx.match || '').trim());
+    await sendWelcome(ctx, match ? match[1].toLowerCase() : '');
   });
 
   bot.command('balance', (ctx) => sendSection(ctx, '💰 Твой баланс и доступная сумма находятся в личном кабинете.', 'home'));
