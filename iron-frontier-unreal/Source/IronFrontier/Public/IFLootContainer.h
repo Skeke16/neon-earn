@@ -31,4 +31,14 @@ protected:
     EIFLootContainerType ContainerType = EIFLootContainerType::Supply;
     UPROPERTY(VisibleAnywhere, Category="Loot")
     bool bIsOpened = false;
+    UPROPERTY(VisibleAnywhere, Category="Loot")
+    bool bLootRolled = false;
+    UPROPERTY(VisibleAnywhere, Category="Loot")
+    int32 PendingScrap = 0;
+    UPROPERTY(VisibleAnywhere, Category="Loot")
+    int32 PendingMedkits = 0;
+    UPROPERTY(VisibleAnywhere, Category="Loot")
+    int32 PendingParts = 0;
+    UPROPERTY(VisibleAnywhere, Category="Loot")
+    int32 PendingDataCores = 0;
 };
