@@ -321,3 +321,19 @@ body{
  .bottom-nav{bottom:10px!important;width:min(720px,calc(100% - 48px))!important;border:1px solid #e5e9f1!important;border-radius:15px!important;padding:5px 10px!important}
  .nav-item{min-height:46px}
 }
+
+
+/* New page-wide background: soft sky / mint gradient */
+:root{color-scheme:light}
+html{background:#edf4f8}
+body{
+  background:
+    radial-gradient(ellipse at 12% 8%,rgba(164,190,255,.24),transparent 34rem),
+    radial-gradient(ellipse at 88% 34%,rgba(155,225,210,.22),transparent 32rem),
+    radial-gradient(ellipse at 48% 100%,rgba(211,202,245,.18),transparent 38rem),
+    linear-gradient(145deg,#f5f8fc 0%,#edf4f6 48%,#f4f2fa 100%)!important;
+  background-attachment:fixed!important;
+}
+.ambient{opacity:.12;filter:blur(105px)}
+.ambient-one{background:#9aaeff}
+.ambient-two{background:#8ed8c6}
