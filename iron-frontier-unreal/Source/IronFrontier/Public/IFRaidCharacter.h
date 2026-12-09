@@ -12,6 +12,8 @@ public:
     AIFRaidCharacter();
     UFUNCTION(BlueprintCallable, Category="Health") void ReceiveRaidDamage(float Amount);
     UFUNCTION(BlueprintCallable, Category="Health") bool UseMedkit();
+    UFUNCTION(BlueprintCallable, Category="Equipment") bool EquipFieldArmor();
+    UFUNCTION(BlueprintPure, Category="Equipment") float GetArmorDurability() const { return ArmorDurability; }
     UFUNCTION(BlueprintPure, Category="Health") float GetRaidHealth() const { return Health; }
     UFUNCTION(BlueprintPure, Category="Health") float GetRaidMaxHealth() const { return MaxHealth; }
     UFUNCTION(BlueprintPure, Category="Health") int32 GetMedkitsRemaining() const { return MedkitsRemaining; }
@@ -27,6 +29,8 @@ private:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Raid", meta=(AllowPrivateAccess="true")) class UIFRaidInventoryComponent* RaidInventory;
     UPROPERTY(EditDefaultsOnly, Category="Health") float MaxHealth = 100.0f;
     UPROPERTY(VisibleAnywhere, Category="Health") float Health = 100.0f;
+    UPROPERTY(VisibleAnywhere, Category="Equipment") float ArmorDurability = 0.0f;
+    UPROPERTY(EditDefaultsOnly, Category="Equipment") float FieldArmorDurability = 60.0f;
     UPROPERTY(EditDefaultsOnly, Category="Health") int32 StartingMedkits = 2;
     UPROPERTY(VisibleAnywhere, Category="Health") int32 MedkitsRemaining = 2;
     UPROPERTY(EditDefaultsOnly, Category="Health") float MedkitHealAmount = 45.0f;
@@ -34,6 +38,7 @@ private:
     FTimerHandle RespawnTimer;
     void RespawnAfterDelay();
     void UseMedkitInput();
+    void EquipFieldArmorInput();
     void MoveForward(float Value);
     void MoveRight(float Value);
     void Turn(float Value);
