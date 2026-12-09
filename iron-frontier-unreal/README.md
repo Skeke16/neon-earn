@@ -16,7 +16,7 @@ Implemented in the Unreal branch:
 - Unreal Engine 5.4 C++ project scaffold and runtime greybox arena.
 - Runtime-spawned PlayerStart so the empty project can spawn the player into its generated test yard.
 - Third-person character movement/camera and a runtime-built main menu with a working Deploy button.
-- Basic hitscan weapon with magazine/reserve ammo, fire-rate gating and reload timing.
+- Two-slot weapon loadout: AR-4 assault rifle and VECTOR-9 SMG equipped by default; M14 marksman rifle is available as a code-defined weapon archetype for future loadout selection. Each weapon type has distinct damage, fire rate, range, magazine size, reserve ammo, and reload duration. Number keys 1/2 switch the two equipped weapons; ammo is tracked independently per slot.
 - One ARC blockout enemy with AIController possession, direct pursuit, simple side-steering around visible cover, line-of-sight-gated attacks, role-based attack cadence/range/damage tuning, and directional hit stagger.
 - Six interactable scrap pickups plus four one-time searchable container types: supply (scrap), medical (medkits), technical (parts + scrap), and secure (data core + higher scrap reward).
 - Raid inventory tracks scrap, medkits, technical parts, and data cores separately; all four categories transfer to the local SaveGame stash only after extraction and are lost on elimination.
@@ -34,7 +34,7 @@ This remains an early single-player prototype. No Unreal compile or editor playt
 - The arena is greybox geometry; there is no final environment art, character art, animation, audio, VFX, or polished UI.
 - ARC navigation is still lightweight trace-based steering, not NavMesh pathfinding; it can fail around complex geometry. Role tuning changes attack cadence, preferred distance, and damage output, but attacks still share a basic damage application path; distinct projectile/melee implementations, animation-driven telegraphs, a full perception system, and squad tactics are not yet implemented.
 - Extraction currently starts by interacting with the marker and checks that the player stays within a radius; there is no hold-key input, contested extraction event, or full results screen.
-- Full safehouse inventory management, drag-and-drop, item grids with individual unique items, weapon swapping, weapon attachments, trading, and complete crafting UI are not implemented. The current raid inventory displays four resource stacks in a 12-slot panel; field armor is the first craft/equip prototype.
+- Full safehouse inventory management, drag-and-drop, item grids with individual unique items, safehouse weapon selection, weapon attachments, trading, and complete crafting UI are not implemented. The current two raid slots are initialized in code (assault rifle + SMG); the marksman rifle archetype is defined but not yet selectable in a loadout UI. The current raid inventory displays four resource stacks in a 12-slot panel; field armor is the first craft/equip prototype.
 - There are no real human multiplayer sessions, replication, matchmaking, dedicated servers, anti-cheat, accounts, or cloud persistence.
 - Touch controls, mobile-specific UI, Android/iOS packaging, and real-device performance testing are not implemented.
 - Cosmetics and ARC archetypes are data/code foundations; complete equip/unlock flows and finished assets are outstanding.
