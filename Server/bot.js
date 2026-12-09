@@ -5,6 +5,13 @@ const appUrl = process.env.WEB_APP_URL || (process.env.RENDER_EXTERNAL_HOSTNAME 
 const adminTelegramId = process.env.ADMIN_TELEGRAM_ID || '';
 const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET || '';
 
+function safeTelegramError(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  return message
+    .replaceAll(token, '[REDACTED]')
+    .replace(/(https?:\\/\\/api\\.telegram\\.org\\/bot)[^/\\s]+/g, '$1[REDACTED]');
+}
+
 let bot;
 
 function webAppKeyboard() {
@@ -27,7 +34,7 @@ export function startTelegramBot(app) {
   }
 
   bot = new Bot(token);
-  bot.catch((error) => console.error('Telegram bot error:', error));
+  bot.catch((error) => console.error('Telegram bot error:', safeTelegramError(error)));
 
   bot.command('start', async (ctx) => {
     if (ctx.chat.type !== 'private') {
@@ -57,7 +64,7 @@ export function startTelegramBot(app) {
     { command: 'start', description: 'Открыть NEON EARN' },
     { command: 'help', description: 'Помощь' },
     { command: 'id', description: 'Показать мой Telegram ID' }
-  ]).catch((error) => console.error('Could not configure Telegram bot commands:', error));
+  ]).catch((error) => console.error('Could not configure Telegram bot commands:', safeTelegramError(error)));
 
   bot.api.setChatMenuButton({
     menu_button: {
@@ -65,7 +72,7 @@ export function startTelegramBot(app) {
       text: 'Открыть приложение',
       web_app: { url: appUrl }
     }
-  }).catch((error) => console.error('Could not configure Telegram Mini App menu button:', error));
+  }).catch((error) => console.error('Could not configure Telegram Mini App menu button:', safeTelegramError(error)));
 
   if (webhookSecret) {
     if (!app) throw new Error('Express app is required when Telegram webhook mode is enabled.');
@@ -73,11 +80,11 @@ export function startTelegramBot(app) {
     const webhookUrl = appUrl.replace(/\/$/, '') + '/telegram/webhook';
     bot.api.setWebhook(webhookUrl, { secret_token: webhookSecret })
       .then(() => console.log('Telegram bot webhook configured at ' + webhookUrl))
-      .catch((error) => console.error('Could not configure Telegram webhook:', error));
+      .catch((error) => console.error('Could not configure Telegram webhook:', safeTelegramError(error)));
   } else {
     bot.start({
       onStart: (info) => console.log('Telegram bot polling as @' + info.username)
-    }).catch((error) => console.error('Telegram bot polling stopped:', error));
+    }).catch((error) => console.error('Telegram bot polling stopped:', safeTelegramError(error)));
   }
 
   return bot;
@@ -98,7 +105,7 @@ export async function notifyUser(telegramId, message) {
     await bot.api.sendMessage(String(telegramId), message, { disable_web_page_preview: true });
   } catch (error) {
     // Users must start the bot before it can message them.
-    console.warn('Could not notify Telegram user:', String(telegramId), error.message);
+    console.warn('Could not notify Telegram user:', String(telegramId), safeTelegramError(error));
   }
 }
 
