@@ -345,12 +345,18 @@ app.post('/api/tasks/:id/check', auth, async (req, res) => {
   if (!task) return res.status(404).json({ error: 'Задание не найдено или уже неактивно.' });
   if (task.task_type !== 'subscribe') return res.status(400).json({ error: 'Автоматическая проверка доступна только для подписки на Telegram-канал. Для этого задания отправь подтверждение.' });
   if (!process.env.BOT_TOKEN) return res.status(503).json({ error: 'Проверка Telegram временно недоступна.' });
-  const channelMatch = String(task.url || '').match(/(?:https?:\\/\\/)?(?:www\\.)?t\\.me\\/([A-Za-z0-9_]{5,})(?:[/?#]|$)/i);
-  if (!channelMatch || ['joinchat','share','addstickers'].includes(channelMatch[1].toLowerCase())) {
+  let channelUsername = '';
+  try {
+    const channelUrl = new URL(String(task.url || ''));
+    if (channelUrl.hostname.toLowerCase() === 't.me' || channelUrl.hostname.toLowerCase() === 'www.t.me') {
+      channelUsername = channelUrl.pathname.split('/').filter(Boolean)[0] || '';
+    }
+  } catch {}
+  if (!/^[A-Za-z0-9_]{5,}$/.test(channelUsername) || ['joinchat','share','addstickers'].includes(channelUsername.toLowerCase())) {
     return res.status(400).json({ error: 'Для автопроверки укажи публичную ссылку канала вида https://t.me/channel_name.' });
   }
   try {
-    const chatId = '@' + channelMatch[1];
+    const chatId = '@' + channelUsername;
     const telegramResponse = await fetch('https://api.telegram.org/bot' + process.env.BOT_TOKEN + '/getChatMember?chat_id=' + encodeURIComponent(chatId) + '&user_id=' + encodeURIComponent(req.user.telegram_id));
     const telegramData = await telegramResponse.json();
     if (!telegramResponse.ok || !telegramData.ok) {
@@ -358,7 +364,11 @@ app.post('/api/tasks/:id/check', auth, async (req, res) => {
       return res.status(503).json({ error: 'Не удалось проверить канал. Убедись, что бот добавлен в канал администратором, и попробуй позже.' });
     }
     const member = telegramData.result;
-    if (!member || !['creator','administrator','member'].includes(member.status) || (member.status === 'restricted' && !member.is_member)) {
+    const isMember = Boolean(member && (
+      ['creator','administrator','member'].includes(member.status) ||
+      (member.status === 'restricted' && member.is_member === true)
+    ));
+    if (!isMember) {
       return res.status(400).json({ error: 'Подписка не найдена. Подпишись на канал и нажми «Проверить подписку» ещё раз.' });
     }
     const tx = db.transaction(() => {
