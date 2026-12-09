@@ -33,7 +33,7 @@ function dashboardKeyboard() {
 async function sendWelcome(ctx) {
   const firstName = ctx.from.first_name || 'друг';
   const caption = `Привет, ${firstName}! 👋\n\nДобро пожаловать в NEON EARN — площадку с заданиями и вознаграждениями.\n\n🎯 Выполняй задания и отправляй подтверждения.\n📊 Следи за выполнением и своей статистикой.\n💰 Проверяй баланс и историю операций.\n\nВыбери нужный раздел ниже. Вознаграждения начисляются после проверки.`;
-  const photoUrl = 'https://images.weserv.nl/?url=' + encodeURIComponent(appUrl.replace(/\\/$/, '') + '/neon-earn-cover.svg') + '&w=1200&h=560&fit=cover&output=jpg';
+  const photoUrl = 'https://images.weserv.nl/?url=' + encodeURIComponent(appUrl.replace(/\/$/, '') + '/neon-earn-cover.svg') + '&w=1200&h=560&fit=cover&output=jpg';
   try {
     await ctx.replyWithPhoto(photoUrl, { caption, reply_markup: dashboardKeyboard() });
   } catch (error) {
