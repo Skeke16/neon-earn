@@ -1,45 +1,52 @@
 # IRON FRONTIER: BLOCK OPS — Unreal Engine 5
 
-A mobile-first extraction survival shooter inspired by the *genre* of ARC Raiders. This project is original and does not use ARC Raiders branding, characters, maps, or proprietary assets.
+An original mobile-first extraction survival shooter inspired by the extraction-shooter genre. It does not use ARC Raiders branding, characters, maps, or proprietary assets.
 
 ## Core game pillars
 
-- **PvE raids:** players enter hostile zones, fight ARC machines, scavenge supplies, complete objectives, and reach extraction.
-- **PvPvE raids:** human players share the same raid with ARC machines and environmental threats. They may cooperate, avoid one another, or fight over loot and extraction.
-- **Survival and extraction:** weapons, ammunition, medical supplies, resources, inventory weight, loot containers, extraction countdowns, and raid results.
-- **Persistent progression:** stash, equipment loadouts, crafting/upgrades, and operation contracts.
-- **Mobile-first controls:** touch movement, camera look, fire, aim, reload, interact, inventory, and extraction actions.
+- **PvE raids:** enter hostile zones, fight original robotic enemies, scavenge resources, and extract.
+- **PvPvE target:** human players share raids with machine enemies. This requires authoritative multiplayer networking and is not implemented in the current prototype.
+- **Extraction survival:** loot carried during a raid is at risk until successfully extracted.
+- **Persistent progression target:** stash, equipment loadouts, crafting/upgrades, and operation contracts.
+- **Mobile-first target:** touch movement, camera, fire, aim, reload, interact, inventory, and extraction actions.
 
-## Main menu direction
+## Current prototype status
 
-A cinematic industrial safehouse / underground outpost, a visible operator character, animated atmospheric background, and clear large touch targets:
-1. PLAY — choose PvE or PvPvE raid
-2. OPERATIONS — objectives and contracts
-3. LOADOUT — weapons, armor, backpack, consumables
-4. STASH — extracted resources
-5. WORKBENCH — upgrades and crafting
-6. SETTINGS — graphics, sound, sensitivity, controls
+Implemented in the Unreal branch:
+- Unreal Engine 5.4 C++ project scaffold and runtime greybox arena.
+- Third-person character movement/camera and a runtime-built main menu with a working Deploy button.
+- Basic hitscan weapon with magazine/reserve ammo, fire-rate gating and reload timing.
+- One ARC blockout enemy with basic direct pursuit and close-range damage.
+- Six interactable scrap pickups and an E-key interaction trace.
+- Local SaveGame-backed stash; carried scrap transfers only after extraction.
+- Extraction completion feedback in the HUD, with the secured stash total.
+- Player health/elimination, carried-loot loss on elimination, and two limited-use medkits (H; each restores up to 45 health).
+
+## Known limitations — do not treat these as finished features
+
+This remains an early single-player prototype. No Unreal compile or editor playtest has been run in this environment. Source compatibility and gameplay must be validated in Unreal Engine 5.4.
+
+- The arena is greybox geometry; there is no final environment art, character art, animation, audio, VFX, or polished UI.
+- Enemy movement is simple direct pursuit, not NavMesh pathfinding; obstacle avoidance, perception/line-of-sight, varied attacks, and squad tactics are absent.
+- Extraction is immediate on interaction; there is no hold-to-extract countdown, contested extraction event, or results screen.
+- Operations, loadout, stash UI, workbench, and settings screens are not implemented.
+- There are no real human multiplayer sessions, replication, matchmaking, dedicated servers, anti-cheat, accounts, or cloud persistence.
+- Touch controls, mobile-specific UI, Android/iOS packaging, and real-device performance testing are not implemented.
+- Cosmetics and ARC archetypes are data/code foundations; complete equip/unlock flows and finished assets are outstanding.
 
 ## Technical direction
 
-- Unreal Engine 5.4 C++ project scaffold.
-- Mobile renderer and scalable settings; no dependence on Nanite or Lumen for baseline mobile play.
-- Prefer baked lighting, static environment geometry, material/texture budgets, LODs, and limited dynamic lights.
-- Android and iOS are target platforms. Packaging requires a correctly installed Unreal toolchain; iOS signing/builds require macOS and Xcode.
-- PvPvE requires authoritative server-side simulation, matchmaking/session management, replication, anti-cheat, and persistent backend services. The initial source scaffold is not yet a playable network game.
+- Keep baseline mobile rendering independent of Nanite and Lumen; prioritize baked lighting, LODs, efficient materials, and scalable settings.
+- Android and iOS are target platforms. Packaging requires an installed Unreal toolchain; iOS signing/builds require macOS and Xcode.
+- Multiplayer PvPvE requires authoritative server simulation, replication, matchmaking/session management, anti-cheat, and backend persistence.
 
-## Current status
+## Production roadmap
 
-This is an early Unreal migration prototype. It includes a native third-person character with keyboard/mouse movement and camera, a runtime-generated greybox industrial test yard, data-asset definitions for operator cosmetics, weapon families, weapon skins and ARC machine archetypes, an ARC enemy prototype, a basic game mode, and a runtime-built main-menu shell with a functional Deploy button that dismisses the menu and switches to game input, and a first hitscan weapon component with magazine/reserve ammunition, fire-rate gating, reload timing and ARC damage, plus an initial local loot/extraction loop, a native raid HUD (health bar, health, medkit count, ammunition, carried scrap and stash), player health/elimination with carried-loot loss, two limited-use medkits (H key, each restores up to 45 health), and one visible ARC blockout enemy with basic direct pursuit and a close-range attack. The weapon currently has no HUD, animation, sound, recoil, projectile types or replicated networking. The Deploy button enters the current greybox practice yard. The first raid-loop foundation now includes six interactable scrap pickups, an extraction marker, E-key interaction, carried raid scrap, and a local SaveGame-backed scrap stash that receives carried scrap only after extraction. This is a single-player prototype: there is no extraction countdown, dedicated stash screen, or network persistence yet. The current enemy follows the player with simple character movement while in detection range and attacks inside its configured attack radius; this is a prototype without NavMesh pathfinding, obstacle navigation, line-of-sight checks, varied attack patterns or squad behavior. Operations, Loadout, Workbench and Settings remain labeled placeholders. The greybox arena uses engine primitive geometry, not final art. The customization and ARC systems are data/code foundations only: final meshes, materials, animation, advanced combat AI, navigation, unlock/equip UI and cosmetic progression are still outstanding. No Unreal compile has been run in this environment, so source compatibility still needs editor/build validation. No Android/iOS package is claimed until an Unreal build and device test succeed.
+1. Compile and playtest the current project in Unreal Engine 5.4; resolve compiler/runtime issues.
+2. Complete combat, enemy navigation/perception, loot containers, extraction countdown, and raid result flow.
+3. Build safehouse, stash, loadout, operations, crafting, and progression UI.
+4. Add mobile touch controls and profile performance on real Android devices.
+5. Implement authoritative PvPvE networking and backend services.
+6. Package and test Android, then complete iOS packaging/signing.
 
-## Product quality plan
-
-See [VISUAL_AND_RETENTION_PLAN.md](VISUAL_AND_RETENTION_PLAN.md) for the art direction, raid loop, fair long-term progression, mobile performance budgets, PvPvE integrity requirements, quality gates and production roadmap. These are target requirements, not claims of implemented features.
-
-## Next implementation milestones
-
-1. Open in Unreal Engine 5.4, generate project files, compile, and validate the character, greybox arena, menu and ARC prototype.
-2. Import operator, weapon, weapon-skin and original ARC machine assets; implement cosmetic slots, unlock/equip/save, combat, perception, loot and extraction.
-3. Implement replicated PvPvE sessions and dedicated authoritative servers.
-4. Add persistent stash, loadouts, progression, matchmaking, and player accounts.
-5. Build and profile on real Android devices; then complete iOS packaging/signing.
+The project aims for high production quality, but popularity or store rankings cannot be guaranteed. Quality gates, performance, fair progression, and real player testing come first.
