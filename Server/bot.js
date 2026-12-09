@@ -1,8 +1,9 @@
-import { Bot } from 'grammy';
+import { Bot, webhookCallback } from 'grammy';
 
 const token = process.env.BOT_TOKEN || '';
 const appUrl = process.env.WEB_APP_URL || (process.env.RENDER_EXTERNAL_HOSTNAME ? `https://${process.env.RENDER_EXTERNAL_HOSTNAME}` : '');
 const adminTelegramId = process.env.ADMIN_TELEGRAM_ID || '';
+const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET || '';
 
 let bot;
 
@@ -10,7 +11,7 @@ function webAppKeyboard() {
   return { inline_keyboard: [[{ text: 'Открыть NEON EARN', web_app: { url: appUrl } }]] };
 }
 
-export function startTelegramBot() {
+export function startTelegramBot(app) {
   if (!token) {
     if (process.env.DEMO_MODE === 'true') {
       console.warn('Telegram bot is disabled in demo mode: BOT_TOKEN is empty.');
@@ -33,7 +34,7 @@ export function startTelegramBot() {
       return ctx.reply('Открой NEON EARN в личном чате с ботом.');
     }
     await ctx.reply(
-      'Добро пожаловать в NEON EARN!\n\nВыполняй доступные задания, отправляй подтверждения и отслеживай баланс в приложении. Вознаграждения начисляются после проверки администратором.',
+      'Добро пожаловать в NEON EARN!\\n\\nВыполняй доступные задания, отправляй подтверждения и отслеживай баланс в приложении. Вознаграждения начисляются после проверки администратором.',
       { reply_markup: webAppKeyboard() }
     );
   });
@@ -41,15 +42,15 @@ export function startTelegramBot() {
   bot.command('id', (ctx) => ctx.reply('Твой Telegram ID: ' + ctx.from.id));
 
   bot.command('help', (ctx) => ctx.reply(
-    'Команды NEON EARN:\n/start — открыть приложение\n/help — помощь' +
-    (adminTelegramId && String(ctx.from.id) === adminTelegramId ? '\n/admin — открыть панель администратора' : '')
+    'Команды NEON EARN:\\n/start — открыть приложение\\n/help — помощь' +
+    (adminTelegramId && String(ctx.from.id) === adminTelegramId ? '\\n/admin — открыть панель администратора' : '')
   ));
 
   bot.command('admin', async (ctx) => {
     if (!adminTelegramId || String(ctx.from.id) !== adminTelegramId) {
       return ctx.reply('Эта команда доступна только администратору.');
     }
-    await ctx.reply('Панель администратора: ' + appUrl.replace(/\/$/, '') + '/admin');
+    await ctx.reply('Панель администратора: ' + appUrl.replace(/\\/$/, '') + '/admin');
   });
 
   bot.api.setMyCommands([
@@ -66,9 +67,18 @@ export function startTelegramBot() {
     }
   }).catch((error) => console.error('Could not configure Telegram Mini App menu button:', error));
 
-  bot.start({
-    onStart: (info) => console.log('Telegram bot polling as @' + info.username)
-  }).catch((error) => console.error('Telegram bot polling stopped:', error));
+  if (webhookSecret) {
+    if (!app) throw new Error('Express app is required when Telegram webhook mode is enabled.');
+    app.use('/telegram/webhook', webhookCallback(bot, 'express', { secretToken: webhookSecret }));
+    const webhookUrl = appUrl.replace(/\\/$/, '') + '/telegram/webhook';
+    bot.api.setWebhook(webhookUrl, { secret_token: webhookSecret, drop_pending_updates: true })
+      .then(() => console.log('Telegram bot webhook configured at ' + webhookUrl))
+      .catch((error) => console.error('Could not configure Telegram webhook:', error));
+  } else {
+    bot.start({
+      onStart: (info) => console.log('Telegram bot polling as @' + info.username)
+    }).catch((error) => console.error('Telegram bot polling stopped:', error));
+  }
 
   return bot;
 }
