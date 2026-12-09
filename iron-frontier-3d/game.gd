@@ -60,6 +60,8 @@ var joystick_center := Vector2.ZERO
 var joystick_knob := Vector2.ZERO
 var screen_size := Vector2.ZERO
 var rng := RandomNumberGenerator.new()
+var animation_clock := 0.0
+var weapon_recoil := 0.0
 
 func _ready() -> void:
 	rng.randomize()
@@ -284,11 +286,7 @@ func _muzzle_flash() -> void:
 			if is_instance_valid(flash):
 				flash.light_energy = 0.0
 		)
-	weapon.position.z = -0.27
-	get_tree().create_timer(0.075).timeout.connect(func():
-		if is_instance_valid(weapon):
-			weapon.position.z = -0.20
-	)
+	weapon_recoil = 0.075
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
@@ -582,7 +580,11 @@ func _input(event: InputEvent) -> void:
 		yaw -= event.relative.x * 0.003
 		pitch = clampf(pitch - event.relative.y * 0.002, -0.65, 0.2)
 		_update_camera_rotation()
-	elif event is InputEventScreenTouch:
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
 		if event.pressed:
 			if event.position.x < get_viewport().get_visible_rect().size.x * 0.42:
 				move_touch_id = event.index
@@ -613,12 +615,26 @@ func _input(event: InputEvent) -> void:
 			yaw -= event.relative.x * 0.006
 			pitch = clampf(pitch - event.relative.y * 0.004, -0.65, 0.2)
 			_update_camera_rotation()
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _update_camera_rotation() -> void:
 	if is_instance_valid(camera_pivot):
 		camera_pivot.rotation = Vector3(pitch, yaw, 0)
+
+
+func _process(delta: float) -> void:
+	animation_clock += delta
+	weapon_recoil = move_toward(weapon_recoil, 0.0, delta * 3.8)
+	if is_instance_valid(player):
+		var weapon := player.get_node_or_null("RifleViewModel") as Node3D
+		if weapon:
+			var moving := Vector2(player.velocity.x, player.velocity.z).length() > 0.5
+			var gait := sin(animation_clock * 10.5) if moving and not menu_open else 0.0
+			weapon.position.y = 1.35 + absf(gait) * 0.025
+			weapon.position.x = 0.36 + gait * 0.018
+			weapon.position.z = -0.20 + weapon_recoil
+		if is_instance_valid(camera_pivot) and not menu_open:
+			var strafe := Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
+			camera_pivot.rotation.z = lerpf(camera_pivot.rotation.z, -strafe * 0.025, delta * 5.0)
 
 func _physics_process(delta: float) -> void:
 	if menu_open or raid_over or not is_instance_valid(player):
@@ -655,20 +671,25 @@ func _tick_enemies(delta: float) -> void:
 			continue
 		var to_player := player.global_position - bot.global_position
 		var distance := to_player.length()
-		if distance > 1.7:
-			var dir := to_player.normalized()
+		var dir := to_player.normalized()
+		if distance > 10.5:
 			bot.velocity.x = dir.x * 2.15
 			bot.velocity.z = dir.z * 2.15
-			bot.rotation.y = atan2(dir.x, dir.z)
 		else:
-			bot.velocity.x = 0
-			bot.velocity.z = 0
-			var timer: float = bot.get_meta("attack")
-			timer -= delta
-			if timer <= 0:
-				hp -= 8
-				timer = 1.1
-				message = "TAKING FIRE — USE COVER!"
+			bot.velocity.x = 0.0
+			bot.velocity.z = 0.0
+			bot.rotation.y = atan2(dir.x, dir.z)
+			var timer: float = float(bot.get_meta("attack")) - delta
+			if timer <= 0.0 and distance < 19.0:
+				var shot_from := bot.global_position + Vector3.UP * 1.45
+				var shot_to := player.global_position + Vector3.UP * 1.15
+				var query := PhysicsRayQueryParameters3D.create(shot_from, shot_to)
+				query.exclude = [bot.get_rid()]
+				var hit := get_world_3d().direct_space_state.intersect_ray(query)
+				if hit and hit.collider == player:
+					hp = maxf(0.0, hp - 8.0)
+					message = "UNDER FIRE — BREAK LINE OF SIGHT!"
+				timer = rng.randf_range(1.0, 1.7)
 			bot.set_meta("attack", timer)
 		bot.velocity.y -= 22.0 * delta
 		bot.move_and_slide()
