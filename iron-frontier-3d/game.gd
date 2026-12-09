@@ -1,0 +1,454 @@
+extends Node3D
+
+const WORLD_SIZE := 72.0
+const ENEMY_COUNT := 8
+var player: CharacterBody3D
+var camera: Camera3D
+var yaw := 0.0
+var pitch := -0.18
+var move_touch := Vector2.ZERO
+var look_touch := -1
+var move_touch_id := -1
+var fire_held := false
+var fire_cooldown := 0.0
+var hp := 100.0
+var ammo := 30
+var reserve := 120
+var kills := 0
+var loot := 0
+var raid_over := false
+var message := "CLEAR THE SECTOR  •  FIND LOOT  •  EXTRACT"
+var enemies: Array[CharacterBody3D] = []
+var crates: Array[Node3D] = []
+var hud: CanvasLayer
+var status_label: Label
+var hp_bar: ProgressBar
+var ammo_label: Label
+var action_button: Button
+var joystick_center := Vector2.ZERO
+var joystick_knob := Vector2.ZERO
+var screen_size := Vector2.ZERO
+var rng := RandomNumberGenerator.new()
+
+func _ready() -> void:
+	rng.randomize()
+	_build_environment()
+	_build_player()
+	_spawn_enemies()
+	_spawn_loot()
+	_build_hud()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _mat(color: Color, roughness := 0.85) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = roughness
+	return m
+
+func _box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, collision := true) -> MeshInstance3D:
+	var body := StaticBody3D.new() if collision else Node3D.new()
+	body.position = pos
+	parent.add_child(body)
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _mat(color)
+	body.add_child(mi)
+	if collision:
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = size
+		shape.shape = box
+		body.add_child(shape)
+	return mi
+
+func _build_environment() -> void:
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_SKY
+	e.sky = Sky.new()
+	e.sky.sky_material = ProceduralSkyMaterial.new()
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.62, 0.69, 0.72)
+	e.ambient_light_energy = 0.65
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.environment = e
+	add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52, -28, 0)
+	sun.light_energy = 1.15
+	sun.shadow_enabled = true
+	add_child(sun)
+	_box(self, Vector3(0, -0.55, 0), Vector3(WORLD_SIZE, 1, WORLD_SIZE), Color(0.22, 0.29, 0.25))
+	# Roads, concrete pads and low-poly industrial cover.
+	_box(self, Vector3(0, -0.015, 2), Vector3(9, 0.04, WORLD_SIZE), Color(0.28, 0.31, 0.29), false)
+	for i in range(26):
+		var x := rng.randf_range(-31, 31)
+		var z := rng.randf_range(-31, 31)
+		if Vector2(x, z).length() < 9.0:
+			continue
+		var h := rng.randf_range(1.2, 3.8)
+		var w := rng.randf_range(2.0, 5.0)
+		var d := rng.randf_range(2.0, 5.0)
+		_box(self, Vector3(x, h * 0.5, z), Vector3(w, h, d), [Color(0.30,0.34,0.33),Color(0.38,0.35,0.29),Color(0.24,0.30,0.29)][i % 3])
+		_box(self, Vector3(x, h + 0.08, z), Vector3(w + 0.25, 0.16, d + 0.25), Color(0.17,0.22,0.22))
+	# Scattered barriers and light poles.
+	for i in range(12):
+		var x := rng.randf_range(-29, 29)
+		var z := rng.randf_range(-29, 29)
+		_box(self, Vector3(x, 0.55, z), Vector3(2.7, 1.1, 0.55), Color(0.45,0.43,0.32))
+	# Extraction pad is marked by a bright ring and beacon.
+	var pad := _box(self, Vector3(25, 0.025, 25), Vector3(12, 0.08, 12), Color(0.12,0.30,0.22), false)
+	var ring := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 5.8
+	cylinder.bottom_radius = 5.8
+	cylinder.height = 0.05
+	ring.mesh = cylinder
+	ring.material_override = _mat(Color(0.12,0.85,0.45), 0.35)
+	ring.position = Vector3(25, 0.12, 25)
+	add_child(ring)
+	_box(self, Vector3(25, 2.2, 25), Vector3(0.35, 4.4, 0.35), Color(0.12,0.9,0.46), false)
+
+func _make_soldier(parent: Node3D, hostile := false) -> void:
+	var uniform := Color(0.16,0.35,0.29) if not hostile else Color(0.48,0.17,0.14)
+	var armor := Color(0.09,0.17,0.16) if not hostile else Color(0.27,0.10,0.09)
+	var torso := MeshInstance3D.new()
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.42
+	capsule.height = 1.15
+	torso.mesh = capsule
+	torso.material_override = _mat(uniform)
+	torso.position.y = 1.12
+	parent.add_child(torso)
+	var head := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.27
+	sphere.height = 0.54
+	head.mesh = sphere
+	head.material_override = _mat(Color(0.67,0.54,0.40))
+	head.position.y = 1.92
+	parent.add_child(head)
+	for side in [-1.0, 1.0]:
+		var leg := MeshInstance3D.new()
+		var leg_mesh := CapsuleMesh.new()
+		leg_mesh.radius = 0.16
+		leg_mesh.height = 0.78
+		leg.mesh = leg_mesh
+		leg.material_override = _mat(armor)
+		leg.position = Vector3(side * 0.22, 0.42, 0)
+		parent.add_child(leg)
+	var gun := MeshInstance3D.new()
+	var gun_mesh := BoxMesh.new()
+	gun_mesh.size = Vector3(0.16, 0.16, 1.0)
+	gun.mesh = gun_mesh
+	gun.material_override = _mat(Color(0.075,0.085,0.08), 0.5)
+	gun.position = Vector3(0.36, 1.32, -0.48)
+	parent.add_child(gun)
+
+func _build_player() -> void:
+	player = CharacterBody3D.new()
+	player.position = Vector3(0, 0.1, 8)
+	player.name = "Player"
+	add_child(player)
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.42
+	capsule.height = 1.9
+	shape.shape = capsule
+	shape.position.y = 0.95
+	player.add_child(shape)
+	_make_soldier(player)
+	var pivot := Node3D.new()
+	pivot.position = Vector3(0, 1.55, 0)
+	pivot.rotation.y = yaw
+	player.add_child(pivot)
+	var spring := SpringArm3D.new()
+	spring.spring_length = 5.2
+	spring.margin = 0.2
+	pivot.add_child(spring)
+	camera = Camera3D.new()
+	camera.current = true
+	camera.fov = 75
+	spring.add_child(camera)
+	camera.position = Vector3(0, 0.3, 0)
+
+func _spawn_enemies() -> void:
+	for i in ENEMY_COUNT:
+		var bot := CharacterBody3D.new()
+		bot.name = "Raider_%02d" % i
+		var angle := TAU * float(i) / ENEMY_COUNT
+		bot.position = Vector3(cos(angle) * rng.randf_range(17, 28), 0.1, sin(angle) * rng.randf_range(17, 28))
+		add_child(bot)
+		var shape := CollisionShape3D.new()
+		var capsule := CapsuleShape3D.new()
+		capsule.radius = 0.43
+		capsule.height = 1.8
+		shape.shape = capsule
+		shape.position.y = 0.9
+		bot.add_child(shape)
+		_make_soldier(bot, true)
+		bot.set_meta("hp", 100.0)
+		bot.set_meta("attack", 0.0)
+		enemies.append(bot)
+
+func _spawn_loot() -> void:
+	for i in 10:
+		var crate := StaticBody3D.new()
+		crate.position = Vector3(rng.randf_range(-28, 28), 0.55, rng.randf_range(-28, 28))
+		if Vector2(crate.position.x, crate.position.z).length() < 8:
+			crate.position.x += 13
+		add_child(crate)
+		var mesh := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(1.2, 1.0, 1.0)
+		mesh.mesh = box
+		mesh.material_override = _mat(Color(0.55,0.37,0.18))
+		crate.add_child(mesh)
+		var lid := MeshInstance3D.new()
+		var lid_mesh := BoxMesh.new()
+		lid_mesh.size = Vector3(1.28,0.16,1.06)
+		lid.mesh = lid_mesh
+		lid.material_override = _mat(Color(0.78,0.57,0.28))
+		lid.position.y = 0.55
+		crate.add_child(lid)
+		crates.append(crate)
+
+func _build_hud() -> void:
+	hud = CanvasLayer.new()
+	add_child(hud)
+	var panel := ColorRect.new()
+	panel.color = Color(0.025,0.045,0.045,0.78)
+	panel.position = Vector2(18,16)
+	panel.size = Vector2(390,94)
+	hud.add_child(panel)
+	var title := Label.new()
+	title.text = "IRON FRONTIER  /  BLOCK OPS"
+	title.position = Vector2(32,20)
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color(0.92,0.94,0.87))
+	hud.add_child(title)
+	status_label = Label.new()
+	status_label.position = Vector2(32,53)
+	status_label.text = message
+	status_label.add_theme_font_size_override("font_size", 15)
+	status_label.add_theme_color_override("font_color", Color(0.95,0.68,0.34))
+	hud.add_child(status_label)
+	hp_bar = ProgressBar.new()
+	hp_bar.position = Vector2(18,120)
+	hp_bar.size = Vector2(240,20)
+	hp_bar.max_value = 100
+	hp_bar.value = hp
+	hud.add_child(hp_bar)
+	ammo_label = Label.new()
+	ammo_label.position = Vector2(-190,22)
+	ammo_label.anchor_left = 1.0
+	ammo_label.anchor_right = 1.0
+	ammo_label.add_theme_font_size_override("font_size", 25)
+	ammo_label.add_theme_color_override("font_color", Color(1.0,0.82,0.48))
+	hud.add_child(ammo_label)
+	var fire_btn := _button("FIRE", Vector2(-150,-170), Vector2(118,100))
+	fire_btn.anchor_left = 1.0
+	fire_btn.anchor_top = 1.0
+	fire_btn.anchor_right = 1.0
+	fire_btn.anchor_bottom = 1.0
+	fire_btn.button_down.connect(func(): fire_held = true)
+	fire_btn.button_up.connect(func(): fire_held = false)
+	var action := _button("LOOT / EXTRACT", Vector2(-285,-62), Vector2(240,48))
+	action.anchor_left = 1.0
+	action.anchor_top = 1.0
+	action.anchor_right = 1.0
+	action.anchor_bottom = 1.0
+	action.pressed.connect(_interact)
+	action_button = action
+	var reload_btn := _button("RELOAD", Vector2(-160,-55), Vector2(125,42))
+	reload_btn.anchor_left = 1.0
+	reload_btn.anchor_top = 1.0
+	reload_btn.anchor_right = 1.0
+	reload_btn.anchor_bottom = 1.0
+	reload_btn.pressed.connect(_reload)
+	var hint := Label.new()
+	hint.text = "LEFT: MOVE     RIGHT: LOOK     WASD + MOUSE ON PC"
+	hint.position = Vector2(22,-28)
+	hint.anchor_top = 1.0
+	hint.anchor_bottom = 1.0
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_color_override("font_color", Color(0.78,0.84,0.78,0.85))
+	hud.add_child(hint)
+	_update_hud()
+
+func _button(caption: String, pos: Vector2, size: Vector2) -> Button:
+	var b := Button.new()
+	b.text = caption
+	b.position = pos
+	b.size = size
+	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_color_override("font_color", Color(0.95,0.94,0.86))
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08,0.19,0.17,0.9)
+	style.border_color = Color(0.35,0.72,0.52)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(12)
+	b.add_theme_stylebox_override("normal", style)
+	return b
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		yaw -= event.relative.x * 0.003
+		pitch = clampf(pitch - event.relative.y * 0.002, -0.65, 0.2)
+		_update_camera_rotation()
+	elif event is InputEventScreenTouch:
+		if event.pressed:
+			if event.position.x < get_viewport().get_visible_rect().size.x * 0.42:
+				move_touch_id = event.index
+				joystick_center = event.position
+				joystick_knob = event.position
+			else:
+				look_touch = event.index
+		else:
+			if event.index == move_touch_id:
+				move_touch_id = -1
+				move_touch = Vector2.ZERO
+			if event.index == look_touch:
+				look_touch = -1
+	elif event is InputEventScreenDrag:
+		if event.index == move_touch_id:
+			var delta := event.position - joystick_center
+			move_touch = delta.limit_length(65) / 65.0
+			joystick_knob = joystick_center + move_touch * 65.0
+		elif event.index == look_touch:
+			yaw -= event.relative.x * 0.006
+			pitch = clampf(pitch - event.relative.y * 0.004, -0.65, 0.2)
+			_update_camera_rotation()
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _update_camera_rotation() -> void:
+	if player and player.get_child_count() > 2:
+		var pivot := player.get_child(2) as Node3D
+		pivot.rotation = Vector3(pitch, yaw, 0)
+
+func _physics_process(delta: float) -> void:
+	if raid_over or not is_instance_valid(player):
+		return
+	var input_vec := Vector2(
+		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
+		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
+	)
+	if move_touch.length() > 0.08:
+		input_vec = move_touch
+	input_vec = input_vec.limit_length(1.0)
+	var forward := Vector3(sin(yaw), 0, cos(yaw))
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	var direction := (right * input_vec.x + forward * input_vec.y).normalized()
+	player.velocity.x = direction.x * 5.6
+	player.velocity.z = direction.z * 5.6
+	player.velocity.y -= 22.0 * delta
+	player.move_and_slide()
+	if direction.length() > 0.1:
+		player.rotation.y = lerp_angle(player.rotation.y, atan2(direction.x, direction.z), delta * 10.0)
+	_tick_enemies(delta)
+	fire_cooldown = maxf(0, fire_cooldown - delta)
+	if (fire_held or Input.is_action_pressed("fire")) and fire_cooldown <= 0:
+		_shoot()
+	if hp <= 0:
+		_end_raid(false)
+	if Vector2(player.position.x - 25, player.position.z - 25).length() < 5.5:
+		message = "EXTRACTION ZONE — PRESS LOOT / EXTRACT"
+	_update_hud()
+
+func _tick_enemies(delta: float) -> void:
+	for bot in enemies:
+		if not is_instance_valid(bot):
+			continue
+		var to_player := player.global_position - bot.global_position
+		var distance := to_player.length()
+		if distance > 1.7:
+			var dir := to_player.normalized()
+			bot.velocity.x = dir.x * 2.15
+			bot.velocity.z = dir.z * 2.15
+			bot.rotation.y = atan2(dir.x, dir.z)
+		else:
+			bot.velocity.x = 0
+			bot.velocity.z = 0
+			var timer: float = bot.get_meta("attack")
+			timer -= delta
+			if timer <= 0:
+				hp -= 8
+				timer = 1.1
+				message = "TAKING FIRE — USE COVER!"
+			bot.set_meta("attack", timer)
+		bot.velocity.y -= 22.0 * delta
+		bot.move_and_slide()
+
+func _shoot() -> void:
+	if ammo <= 0:
+		message = "MAGAZINE EMPTY — RELOAD"
+		return
+	ammo -= 1
+	fire_cooldown = 0.12
+	var origin := camera.global_position
+	var direction := -camera.global_transform.basis.z
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 70.0)
+	query.exclude = [player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit and hit.collider is CharacterBody3D and hit.collider != player:
+		var target := hit.collider as CharacterBody3D
+		if enemies.has(target):
+			target.set_meta("hp", float(target.get_meta("hp")) - 34.0)
+			if float(target.get_meta("hp")) <= 0:
+				enemies.erase(target)
+				target.queue_free()
+				kills += 1
+				message = "HOSTILE DOWN — AREA CLEARING"
+	_update_hud()
+
+func _reload() -> void:
+	if ammo >= 30 or reserve <= 0:
+		return
+	var amount := mini(30 - ammo, reserve)
+	ammo += amount
+	reserve -= amount
+	message = "MAGAZINE RELOADED"
+
+func _interact() -> void:
+	if raid_over:
+		get_tree().reload_current_scene()
+		return
+	if Vector2(player.position.x - 25, player.position.z - 25).length() < 6.5:
+		_end_raid(true)
+		return
+	var nearest: Node3D
+	var nearest_dist := 3.2
+	for crate in crates:
+		if not is_instance_valid(crate):
+			continue
+		var d := player.global_position.distance_to(crate.global_position)
+		if d < nearest_dist:
+			nearest = crate
+			nearest_dist = d
+	if nearest:
+		nearest.queue_free()
+		crates.erase(nearest)
+		var found := rng.randi_range(1, 4)
+		loot += found
+		reserve += rng.randi_range(8, 24)
+		message = "SUPPLIES SECURED  +%d LOOT" % found
+	else:
+		message = "MOVE CLOSER TO A CRATE OR EXTRACTION"
+
+func _end_raid(success: bool) -> void:
+	raid_over = true
+	message = "RAID SUCCESS — LOOT EXTRACTED" if success else "OPERATOR DOWN — RAID LOST"
+	status_label.text = message + "   |   KILLS: %d   LOOT: %d" % [kills, loot]
+	action_button.text = "DEPLOY AGAIN"
+	action_button.pressed.disconnect(_interact)
+	action_button.pressed.connect(func(): get_tree().reload_current_scene())
+
+func _update_hud() -> void:
+	if not is_instance_valid(status_label):
+		return
+	status_label.text = message
+	hp_bar.value = hp
+	ammo_label.text = "AMMO  %02d / %03d     KILLS %d     LOOT %d" % [ammo, reserve, kills, loot]
