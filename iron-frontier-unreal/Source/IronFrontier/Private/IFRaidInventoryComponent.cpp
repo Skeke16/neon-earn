@@ -39,7 +39,7 @@ void UIFRaidInventoryComponent::LoadStash()
 }
 void UIFRaidInventoryComponent::SaveStash() const
 {
-    UIFStashSaveGame* Save = Cast<UIFStashSave>(UGameplayStatics::CreateSaveGameObject(UIFStashSaveGame::StaticClass()));
+    UIFStashSaveGame* Save = Cast<UIFStashSaveGame>(UGameplayStatics::CreateSaveGameObject(UIFStashSaveGame::StaticClass()));
     if (!Save) return;
     Save->Scrap = StashScrap;
     UGameplayStatics::SaveGameToSlot(Save, IFStashSlot, IFStashUser);
