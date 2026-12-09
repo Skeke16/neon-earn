@@ -112,6 +112,16 @@ for (const [table, column, definition] of [
   if (!columns.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
 }
 db.exec(`
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  subject TEXT NOT NULL,
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  admin_reply TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  replied_at TEXT
+);
 CREATE TABLE IF NOT EXISTS advertiser_topups (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id),
@@ -235,7 +245,8 @@ app.get('/api/me', auth, (req, res) => {
     firstName: user.first_name,
     balance: availableBalance,
     advertiserBalance: Number(user.advertiser_balance || 0),
-    completed
+    completed,
+    isAdmin: Boolean(process.env.ADMIN_TELEGRAM_ID && String(user.telegram_id) === String(process.env.ADMIN_TELEGRAM_ID))
   });
 });
 
@@ -427,6 +438,31 @@ app.post('/api/admin/tasks', admin, (req, res) => {
   res.json({ ok: true, id: result.lastInsertRowid });
 });
 
+
+app.get('/api/support', auth, (req,res) => {
+  res.json(db.prepare('SELECT id,subject,message,status,admin_reply AS adminReply,created_at AS createdAt,replied_at AS repliedAt FROM support_tickets WHERE user_id=? ORDER BY id DESC LIMIT 50').all(req.user.id));
+});
+app.post('/api/support', auth, (req,res) => {
+  const subject=String(req.body?.subject||'').trim();
+  const message=String(req.body?.message||'').trim();
+  if(subject.length<3||subject.length>120||message.length<5||message.length>2000) return res.status(400).json({error:'Укажи тему (3–120 символов) и вопрос (5–2000 символов)'});
+  const result=db.prepare('INSERT INTO support_tickets (user_id,subject,message) VALUES (?,?,?)').run(req.user.id,subject,message);
+  notifyAdmin('NEON EARN: новое обращение в поддержку №'+result.lastInsertRowid+'. Telegram ID: '+req.user.telegram_id+'. Тема: '+subject);
+  res.json({ok:true,id:result.lastInsertRowid,message:'Обращение отправлено. Ответ появится в разделе поддержки.'});
+});
+
+app.get('/api/admin/support', admin, (_req,res) => {
+  res.json(db.prepare("SELECT s.id,s.subject,s.message,s.status,s.admin_reply AS adminReply,s.created_at AS createdAt,u.telegram_id AS telegramId,u.username,u.first_name AS firstName FROM support_tickets s JOIN users u ON u.id=s.user_id ORDER BY CASE WHEN s.status='open' THEN 0 ELSE 1 END,s.id DESC LIMIT 300").all());
+});
+app.post('/api/admin/support/:id/reply', admin, (req,res) => {
+  const reply=String(req.body?.reply||'').trim();
+  if(reply.length<2||reply.length>2000) return res.status(400).json({error:'Ответ должен содержать от 2 до 2000 символов'});
+  const ticket=db.prepare("SELECT s.id,s.user_id,u.telegram_id FROM support_tickets s JOIN users u ON u.id=s.user_id WHERE s.id=?").get(req.params.id);
+  if(!ticket) return res.status(404).json({error:'Обращение не найдено'});
+  db.prepare("UPDATE support_tickets SET admin_reply=?,status='answered',replied_at=CURRENT_TIMESTAMP WHERE id=?").run(reply,ticket.id);
+  notifyUser(ticket.telegram_id,'Ответ поддержки NEON EARN на обращение №'+ticket.id+':\\n'+reply);
+  res.json({ok:true});
+});
 
 app.get('/api/advertiser', auth, (req,res) => {
   const topups = db.prepare('SELECT id,amount,payment_details AS paymentDetails,status,created_at AS createdAt FROM advertiser_topups WHERE user_id=? ORDER BY id DESC LIMIT 30').all(req.user.id);
