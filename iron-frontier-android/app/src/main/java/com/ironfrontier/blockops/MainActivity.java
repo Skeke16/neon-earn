@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
         setContentView(new GameView());
     }
 
-    static class GameView extends View {
+    class GameView extends View {
         Paint p = new Paint(3);
         Random rng = new Random(7);
         ArrayList<Bot> bots = new ArrayList<>();
