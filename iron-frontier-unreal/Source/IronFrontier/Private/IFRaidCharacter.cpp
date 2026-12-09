@@ -1,5 +1,8 @@
 #include "IFRaidCharacter.h"
 #include "IFWeaponComponent.h"
+#include "IFRaidInventoryComponent.h"
+#include "IFRaidInteractable.h"
+#include "Engine/World.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -30,6 +33,7 @@ AIFRaidCharacter::AIFRaidCharacter()
     FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
     FollowCamera->bUsePawnControlRotation = false;
     WeaponComponent = CreateDefaultSubobject<UIFWeaponComponent>(TEXT("WeaponComponent"));
+    RaidInventory = CreateDefaultSubobject<UIFRaidInventoryComponent>(TEXT("RaidInventory"));
 }
 void AIFRaidCharacter::BeginPlay() { Super::BeginPlay(); }
 void AIFRaidCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -44,6 +48,7 @@ void AIFRaidCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
     PlayerInputComponent->BindAction("Jump", IE_Released, this, &ACharacter::StopJumping);
     PlayerInputComponent->BindAction("Fire", IE_Pressed, WeaponComponent, &UIFWeaponComponent::Fire);
     PlayerInputComponent->BindAction("Reload", IE_Pressed, WeaponComponent, &UIFWeaponComponent::Reload);
+    PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &AIFRaidCharacter::Interact);
 }
 void AIFRaidCharacter::MoveForward(float Value)
 {
@@ -57,3 +62,18 @@ void AIFRaidCharacter::MoveRight(float Value)
 }
 void AIFRaidCharacter::Turn(float Value) { AddControllerYawInput(Value); }
 void AIFRaidCharacter::LookUp(float Value) { AddControllerPitchInput(Value); }
+
+void AIFRaidCharacter::Interact()
+{
+    if (!Controller || !GetWorld()) return;
+    FVector ViewLocation;
+    FRotator ViewRotation;
+    Controller->GetPlayerViewPoint(ViewLocation, ViewRotation);
+    const FVector TraceEnd = ViewLocation + ViewRotation.Vector() * 350.0f;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(IFInteractTrace), true, this);
+    FHitResult Hit;
+    if (!GetWorld()->LineTraceSingleByChannel(Hit, ViewLocation, TraceEnd, ECC_Visibility, Params)) return;
+    AActor* Target = Hit.GetActor();
+    if (Target && Target->GetClass()->ImplementsInterface(UIFRaidInteractable::StaticClass()))
+        IIFRaidInteractable::Execute_Interact(Target, this);
+}
