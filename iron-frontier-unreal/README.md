@@ -20,6 +20,7 @@ Implemented in the Unreal branch:
 - One ARC blockout enemy with basic direct pursuit and close-range damage.
 - Six interactable scrap pickups and an E-key interaction trace.
 - Local SaveGame-backed stash; carried scrap transfers only after extraction.
+- Six-second extraction countdown; leaving the extraction radius or player elimination cancels the countdown.
 - Extraction completion feedback in the HUD, with the secured stash total.
 - Player health/elimination, carried-loot loss on elimination, and two limited-use medkits (H; each restores up to 45 health).
 
@@ -29,7 +30,7 @@ This remains an early single-player prototype. No Unreal compile or editor playt
 
 - The arena is greybox geometry; there is no final environment art, character art, animation, audio, VFX, or polished UI.
 - Enemy movement is simple direct pursuit, not NavMesh pathfinding; obstacle avoidance, perception/line-of-sight, varied attacks, and squad tactics are absent.
-- Extraction is immediate on interaction; there is no hold-to-extract countdown, contested extraction event, or full results screen.
+- Extraction currently starts by interacting with the marker and checks that the player stays within a radius; there is no hold-key input, contested extraction event, or full results screen.
 - Operations, loadout, stash UI, workbench, and settings screens are not implemented.
 - There are no real human multiplayer sessions, replication, matchmaking, dedicated servers, anti-cheat, accounts, or cloud persistence.
 - Touch controls, mobile-specific UI, Android/iOS packaging, and real-device performance testing are not implemented.
@@ -44,7 +45,7 @@ This remains an early single-player prototype. No Unreal compile or editor playt
 ## Production roadmap
 
 1. Compile and playtest the current project in Unreal Engine 5.4; resolve compiler/runtime issues.
-2. Complete combat, enemy navigation/perception, loot containers, extraction countdown, and raid result flow.
+2. Complete combat, enemy navigation/perception, loot containers, contested extraction, and raid results flow.
 3. Build safehouse, stash, loadout, operations, crafting, and progression UI.
 4. Add mobile touch controls and profile performance on real Android devices.
 5. Implement authoritative PvPvE networking and backend services.
