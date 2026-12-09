@@ -61,7 +61,7 @@ export function startTelegramBot(app) {
     throw new Error('WEB_APP_URL must use HTTPS in production.');
   }
 
-  bot = new Bot(token);
+  bot = new Bot(token);\n  if (!adminTelegramId) console.warn('ADMIN_TELEGRAM_ID is not configured; admin notifications are disabled.');
   bot.catch((error) => console.error('Telegram bot error:', safeTelegramError(error)));
 
   bot.command('start', async (ctx) => {
@@ -102,12 +102,22 @@ export function startTelegramBot(app) {
     if (!app) throw new Error('Express app is required when Telegram webhook mode is enabled.');
     app.use('/telegram/webhook', webhookCallback(bot, 'express', { secretToken: webhookSecret }));
     const webhookUrl = appUrl.replace(/\/$/, '') + '/telegram/webhook';
-    bot.api.setWebhook(webhookUrl, { secret_token: webhookSecret })
-      .then(() => console.log('Telegram bot webhook configured at ' + webhookUrl))
-      .catch((error) => {
-        console.error('Could not configure Telegram webhook:', safeTelegramError(error));
-        console.error('Telegram webhook mode is enabled; not starting long polling to avoid conflicting update handlers.');
-      });
+    const configureWebhook = async (attempt = 1) => {
+      try {
+        await bot.api.setWebhook(webhookUrl, { secret_token: webhookSecret });
+        console.log('Telegram bot webhook configured at ' + webhookUrl);
+      } catch (error) {
+        console.error('Could not configure Telegram webhook (attempt ' + attempt + '):', safeTelegramError(error));
+        if (attempt < 6) {
+          const delay = Math.min(30000, 3000 * (2 ** (attempt - 1)));
+          console.warn('Retrying Telegram webhook setup in ' + Math.round(delay / 1000) + ' seconds.');
+          setTimeout(() => configureWebhook(attempt + 1), delay).unref?.();
+        } else {
+          console.error('Telegram webhook setup failed after 6 attempts. Check BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET and outbound network access.');
+        }
+      }
+    };
+    configureWebhook();
   } else {
     bot.start({ onStart: (info) => console.log('Telegram bot polling as @' + info.username) })
       .catch((error) => console.error('Telegram bot polling stopped:', safeTelegramError(error)));
