@@ -18,17 +18,17 @@ const allowedOrigins = (process.env.WEB_ORIGIN || '').split(',').map((value) => 
 const webAppUrl = process.env.WEB_APP_URL || (process.env.RENDER_EXTERNAL_HOSTNAME ? `https://${process.env.RENDER_EXTERNAL_HOSTNAME}` : '');
 
 if (!DEMO_MODE) {
-  if (!process.env.BOT_TOKEN) throw new Error('BOT_TOKEN is required in production.');
-  if (!process.env.ADMIN_KEY || process.env.ADMIN_KEY.length < 32) throw new Error('ADMIN_KEY must contain at least 32 characters in production.');
-  if (!webAppUrl) throw new Error('WEB_APP_URL or Render external hostname is required in production.');
-  if (!process.env.DATABASE_PATH) throw new Error('DATABASE_PATH must be configured.');
+  if (!process.env.BOT_TOKEN) throw new Error('Для работы в рабочем режиме требуется токен Telegram-бота.');
+  if (!process.env.ADMIN_KEY || process.env.ADMIN_KEY.length < 32) throw new Error('Секретный ключ администратора должен содержать не менее 32 символов.');
+  if (!webAppUrl) throw new Error('Не указан адрес мини-приложения.');
+  if (!process.env.DATABASE_PATH) throw new Error('Не указан путь к базе данных.');
 }
 
 app.set('trust proxy', 1);
 app.use(cors({
   origin(origin, callback) {
     if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    return callback(new Error('Origin is not allowed by CORS.'));
+    return callback(new Error('Запрос с этого адреса запрещён.'));
   }
 }));
 app.use(express.json({ limit: '1mb' }));
@@ -233,7 +233,7 @@ app.post('/api/tasks/:id/submit', auth, (req, res) => {
     notifyAdmin('NEON EARN: новое подтверждение задания. Telegram ID: ' + req.user.telegram_id + '. Задание: ' + task.title + '. Проверь его в панели администратора.');
     res.json({ ok: true, message: 'Подтверждение отправлено на проверку' });
   } catch (error) {
-    console.error('Task submission failed:', error);
+    console.error('Не удалось отправить задание на проверку:', error);
     res.status(500).json({ error: 'Не удалось отправить подтверждение. Попробуй ещё раз.' });
   }
 });
