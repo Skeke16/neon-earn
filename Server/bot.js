@@ -81,10 +81,7 @@ export function startTelegramBot(app) {
       .then(() => console.log('Telegram bot webhook configured at ' + webhookUrl))
       .catch((error) => {
         console.error('Could not configure Telegram webhook:', safeTelegramError(error));
-        console.warn('Falling back to Telegram long polling.');
-        bot.start({
-          onStart: (info) => console.log('Telegram bot polling as @' + info.username)
-        }).catch((pollError) => console.error('Telegram bot polling stopped:', safeTelegramError(pollError)));
+        console.error('Telegram webhook mode is enabled; not starting long polling to avoid conflicting update handlers.');
       });
   } else {
     bot.start({
