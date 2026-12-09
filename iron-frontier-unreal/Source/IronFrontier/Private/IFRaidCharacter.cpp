@@ -97,6 +97,16 @@ void AIFRaidCharacter::EquipFieldArmorInput()
     EquipFieldArmor();
 }
 
+void AIFRaidCharacter::SelectPrimaryWeapon()
+{
+    if (!bIsEliminated && WeaponComponent) WeaponComponent->SwitchWeapon(0);
+}
+
+void AIFRaidCharacter::SelectSecondaryWeapon()
+{
+    if (!bIsEliminated && WeaponComponent) WeaponComponent->SwitchWeapon(1);
+}
+
 void AIFRaidCharacter::RespawnAfterDelay()
 {
     if (APlayerController* PC = Cast<APlayerController>(Controller))
