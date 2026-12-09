@@ -37,7 +37,8 @@ void AIFRaidHUD::DrawHUD()
     Y += 20.0f;
     DrawLine(FString::Printf(TEXT("HEALTH  %.0f / %.0f"), Character->GetRaidHealth(), Character->GetRaidMaxHealth()));
     DrawLine(FString::Printf(TEXT("MEDKITS  %d + %d LOOT  [H USE]"), Character->GetMedkitsRemaining(), Character->GetRaidInventory() ? Character->GetRaidInventory()->GetCarriedMedkits() : 0));
-    DrawLine(FString::Printf(TEXT("FIELD ARMOR  %.0f / 60  [3 EQUIP: 3 PARTS]"), Character->GetArmorDurability()));
+    DrawLine(FString::Printf(TEXT("VEST %.0f/60 [3: 3 PARTS]  HELMET %.0f/35 [5: 2 PARTS]"), Character->GetArmorDurability(), Character->GetHelmetDurability()));
+    DrawLine(FString::Printf(TEXT("BACKPACK %d/140  [4: UPGRADE 4 PARTS]"), Character->GetBackpackCapacity()));
     if (const UIFWeaponComponent* Weapon = Character->GetRaidWeapon())
     {
         DrawLine(FString::Printf(TEXT("SLOT %d  %s"), Weapon->GetCurrentSlot() + 1, *Weapon->GetCurrentWeaponName()));
@@ -46,6 +47,7 @@ void AIFRaidHUD::DrawHUD()
     }
     if (Inventory)
     {
+        DrawLine(FString::Printf(TEXT("CARRY WEIGHT  %d / %d UNITS"), Inventory->GetCurrentCarryUnits(), Inventory->GetCarryCapacity()));
         DrawLine(FString::Printf(TEXT("RAID SCRAP  %d"), Inventory->GetCarriedScrap()));
         DrawLine(FString::Printf(TEXT("RAID MEDKITS  %d"), Inventory->GetCarriedMedkits()));
         DrawLine(FString::Printf(TEXT("RAID PARTS  %d"), Inventory->GetCarriedParts()));
