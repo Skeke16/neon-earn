@@ -17,7 +17,7 @@ Implemented in the Unreal branch:
 - Runtime-spawned PlayerStart so the empty project can spawn the player into its generated test yard.
 - Third-person character movement/camera and a runtime-built main menu with a working Deploy button.
 - Basic hitscan weapon with magazine/reserve ammo, fire-rate gating and reload timing.
-- One ARC blockout enemy with basic direct pursuit and close-range damage.
+- One ARC blockout enemy with AIController possession, direct pursuit, simple side-steering around visible cover, line-of-sight-gated attacks, and close-range damage.
 - Six interactable scrap pickups and an E-key interaction trace.
 - Local SaveGame-backed stash; carried scrap transfers only after extraction.
 - Six-second extraction countdown; leaving the extraction radius or player elimination cancels the countdown.
@@ -29,7 +29,7 @@ Implemented in the Unreal branch:
 This remains an early single-player prototype. No Unreal compile or editor playtest has been run in this environment. Source compatibility and gameplay must be validated in Unreal Engine 5.4.
 
 - The arena is greybox geometry; there is no final environment art, character art, animation, audio, VFX, or polished UI.
-- Enemy movement is simple direct pursuit, not NavMesh pathfinding; obstacle avoidance, perception/line-of-sight, varied attacks, and squad tactics are absent.
+- ARC navigation is still lightweight trace-based steering, not NavMesh pathfinding; it can fail around complex geometry. Line of sight currently gates attacks, but there is no full perception system, varied attacks, or squad tactics.
 - Extraction currently starts by interacting with the marker and checks that the player stays within a radius; there is no hold-key input, contested extraction event, or full results screen.
 - Operations, loadout, stash UI, workbench, and settings screens are not implemented.
 - There are no real human multiplayer sessions, replication, matchmaking, dedicated servers, anti-cheat, accounts, or cloud persistence.
