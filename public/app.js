@@ -197,7 +197,7 @@ function tabFromHash() {
   if (hash === '#tasks-section') return 'tasks';
   if (hash === '#withdraw-section' || hash === '#balance-section') return 'balance';
   if (hash === '#history-section') return 'history';
-  if (hash === '#advertiser-section') return 'advertiser';\n  
+  if (hash === '#advertiser-section') return 'advertiser';
   if (hash === '#support-section') return 'support';
   return 'home';
 }
