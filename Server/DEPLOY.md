@@ -1,52 +1,54 @@
-# NEON EARN — Telegram Mini App deployment
+# NEON EARN — free Render test deployment
 
-## Free test deployment with Render Blueprint
+## One-time setup
 
-The repository includes `render.yaml` configured for Render's **Free** web-service plan. No paid disk or paid compute is required for this test deployment.
+The repository's `render.yaml` is configured for Render's **Free** web-service plan. It has no paid disk, no paid compute, and uses Telegram webhooks instead of a constantly running polling process.
 
 1. Open [Render Blueprint](https://render.com/deploy) and connect `Skeke16/neon-earn`.
-2. Render reads `render.yaml`. Confirm the web service uses the **Free** plan.
-3. Enter only `BOT_TOKEN` from @BotFather when prompted. Never put it in GitHub or send it in chat.
-4. Create the Blueprint and wait for the first deploy to finish.
-5. Open the service URL in Telegram using your bot: send `/start` and tap **Открыть NEON EARN**.
+2. Confirm the service plan is **Free**.
+3. Enter only `BOT_TOKEN` from @BotFather when prompted.
+4. Render generates `ADMIN_KEY` and `TELEGRAM_WEBHOOK_SECRET` automatically.
+5. Create the Blueprint and wait for the first deploy to finish.
+6. Open your bot in Telegram, send `/start`, and tap **Открыть NEON EARN**.
 
-The app URL is detected automatically from Render's assigned hostname. Render generates `ADMIN_KEY` automatically. To sign in at `/admin`, copy its generated value from the service's Environment settings in Render; do not share it.
+No other secret or file needs to be entered manually. The Mini App URL is detected automatically from Render's assigned hostname.
 
-## Important limitations of the free test
+## Free-plan behavior and limits
 
-- The service sleeps after 15 minutes without inbound traffic and can take about a minute to wake up.
-- The free filesystem is temporary. SQLite data can be lost whenever Render restarts, sleeps, or redeploys the service. Test users, tasks, balances, submissions, and withdrawal requests are not durable.
-- The Telegram bot uses long polling in the same web service. When the free service sleeps, the bot cannot respond until the service wakes again from an incoming web request.
-- This setup is for testing the app and Telegram integration only. Do not accept real deposits, promise real earnings, or rely on stored balances or withdrawal requests.
-- When moving beyond testing, switch to a paid web service with a persistent disk (or migrate the database to a suitable persistent database) before storing real user data.
+- The service sleeps after 15 minutes without inbound HTTP traffic. The first request after sleep may take about a minute while the service wakes.
+- Telegram is configured to deliver bot updates to a webhook endpoint. An incoming Telegram webhook request can wake the service; if Telegram cannot reach it during startup, Telegram retries webhook delivery. This avoids relying on an always-running polling loop, but the first response after idle can still be delayed.
+- The filesystem is temporary. SQLite data (test users, tasks, balances, submissions and withdrawal requests) may disappear on restart, sleep or redeploy. This is intentional for the requested test setup.
+- This setup is for testing only. Do not accept real deposits, promise real earnings, or rely on balances or withdrawal requests being retained.
+- Free services have usage limits and may be suspended if the account exceeds Render's free-instance limits.
+- Before a real launch, move to paid compute with persistent storage or migrate to a suitable persistent database.
 
-## Admin notifications (optional, after first launch)
+## Admin panel
 
-1. Send `/id` to your bot and copy the numeric Telegram ID it returns.
-2. In Render → service → Environment, add `ADMIN_TELEGRAM_ID` with that number.
-3. Save changes and let Render redeploy. Then send `/start` to the bot from your admin account.
+Render generates `ADMIN_KEY` automatically. To sign in at `/admin`, copy its generated value from Render → service → Environment. Do not send it in chat.
 
-Without `ADMIN_TELEGRAM_ID`, the Mini App and admin panel still run, but admin notifications and the bot's `/admin` shortcut are disabled. You can still open `/admin` directly and sign in with `ADMIN_KEY`.
+Optional admin notifications:
+1. Send `/id` to your bot and copy the numeric Telegram ID.
+2. Add `ADMIN_TELEGRAM_ID` in Render → service → Environment.
+3. Save and wait for redeployment, then send `/start` to the bot from your admin account.
 
-## Manual Render setup (if not using Blueprint)
+Without `ADMIN_TELEGRAM_ID`, the Mini App and admin panel still run, but admin notifications and the bot's `/admin` shortcut are disabled.
+
+## Manual Render setup (only if not using Blueprint)
 
 - Runtime: Node
-- **Root Directory: leave blank** (repository root).
+- Root Directory: leave blank (repository root)
 - Build Command: `cd Server && npm install --no-audit --no-fund`
 - Start Command: `cd Server && npm start`
 - Health Check Path: `/api/health`
 - Plan: **Free**
-- Environment: `BOT_TOKEN`, `ADMIN_KEY` (at least 32 characters), `DATABASE_PATH=/tmp/neon-earn.sqlite`, and `DEMO_MODE=false`.
+- Environment variables:
+  - `BOT_TOKEN` — from @BotFather
+  - `ADMIN_KEY` — random secret, at least 32 characters
+  - `TELEGRAM_WEBHOOK_SECRET` — random secret (letters, digits, underscore or hyphen)
+  - `DATABASE_PATH=/tmp/neon-earn.sqlite`
+  - `DEMO_MODE=false`
 
 Do not set Root Directory to `Server`: Express serves the sibling repository-root `public/` directory.
-
-## Telegram bot behavior
-
-- `/start` opens the Mini App with an inline Web App button.
-- The bot configures its menu button to open the Mini App.
-- `/id` displays your numeric Telegram ID.
-- `/admin` returns the admin-panel URL only when `ADMIN_TELEGRAM_ID` is configured.
-- The bot uses long polling in the same Render web service. Do not run another poller with the same token or leave a competing webhook active.
 
 ## URLs
 
@@ -54,10 +56,10 @@ Do not set Root Directory to `Server`: Express serves the sibling repository-roo
 - Admin: `https://YOUR-SERVICE.onrender.com/admin`
 - Health: `https://YOUR-SERVICE.onrender.com/api/health`
 
-## Important
+## Notes
 
-- Telegram `initData` is verified on the server and must come from the bot associated with `BOT_TOKEN`.
-- Keep `DEMO_MODE=false`; the Telegram authentication flow requires a real bot token.
+- Keep `DEMO_MODE=false`; the Telegram Mini App verifies Telegram's signed `initData` using the bot token.
+- The bot sets its commands and Mini App menu button automatically.
 - Task rewards are credited only after admin approval.
-- Withdrawal approval records the debit but **does not send money**. Actual payout remains manual until a payment provider is integrated.
+- Withdrawal approval records the debit but **does not send money**. Actual payout remains manual.
 - This starter project has not undergone an independent security or financial audit.
