@@ -4,6 +4,7 @@
 #include "IFRaidPickup.h"
 #include "IFExtractionZone.h"
 #include "IFRaidHUD.h"
+#include "IFArcUnit.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
 
@@ -63,5 +64,8 @@ void AIFGameMode::SpawnBlockoutArena()
 
     World->SpawnActor<AIFExtractionZone>(
         AIFExtractionZone::StaticClass(), FVector(1180, 1180, 12), FRotator::ZeroRotator);
+
+    // One close-range ARC unit for the first combat loop prototype.
+    World->SpawnActor<AIFArcUnit>(AIFArcUnit::StaticClass(), FVector(650, -850, 110), FRotator::ZeroRotator);
 
 }
