@@ -1,6 +1,8 @@
 #include "IFGameMode.h"
 #include "IFPlayerController.h"
 #include "IFRaidCharacter.h"
+#include "IFRaidPickup.h"
+#include "IFExtractionZone.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
 
@@ -47,4 +49,17 @@ void AIFGameMode::SpawnBlockoutArena()
     AddBlock(FVector(150, -700, 70), FVector(0.8f, 3, 1.4f));
     AddBlock(FVector(-800, 650, 70), FVector(3, 0.8f, 1.4f));
     AddBlock(FVector(850, 850, 110), FVector(1.5f, 1.5f, 2.2f));
+
+    // Temporary raid objectives: collectible scrap caches and a clearly marked extraction pad.
+    const FVector LootLocations[] = {
+        FVector(350, 420, 45), FVector(-420, 260, 45),
+        FVector(720, -520, 45), FVector(-900, -620, 45),
+        FVector(1050, 300, 45), FVector(-250, 1050, 45)
+    };
+    for (const FVector& LootLocation : LootLocations)
+        World->SpawnActor<AIFRaidPickup>(AIFRaidPickup::StaticClass(), LootLocation, FRotator::ZeroRotator);
+
+    World->SpawnActor<AIFExtractionZone>(
+        AIFExtractionZone::StaticClass(), FVector(1180, 1180, 12), FRotator::ZeroRotator);
+
 }
