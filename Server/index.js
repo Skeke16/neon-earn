@@ -458,76 +458,27 @@ process.once('SIGINT', () => shutdown('SIGINT'));
   res.json({ok:true,id:result.lastInsertRowid,message:'Заявка на пополнение отправлена администратору'});
 });
 app.post('/api/advertiser/campaigns', auth, (req,res) => {
-  const title=String(req.body?.title||'').trim(), description=String(req.body?.description||'').trim();
-  const type=String(req.body?.taskType||''), reward=Number(req.body?.reward), quantity=Number(req.body?.quantity), url=String(req.body?.url||'').trim();
-  const types=['subscribe','like','repost','other'];
-  if(title.length<3||description.length<5||!types.includes(type)||!Number.isFinite(reward)||reward<0.01||reward>1000||Math.round(reward*100)!==reward*100||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000) return res.status(400).json({error:'Проверь название, описание, тип, оплату и количество'});
+  const title=String(req.body?.title||'').trim();
+  const description=String(req.body?.description||'').trim();
+  const type=String(req.body?.taskType||'');
+  const reward=Number(req.body?.reward);
+  const quantity=Number(req.body?.quantity);
+  const rawUrl=String(req.body?.url||'').trim();
+  if(title.length<3||description.length<5||!['subscribe','like','repost','other'].includes(type)||!Number.isFinite(reward)||reward<0.01||reward>1000||Math.round(reward*100)!==reward*100||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000) return res.status(400).json({error:'Проверь название, описание, тип, оплату и количество'});
   let safeUrl=null;
-  if(url){try{const parsed=new URL(url);if(!['http:','https:'].includes(parsed.protocol))throw Error();safeUrl=parsed.toString();}catch{return res.status(400).json({error:'Ссылка должна начинаться с HTTP или HTTPS'});}}
-  if(!safeUrl && type!=='other') return res.status(400).json({error:'Добавь ссылку на канал или публикацию'});
+  if(rawUrl){try{const parsed=new URL(rawUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error();safeUrl=parsed.toString();}catch{return res.status(400).json({error:'Ссылка должна начинаться с HTTP или HTTPS'});}}
+  if(!safeUrl&&type!=='other') return res.status(400).json({error:'Добавь ссылку на канал или публикацию'});
   const total=Math.round(reward*quantity*100)/100;
-  try{
-    const tx=db.transaction(()=>{
+  try {
+    const campaignId=db.transaction(()=>{
       const user=db.prepare('SELECT advertiser_balance FROM users WHERE id=?').get(req.user.id);
-      if(Number(user.advertiser_balance)<total) throw Error('Недостаточно средств. Нужно (PORT, '0.0.0.0', () => {
-  console.log('NEON EARN listening on ' + PORT + '; database: ' + databasePath);
-  startTelegramBot(app);
-});
-
-function shutdown(signal) {
-  console.log(signal + ' received; shutting down NEON EARN.');
-  stopTelegramBot();
-  server.close(() => {
-    db.close();
-    process.exit(0);
-  });
-  setTimeout(() => process.exit(1), 10000).unref();
-}
-
-process.once('SIGTERM', () => shutdown('SIGTERM'));
-process.once('SIGINT', () => shutdown('SIGINT'));
-+total.toFixed(2)+', доступно (PORT, '0.0.0.0', () => {
-  console.log('NEON EARN listening on ' + PORT + '; database: ' + databasePath);
-  startTelegramBot(app);
-});
-
-function shutdown(signal) {
-  console.log(signal + ' received; shutting down NEON EARN.');
-  stopTelegramBot();
-  server.close(() => {
-    db.close();
-    process.exit(0);
-  });
-  setTimeout(() => process.exit(1), 10000).unref();
-}
-
-process.once('SIGTERM', () => shutdown('SIGTERM'));
-process.once('SIGINT', () => shutdown('SIGINT'));
-+Number(user.advertiser_balance).toFixed(2));
+      if(Number(user.advertiser_balance)<total) throw new Error('Недостаточно средств. Нужно $'+total.toFixed(2)+', доступно $'+Number(user.advertiser_balance).toFixed(2));
       db.prepare('UPDATE users SET advertiser_balance=advertiser_balance-? WHERE id=?').run(total,req.user.id);
-      const result=db.prepare('INSERT INTO advertiser_campaigns (user_id,title,description,task_type,reward,quantity,total_budget,url) VALUES (?,?,?,?,?,?,?,?)').run(req.user.id,title,description,type,reward,quantity,total,safeUrl);
-      return result.lastInsertRowid;
-    });
-    const id=tx(); notifyAdmin('NEON EARN: новая рекламная кампания на модерацию. ID: '+id+'. '+title+'. Бюджет: (PORT, '0.0.0.0', () => {
-  console.log('NEON EARN listening on ' + PORT + '; database: ' + databasePath);
-  startTelegramBot(app);
-});
-
-function shutdown(signal) {
-  console.log(signal + ' received; shutting down NEON EARN.');
-  stopTelegramBot();
-  server.close(() => {
-    db.close();
-    process.exit(0);
-  });
-  setTimeout(() => process.exit(1), 10000).unref();
-}
-
-process.once('SIGTERM', () => shutdown('SIGTERM'));
-process.once('SIGINT', () => shutdown('SIGINT'));
-+total.toFixed(2)+'.');
-    res.json({ok:true,id,message:'Кампания отправлена на модерацию. Бюджет зарезервирован.'});
-  }catch(error){res.status(400).json({error:error.message});}
+      return db.prepare('INSERT INTO advertiser_campaigns (user_id,title,description,task_type,reward,quantity,total_budget,url) VALUES (?,?,?,?,?,?,?,?)').run(req.user.id,title,description,type,reward,quantity,total,safeUrl).lastInsertRowid;
+    })();
+    notifyAdmin('NEON EARN: новая рекламная кампания на модерацию. ID: '+campaignId+'. '+title+'. Бюджет: $'+total.toFixed(2)+'.');
+    res.json({ok:true,id:campaignId,message:'Кампания отправлена на модерацию. Бюджет зарезервирован.'});
+  } catch(error) { res.status(400).json({error:error.message}); }
 });
 app.get('/api/admin/advertisers', admin, (_req,res)=>{
   res.json({
