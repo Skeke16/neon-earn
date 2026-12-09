@@ -24,7 +24,20 @@ jobs:
           if [ -d /root/.local/share/godot/export_templates/4.3.stable ]; then
             cp -a /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/
           fi
-          mkdir -p build
+          # Configure Android SDK, Java 17 and the image's debug signing key for this runner.
+          mkdir -p ~/.config/godot build
+          cat > ~/.config/godot/editor_settings-4.3.tres <<'EOF'
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
+          export/android/android_sdk_path = "/usr/lib/android-sdk"
+          export/android/debug_keystore = "/root/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          export/android/force_system_user = false
+          EOF
+          test -f /root/debug.keystore
+          godot --headless --editor --quit
 
       - name: Import project
         run: godot --headless --path iron-frontier-3d --editor --quit
