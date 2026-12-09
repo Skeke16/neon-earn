@@ -21,7 +21,8 @@ Implemented in the Unreal branch:
 - Six interactable scrap pickups plus four one-time searchable container types: supply (scrap), medical (medkits), technical (parts + scrap), and secure (data core + higher scrap reward).
 - Raid inventory tracks scrap, medkits, technical parts, and data cores separately; all four categories transfer to the local SaveGame stash only after extraction and are lost on elimination.
 - HUD includes a 12-slot raid inventory panel with resource stacks and carried/stash totals.
-- Looted medkits can be consumed with H; field armor can be crafted/equipped during a raid with 3 mechanical parts using 3, absorbs up to 50% of incoming damage until its 60 durability is depleted, and is lost on elimination.
+- Equipment prototypes: field vest (3 parts, 60 durability, absorbs up to 50% of incoming damage), field helmet (2 parts, 35 durability, absorbs up to 25% of remaining damage), and upgraded backpack (4 parts, increases carry capacity from 80 to 140 units). Keys 3/5/4 equip these items. Helmet and vest are lost on elimination; backpack capacity currently resets with a new character.
+- Carry weight is now enforced: scrap weighs 1 unit, medkits 5, mechanical parts 3, and data cores 10. Pickups are limited by equipped backpack capacity.
 - Local SaveGame-backed stash; carried scrap transfers only after extraction.
 - Six-second extraction countdown; leaving the extraction radius or player elimination cancels the countdown.
 - Extraction completion feedback in the HUD, with the secured stash total.
@@ -34,7 +35,7 @@ This remains an early single-player prototype. No Unreal compile or editor playt
 - The arena is greybox geometry; there is no final environment art, character art, animation, audio, VFX, or polished UI.
 - ARC navigation is still lightweight trace-based steering, not NavMesh pathfinding; it can fail around complex geometry. Role tuning changes attack cadence, preferred distance, and damage output, but attacks still share a basic damage application path; distinct projectile/melee implementations, animation-driven telegraphs, a full perception system, and squad tactics are not yet implemented.
 - Extraction currently starts by interacting with the marker and checks that the player stays within a radius; there is no hold-key input, contested extraction event, or full results screen.
-- Full safehouse inventory management, drag-and-drop, item grids with individual unique items, safehouse weapon selection, weapon attachments, trading, and complete crafting UI are not implemented. The current two raid slots are initialized in code (assault rifle + SMG); the marksman rifle archetype is defined but not yet selectable in a loadout UI. The current raid inventory displays four resource stacks in a 12-slot panel; field armor is the first craft/equip prototype.
+- Full safehouse inventory management, drag-and-drop, item grids with individual unique items, safehouse weapon selection, weapon attachments, trading, and complete crafting UI are not implemented. The current two raid slots are initialized in code (assault rifle + SMG); the marksman rifle archetype is defined but not yet selectable in a loadout UI. The current raid inventory displays four resource stacks in a 12-slot panel; field armor, helmet, and backpack are craft/equip prototypes with durability/capacity effects.
 - There are no real human multiplayer sessions, replication, matchmaking, dedicated servers, anti-cheat, accounts, or cloud persistence.
 - Touch controls, mobile-specific UI, Android/iOS packaging, and real-device performance testing are not implemented.
 - Cosmetics and ARC archetypes are data/code foundations; complete equip/unlock flows and finished assets are outstanding.
