@@ -1,6 +1,6 @@
 const tg = window.Telegram?.WebApp;
 const $ = (id) => document.getElementById(id);
-const state = { user: null, tasks: [], withdrawals: [], selectedTask: null, demo: false, advertiser: null };
+const state = { user: null, tasks: [], withdrawals: [], selectedTask: null, demo: false, advertiser: null, support: [] };
 
 function money(value) { return Number(value || 0).toFixed(2); }
 function safeHttpUrl(value) { try { const u = new URL(value); return ['http:', 'https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } }
@@ -37,6 +37,13 @@ function renderTasks() {
   document.querySelectorAll('[data-submit]').forEach(btn => btn.addEventListener('click', () => openProof(Number(btn.dataset.submit))));
 }
 
+function renderSupport() {
+  const labels = { open:'Ожидает ответа', answered:'Есть ответ' };
+  $('support-history').innerHTML = state.support.length ? state.support.map(x =>
+    '<article class="task-card"><div class="task-top"><div><h3>№' + x.id + ' · ' + escapeHtml(x.subject) + '</h3><p>' + escapeHtml(x.message) + '</p></div><span class="task-status">' + (labels[x.status] || x.status) + '</span></div>' +
+    (x.adminReply ? '<div class="panel"><strong>Ответ поддержки</strong><p>' + escapeHtml(x.adminReply) + '</p></div>' : '') + '</article>'
+  ).join('') : '<p class="empty">Ты ещё не отправлял обращения.</p>';
+}
 function renderAdvertiser() {
   const a = state.advertiser || {};
   $('advertiser-balance').textContent = money(a.balance);
@@ -89,13 +96,13 @@ async function loadApp() {
     const [me, tasks, ledger, withdrawals, advertiser] = await Promise.all([
       api('/api/me'), api('/api/tasks'), api('/api/ledger'), api('/api/withdrawals'), api('/api/advertiser')
     ]);
-    state.user = me; state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser;
+    state.user = me; state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
     $('user-name').textContent = me.firstName || me.username || 'Пользователь';
     $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
     $('balance').textContent = money(me.balance);
     $('completed-count').textContent = me.completed;
     $('pending-count').textContent = withdrawals.filter(w => w.status === 'pending').length + tasks.filter(t => t.user_status === 'pending').length;
-    renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser();
+    renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport();
     setVisible('loading', false); setVisible('app-content', true); setVisible('bottom-nav', true);
   } catch (error) {
     setVisible('loading', false); setVisible('error-state', true); $('error-message').textContent = error.message;
@@ -174,13 +181,13 @@ $('campaign-form').addEventListener('submit', async event => {
 $('refresh-btn').addEventListener('click', loadApp);
 $('retry-btn').addEventListener('click', loadApp);
 
-const tabTargets = { home:'home-page', tasks:'tasks-page', balance:'balance-page', advertiser:'advertiser-page', history:'history-page' };
+const tabTargets = { home:'home-page', tasks:'tasks-page', balance:'balance-page', advertiser:'advertiser-page', history:'history-page', support:'support-page' };
 function activateTab(name, updateHash = true) {
   const tab = tabTargets[name] ? name : 'home';
   Object.entries(tabTargets).forEach(([key, id]) => $(id).classList.toggle('hidden', key !== tab));
   document.querySelectorAll('.nav-item').forEach(link => link.classList.toggle('active', link.dataset.tab === tab));
   if (updateHash) {
-    const hashes = { home:'#home', tasks:'#tasks-section', balance:'#withdraw-section', history:'#history-section', advertiser:'#advertiser-section' };
+    const hashes = { home:'#home', tasks:'#tasks-section', balance:'#withdraw-section', history:'#history-section', advertiser:'#advertiser-section', support:'#support-section' };
     history.replaceState(null, '', hashes[tab]);
   }
   window.scrollTo({ top:0, behavior:'smooth' });
@@ -190,7 +197,7 @@ function tabFromHash() {
   if (hash === '#tasks-section') return 'tasks';
   if (hash === '#withdraw-section' || hash === '#balance-section') return 'balance';
   if (hash === '#history-section') return 'history';
-  if (hash === '#advertiser-section') return 'advertiser';
+  if (hash === '#advertiser-section') return 'advertiser';\n  if (hash === '#support-section') return 'support';
   return 'home';
 }
 document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('click', event => {
@@ -201,3 +208,14 @@ window.addEventListener('hashchange', () => activateTab(tabFromHash(), false));
 activateTab(tabFromHash(), false);
 if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#09090f'); tg.setBackgroundColor?.('#09090f'); }
 loadApp();
+
+$('support-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form=event.currentTarget, button=form.querySelector('[type="submit"]');
+  button.disabled=true;
+  try {
+    const result=await api('/api/support',{method:'POST',body:JSON.stringify({subject:$('support-subject').value.trim(),message:$('support-message').value.trim()})});
+    showToast(result.message || 'Обращение отправлено.'); form.reset(); state.support=await api('/api/support'); renderSupport();
+  } catch(error) { showToast(error.message); }
+  finally { button.disabled=false; }
+});
