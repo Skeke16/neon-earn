@@ -1,10 +1,12 @@
 #include "IFArcUnit.h"
+#include "AIController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/Pawn.h"
 #include "IFRaidCharacter.h"
 #include "Components/StaticMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Engine/World.h"
 
 AIFArcUnit::AIFArcUnit()
 {
@@ -12,6 +14,9 @@ AIFArcUnit::AIFArcUnit()
     GetCharacterMovement()->MaxWalkSpeed = 300.0f;
     GetCharacterMovement()->bOrientRotationToMovement = true;
     GetCharacterMovement()->RotationRate = FRotator(0.0f, 360.0f, 0.0f);
+    AIControllerClass = AAIController::StaticClass();
+    AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+
     BlockoutBody = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BlockoutBody"));
     BlockoutBody->SetupAttachment(GetRootComponent());
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -20,9 +25,13 @@ AIFArcUnit::AIFArcUnit()
     BlockoutBody->SetRelativeScale3D(FVector(0.8f, 0.8f, 1.1f));
     BlockoutBody->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     BlockoutBody->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
-    AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 }
-void AIFArcUnit::BeginPlay() { Super::BeginPlay(); }
+
+void AIFArcUnit::BeginPlay()
+{
+    Super::BeginPlay();
+}
+
 void AIFArcUnit::ConfigureFromArchetype(UIFArcArchetype* Archetype)
 {
     if (!Archetype) return;
@@ -39,47 +48,94 @@ void AIFArcUnit::ConfigureFromArchetype(UIFArcArchetype* Archetype)
         if (UMaterialInterface* Material = Archetype->MachineMaterials[Index].LoadSynchronous())
             GetMesh()->SetMaterial(Index, Material);
 }
+
 void AIFArcUnit::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     AttackCooldown = FMath::Max(0.0f, AttackCooldown - DeltaSeconds);
     UpdateTargeting();
 }
+
 void AIFArcUnit::UpdateTargeting()
 {
-    APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-    AIFRaidCharacter* RaidPlayer = Cast<AIFRaidCharacter>(Player);
+    AIFRaidCharacter* RaidPlayer = Cast<AIFRaidCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+    UCharacterMovementComponent* Movement = GetCharacterMovement();
     if (!RaidPlayer || RaidPlayer->GetRaidHealth() <= 0.0f || CurrentHealth <= 0.0f)
     {
-        GetCharacterMovement()->StopMovementImmediately();
+        Movement->StopMovementImmediately();
         CurrentTarget.Reset();
         return;
     }
 
-    const FVector ToPlayer = Player->GetActorLocation() - GetActorLocation();
+    const FVector ToPlayer = RaidPlayer->GetActorLocation() - GetActorLocation();
     const float Distance = ToPlayer.Size();
     if (Distance > DetectionRange)
     {
         CurrentTarget.Reset();
-        GetCharacterMovement()->StopMovementImmediately();
+        Movement->StopMovementImmediately();
         return;
     }
 
-    CurrentTarget = Player;
-    if (Distance > AttackRange * 0.8f)
+    CurrentTarget = RaidPlayer;
+
+    // Trace to the target: walls and arena cover block attacks, but do not erase awareness.
+    FCollisionQueryParams TargetParams(SCENE_QUERY_STAT(ARCLineOfSight), true, this);
+    FHitResult TargetHit;
+    const FVector EyeStart = GetActorLocation() + FVector(0.0f, 0.0f, 55.0f);
+    const FVector TargetPoint = RaidPlayer->GetActorLocation() + FVector(0.0f, 0.0f, 45.0f);
+    const bool bHitSomething = GetWorld()->LineTraceSingleByChannel(
+        TargetHit, EyeStart, TargetPoint, ECC_Visibility, TargetParams);
+    const bool bHasLineOfSight = !bHitSomething || TargetHit.GetActor() == RaidPlayer;
+
+    if (Distance <= AttackRange * 0.8f && bHasLineOfSight)
     {
-        AddMovementInput(ToPlayer.GetSafeNormal(), 1.0f);
-    }
-    else
-    {
-        GetCharacterMovement()->StopMovementImmediately();
+        Movement->StopMovementImmediately();
         if (AttackCooldown <= 0.0f)
         {
             RaidPlayer->ReceiveRaidDamage(AttackDamage);
             AttackCooldown = 1.5f;
         }
+        return;
     }
+
+    FVector DesiredDirection = ToPlayer.GetSafeNormal2D();
+    // Lightweight steering for the generated test arena (not a replacement for NavMesh).
+    FCollisionQueryParams AvoidParams(SCENE_QUERY_STAT(ARCAvoidance), true, this);
+    const FVector TraceStart = GetActorLocation() + FVector(0.0f, 0.0f, 45.0f);
+    const FVector ForwardEnd = TraceStart + DesiredDirection * 260.0f;
+    FHitResult ForwardHit;
+    const bool bObstacleAhead = GetWorld()->LineTraceSingleByChannel(
+        ForwardHit, TraceStart, ForwardEnd, ECC_Visibility, AvoidParams);
+
+    if (bObstacleAhead)
+    {
+        const FVector LeftDirection = DesiredDirection.RotateAngleAxis(-55.0f, FVector::UpVector);
+        const FVector RightDirection = DesiredDirection.RotateAngleAxis(55.0f, FVector::UpVector);
+        FHitResult LeftHit;
+        FHitResult RightHit;
+        const bool bLeftBlocked = GetWorld()->LineTraceSingleByChannel(
+            LeftHit, TraceStart, TraceStart + LeftDirection * 300.0f, ECC_Visibility, AvoidParams);
+        const bool bRightBlocked = GetWorld()->LineTraceSingleByChannel(
+            RightHit, TraceStart, TraceStart + RightDirection * 300.0f, ECC_Visibility, AvoidParams);
+
+        if (bLeftBlocked && !bRightBlocked) DesiredDirection = RightDirection;
+        else if (bRightBlocked && !bLeftBlocked) DesiredDirection = LeftDirection;
+        else if (bLeftBlocked && bRightBlocked)
+        {
+            const float LeftClearance = FVector::DistSquared(TraceStart, LeftHit.Location);
+            const float RightClearance = FVector::DistSquared(TraceStart, RightHit.Location);
+            DesiredDirection = LeftClearance > RightClearance ? LeftDirection : RightDirection;
+        }
+        else
+        {
+            // The forward ray may hit a corner; bias toward the side with more open space.
+            DesiredDirection = (LeftDirection + RightDirection).GetSafeNormal();
+        }
+    }
+
+    AddMovementInput(DesiredDirection, 1.0f);
 }
+
 void AIFArcUnit::ReceiveRaidDamage(float Damage)
 {
     if (Damage <= 0.0f || CurrentHealth <= 0.0f) return;
