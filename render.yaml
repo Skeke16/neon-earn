@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: neon-earn
+    runtime: node
+    region: frankfurt
+    plan: starter
+    buildCommand: cd Server && npm install --no-audit --no-fund
+    startCommand: cd Server && npm start
+    healthCheckPath: /api/health
+    disk:
+      name: neon-earn-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: DATABASE_PATH
+        value: /var/data/neon-earn.sqlite
+      - key: DEMO_MODE
+        value: "false"

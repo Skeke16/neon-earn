@@ -1,7 +1,7 @@
 import { Bot } from 'grammy';
 
 const token = process.env.BOT_TOKEN || '';
-const appUrl = process.env.WEB_APP_URL || '';
+const appUrl = process.env.WEB_APP_URL || (process.env.RENDER_EXTERNAL_HOSTNAME ? `https://${process.env.RENDER_EXTERNAL_HOSTNAME}` : '');
 const adminTelegramId = process.env.ADMIN_TELEGRAM_ID || '';
 
 let bot;

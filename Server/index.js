@@ -15,11 +15,12 @@ const databasePath = process.env.DATABASE_PATH || path.join(__dirname, 'neon-ear
 const PORT = Number(process.env.PORT || 3001);
 const DEMO_MODE = process.env.DEMO_MODE === 'true';
 const allowedOrigins = (process.env.WEB_ORIGIN || '').split(',').map((value) => value.trim()).filter(Boolean);
+const webAppUrl = process.env.WEB_APP_URL || (process.env.RENDER_EXTERNAL_HOSTNAME ? `https://${process.env.RENDER_EXTERNAL_HOSTNAME}` : '');
 
 if (!DEMO_MODE) {
   if (!process.env.BOT_TOKEN) throw new Error('BOT_TOKEN is required in production.');
   if (!process.env.ADMIN_KEY || process.env.ADMIN_KEY.length < 32) throw new Error('ADMIN_KEY must contain at least 32 characters in production.');
-  if (!process.env.WEB_APP_URL) throw new Error('WEB_APP_URL is required in production.');
+  if (!webAppUrl) throw new Error('WEB_APP_URL or Render external hostname is required in production.');
   if (!process.env.DATABASE_PATH) throw new Error('DATABASE_PATH must point to the persistent disk in production.');
 }
 
@@ -174,7 +175,7 @@ app.get('/api/health', (_req, res) => res.json({
   ok: true,
   demoMode: DEMO_MODE,
   telegramBotEnabled: Boolean(process.env.BOT_TOKEN),
-  miniAppUrlConfigured: Boolean(process.env.WEB_APP_URL)
+  miniAppUrlConfigured: Boolean(webAppUrl)
 }));
 
 app.get('/api/me', auth, (req, res) => {
