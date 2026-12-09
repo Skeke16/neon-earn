@@ -11,27 +11,29 @@ namespace
 UIFRaidInventoryComponent::UIFRaidInventoryComponent()
 {
     PrimaryComponentTick.bCanEverTick = false;
+    InventorySlots.SetNum(InventorySlotCapacity);
 }
 void UIFRaidInventoryComponent::BeginPlay()
 {
     Super::BeginPlay();
     LoadStash();
+    RebuildInventorySlots();
 }
 void UIFRaidInventoryComponent::AddRaidScrap(int32 Amount)
 {
-    if (bRaidActive && Amount > 0) CarriedScrap += Amount;
+    if (bRaidActive && Amount > 0) { CarriedScrap += Amount; RebuildInventorySlots(); }
 }
 void UIFRaidInventoryComponent::AddRaidMedkits(int32 Amount)
 {
-    if (bRaidActive && Amount > 0) CarriedMedkits += Amount;
+    if (bRaidActive && Amount > 0) { CarriedMedkits += Amount; RebuildInventorySlots(); }
 }
 void UIFRaidInventoryComponent::AddRaidParts(int32 Amount)
 {
-    if (bRaidActive && Amount > 0) CarriedParts += Amount;
+    if (bRaidActive && Amount > 0) { CarriedParts += Amount; RebuildInventorySlots(); }
 }
 void UIFRaidInventoryComponent::AddRaidDataCores(int32 Amount)
 {
-    if (bRaidActive && Amount > 0) CarriedDataCores += Amount;
+    if (bRaidActive && Amount > 0) { CarriedDataCores += Amount; RebuildInventorySlots(); }
 }
 void UIFRaidInventoryComponent::LoseCarriedScrap()
 {
@@ -41,6 +43,7 @@ void UIFRaidInventoryComponent::LoseCarriedScrap()
     CarriedDataCores = 0;
     bIsExtracting = false;
     ExtractionProgress = 0.0f;
+    RebuildInventorySlots();
 }
 bool UIFRaidInventoryComponent::ExtractRaid()
 {
@@ -53,8 +56,49 @@ bool UIFRaidInventoryComponent::ExtractRaid()
     bRaidActive = false;
     bIsExtracting = false;
     ExtractionProgress = 0.0f;
+    RebuildInventorySlots();
     SaveStash();
     return true;
+}
+void UIFRaidInventoryComponent::RebuildInventorySlots()
+{
+    InventorySlots.SetNum(InventorySlotCapacity);
+    for (FIFRaidInventorySlot& Slot : InventorySlots)
+    {
+        Slot.ItemType = EIFRaidItemType::Empty;
+        Slot.Quantity = 0;
+    }
+
+    struct FStackView { EIFRaidItemType Type; int32 Quantity; };
+    const FStackView Stacks[] = {
+        { EIFRaidItemType::Scrap, CarriedScrap },
+        { EIFRaidItemType::Medkit, CarriedMedkits },
+        { EIFRaidItemType::MechanicalPart, CarriedParts },
+        { EIFRaidItemType::DataCore, CarriedDataCores }
+    };
+    int32 SlotIndex = 0;
+    for (const FStackView& Stack : Stacks)
+    {
+        if (Stack.Quantity <= 0 || SlotIndex >= InventorySlots.Num()) continue;
+        InventorySlots[SlotIndex].ItemType = Stack.Type;
+        InventorySlots[SlotIndex].Quantity = Stack.Quantity;
+        ++SlotIndex;
+    }
+}
+EIFRaidItemType UIFRaidInventoryComponent::GetSlotItemType(int32 Index) const
+{
+    return InventorySlots.IsValidIndex(Index) ? InventorySlots[Index].ItemType : EIFRaidItemType::Empty;
+}
+int32 UIFRaidInventoryComponent::GetSlotQuantity(int32 Index) const
+{
+    return InventorySlots.IsValidIndex(Index) ? InventorySlots[Index].Quantity : 0;
+}
+int32 UIFRaidInventoryComponent::GetFreeSlotCount() const
+{
+    int32 FreeSlots = 0;
+    for (const FIFRaidInventorySlot& Slot : InventorySlots)
+        if (Slot.ItemType == EIFRaidItemType::Empty) ++FreeSlots;
+    return FreeSlots;
 }
 void UIFRaidInventoryComponent::LoadStash()
 {
