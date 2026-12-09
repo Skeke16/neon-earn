@@ -39,9 +39,11 @@ void AIFRaidHUD::DrawHUD()
     DrawLine(FString::Printf(TEXT("MEDKITS  %d + %d LOOT  [H USE]"), Character->GetMedkitsRemaining(), Character->GetRaidInventory() ? Character->GetRaidInventory()->GetCarriedMedkits() : 0));
     DrawLine(FString::Printf(TEXT("FIELD ARMOR  %.0f / 60  [3 EQUIP: 3 PARTS]"), Character->GetArmorDurability()));
     if (const UIFWeaponComponent* Weapon = Character->GetRaidWeapon())
+    {
         DrawLine(FString::Printf(TEXT("SLOT %d  %s"), Weapon->GetCurrentSlot() + 1, *Weapon->GetCurrentWeaponName()));
         DrawLine(FString::Printf(TEXT("AMMO  %d / %d  [1/2 SWITCH]"), Weapon->GetAmmoInMagazine(), Weapon->GetReserveAmmo()));
         DrawLine(FString::Printf(TEXT("DAMAGE %.0f  |  RPM %.0f"), Weapon->GetCurrentWeaponDamage(), Weapon->GetCurrentWeaponRPM()));
+    }
     if (Inventory)
     {
         DrawLine(FString::Printf(TEXT("RAID SCRAP  %d"), Inventory->GetCarriedScrap()));
