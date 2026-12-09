@@ -428,3 +428,47 @@ body{
  .brand-mark{animation:cyber-pulse 4s ease-in-out infinite}
  @keyframes cyber-pulse{0%,100%{box-shadow:0 0 0 1px rgba(0,190,230,.2),0 0 14px rgba(0,194,235,.2)}50%{box-shadow:0 0 0 1px rgba(197,80,255,.25),0 0 20px rgba(197,80,255,.24)}}
 }
+
+
+/* Finish the cyberpunk system across every tab and admin workspace */
+.tab-page{isolation:isolate}
+.tab-page .welcome-panel,.tab-page .hero{position:relative}
+.tab-page .welcome-panel:before,.tab-page .hero:before{
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:linear-gradient(115deg,transparent 0 68%,rgba(0,190,225,.045) 68.2% 68.6%,transparent 68.8%),
+ linear-gradient(115deg,transparent 0 74%,rgba(174,76,238,.045) 74.2% 74.6%,transparent 74.8%);
+}
+#advertiser-page .welcome-panel .balance-line{margin:15px 0 2px}
+#advertiser-page .welcome-panel .balance-line strong{font-size:clamp(34px,6vw,46px)}
+#advertiser-page .welcome-panel>p:last-child{font-size:10px;color:#71869b}
+#advertiser-page .section{padding:0}
+#topup-history,#campaign-history{margin-top:12px}
+.history-title{border-bottom-color:rgba(0,168,207,.12)}
+.history-row{border-bottom-color:rgba(91,130,166,.12)}
+.task-status.pending{color:#b47b1b}
+.task-status.approved{color:#009b7b}
+.task-status.rejected{color:#d44e78}
+.form-panel .form-hint{line-height:1.55}
+.form-panel .full{min-height:38px}
+#support-history .panel{padding:12px;margin-top:10px;background:#f2faff;border-color:#d7eaf2}
+#support-history .panel strong{font-size:11px;color:#008ca9}
+#support-history .panel p{margin:6px 0 0;color:#586f83}
+#admin-content{padding-bottom:35px}
+#admin-content .task-card{background:linear-gradient(125deg,#fff,#f5faff 76%,#fff7ff)}
+#admin-content .form-panel{margin-top:12px;background:linear-gradient(135deg,#fff,#f4fbff)}
+#admin-content .task-actions{flex-wrap:wrap}
+#admin-content .muted{color:#73859a;font-size:10px;overflow-wrap:anywhere}
+#admin-message{padding:8px 2px;color:#008ca9}
+#auth-form{max-width:520px}
+#reload{white-space:nowrap}
+@media(min-width:900px){
+ #admin-content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px}
+ #admin-content>.section{min-width:0}
+ #admin-content>.section:last-child{grid-column:1/-1}
+ #admin-content .task-card{padding:17px}
+}
+@media(max-width:520px){
+ #admin-content .task-actions>div{flex-wrap:wrap}
+ #admin-content .task-actions .btn{flex:1}
+ #advertiser-page .welcome-panel{overflow:hidden}
+}
