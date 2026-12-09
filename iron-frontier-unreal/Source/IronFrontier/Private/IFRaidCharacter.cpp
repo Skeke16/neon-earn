@@ -37,7 +37,12 @@ AIFRaidCharacter::AIFRaidCharacter()
     WeaponComponent = CreateDefaultSubobject<UIFWeaponComponent>(TEXT("WeaponComponent"));
     RaidInventory = CreateDefaultSubobject<UIFRaidInventoryComponent>(TEXT("RaidInventory"));
 }
-void AIFRaidCharacter::BeginPlay() { Super::BeginPlay(); Health = MaxHealth; }
+void AIFRaidCharacter::BeginPlay()
+{
+    Super::BeginPlay();
+    Health = MaxHealth;
+    MedkitsRemaining = FMath::Max(0, StartingMedkits);
+}
 
 void AIFRaidCharacter::ReceiveRaidDamage(float Amount)
 {
@@ -47,8 +52,16 @@ void AIFRaidCharacter::ReceiveRaidDamage(float Amount)
     bIsEliminated = true;
     if (RaidInventory) RaidInventory->LoseCarriedScrap();
     GetCharacterMovement()->DisableMovement();
-    if (APlayerController* PC = Cast<APlayerController>(Controller))
+    if (Cast<APlayerController>(Controller))
         GetWorldTimerManager().SetTimer(RespawnTimer, this, &AIFRaidCharacter::RespawnAfterDelay, 4.0f, false);
+}
+
+bool AIFRaidCharacter::UseMedkit()
+{
+    if (bIsEliminated || MedkitsRemaining <= 0 || Health >= MaxHealth) return false;
+    --MedkitsRemaining;
+    Health = FMath::Min(MaxHealth, Health + MedkitHealAmount);
+    return true;
 }
 
 void AIFRaidCharacter::RespawnAfterDelay()
@@ -69,23 +82,24 @@ void AIFRaidCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
     PlayerInputComponent->BindAction("Fire", IE_Pressed, WeaponComponent, &UIFWeaponComponent::Fire);
     PlayerInputComponent->BindAction("Reload", IE_Pressed, WeaponComponent, &UIFWeaponComponent::Reload);
     PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &AIFRaidCharacter::Interact);
+    PlayerInputComponent->BindAction("UseMedkit", IE_Pressed, this, &AIFRaidCharacter::UseMedkit);
 }
 void AIFRaidCharacter::MoveForward(float Value)
 {
-    if (Controller && FMath::Abs(Value) > KINDA_SMALL_NUMBER)
+    if (Controller && !bIsEliminated && FMath::Abs(Value) > KINDA_SMALL_NUMBER)
         AddMovementInput(FRotationMatrix(Controller->GetControlRotation()).GetUnitAxis(EAxis::X), Value);
 }
 void AIFRaidCharacter::MoveRight(float Value)
 {
-    if (Controller && FMath::Abs(Value) > KINDA_SMALL_NUMBER)
+    if (Controller && !bIsEliminated && FMath::Abs(Value) > KINDA_SMALL_NUMBER)
         AddMovementInput(FRotationMatrix(Controller->GetControlRotation()).GetUnitAxis(EAxis::Y), Value);
 }
-void AIFRaidCharacter::Turn(float Value) { AddControllerYawInput(Value); }
-void AIFRaidCharacter::LookUp(float Value) { AddControllerPitchInput(Value); }
+void AIFRaidCharacter::Turn(float Value) { if (!bIsEliminated) AddControllerYawInput(Value); }
+void AIFRaidCharacter::LookUp(float Value) { if (!bIsEliminated) AddControllerPitchInput(Value); }
 
 void AIFRaidCharacter::Interact()
 {
-    if (!Controller || !GetWorld()) return;
+    if (bIsEliminated || !Controller || !GetWorld()) return;
     FVector ViewLocation;
     FRotator ViewRotation;
     Controller->GetPlayerViewPoint(ViewLocation, ViewRotation);
