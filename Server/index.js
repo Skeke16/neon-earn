@@ -41,6 +41,8 @@ const apiLimiter = rateLimit({
   limit: 120,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  // Render calls this endpoint for health checks; never rate-limit infrastructure probes.
+  skip: (req) => req.path === '/health',
   message: { error: 'Слишком много запросов. Попробуй позже.' }
 });
 const adminLimiter = rateLimit({
