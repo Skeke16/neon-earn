@@ -3,7 +3,6 @@
 #include "IFRaidCharacter.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
-#include "UObject/ConstructorHelpers.h"
 
 AIFGameMode::AIFGameMode()
 {
@@ -37,7 +36,7 @@ void AIFGameMode::SpawnBlockoutArena()
     };
 
     // Greybox industrial test yard. Replace with authored modular environment assets later.
-    AddBlock(FVector(0, 0, -60), FVector(32, 32, 1));
+    AddBlock(FVector(0, 0, -150), FVector(32, 32, 1));
     AddBlock(FVector(0, 1650, 250), FVector(32, 1, 6));
     AddBlock(FVector(0, -1650, 250), FVector(32, 1, 6));
     AddBlock(FVector(1650, 0, 250), FVector(1, 32, 6));
