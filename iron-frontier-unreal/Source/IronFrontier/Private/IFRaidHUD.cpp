@@ -36,7 +36,8 @@ void AIFRaidHUD::DrawHUD()
     DrawRect(FLinearColor(0.15f, 0.85f, 0.35f, 1.0f), X, Y, BarWidth * HealthRatio, BarHeight);
     Y += 20.0f;
     DrawLine(FString::Printf(TEXT("HEALTH  %.0f / %.0f"), Character->GetRaidHealth(), Character->GetRaidMaxHealth()));
-    DrawLine(FString::Printf(TEXT("MEDKITS  %d  [H USE]"), Character->GetMedkitsRemaining()));
+    DrawLine(FString::Printf(TEXT("MEDKITS  %d + %d LOOT  [H USE]"), Character->GetMedkitsRemaining(), Character->GetRaidInventory() ? Character->GetRaidInventory()->GetCarriedMedkits() : 0));
+    DrawLine(FString::Printf(TEXT("FIELD ARMOR  %.0f / 60  [3 EQUIP: 3 PARTS]"), Character->GetArmorDurability()));
     if (const UIFWeaponComponent* Weapon = Character->GetRaidWeapon())
         DrawLine(FString::Printf(TEXT("AMMO  %d / %d"), Weapon->GetAmmoInMagazine(), Weapon->GetReserveAmmo()));
     if (Inventory)
@@ -54,5 +55,35 @@ void AIFRaidHUD::DrawHUD()
             DrawLine(FString::Printf(TEXT("EXTRACTING  %d%%  //  STAY IN ZONE"), Percent));
         }
         else DrawLine(TEXT("E  INTERACT / EXTRACT"));
+    }
+
+    if (Inventory)
+    {
+        const float PanelX = Canvas->ClipX - 330.0f;
+        const float PanelY = 42.0f;
+        const float Cell = 66.0f;
+        const float Gap = 7.0f;
+        Canvas->DrawText(GEngine->GetSmallFont(), TEXT("RAID INVENTORY  //  12 SLOTS"), PanelX, PanelY - 26.0f, 1.1f, 1.1f);
+        for (int32 Slot = 0; Slot < Inventory->GetSlotCount(); ++Slot)
+        {
+            const int32 Column = Slot % 4;
+            const int32 Row = Slot / 4;
+            const float CellX = PanelX + Column * (Cell + Gap);
+            const float CellY = PanelY + Row * (Cell + Gap);
+            DrawRect(FLinearColor(0.035f, 0.055f, 0.075f, 0.88f), CellX, CellY, Cell, Cell);
+            const EIFRaidItemType ItemType = Inventory->GetSlotItemType(Slot);
+            FString Label = TEXT("--");
+            switch (ItemType)
+            {
+            case EIFRaidItemType::Scrap: Label = TEXT("SCRAP"); break;
+            case EIFRaidItemType::Medkit: Label = TEXT("MED"); break;
+            case EIFRaidItemType::MechanicalPart: Label = TEXT("PART"); break;
+            case EIFRaidItemType::DataCore: Label = TEXT("CORE"); break;
+            default: break;
+            }
+            Canvas->DrawText(GEngine->GetSmallFont(), Label, CellX + 5.0f, CellY + 9.0f, 0.85f, 0.85f);
+            if (ItemType != EIFRaidItemType::Empty)
+                Canvas->DrawText(GEngine->GetSmallFont(), FString::Printf(TEXT("x%d"), Inventory->GetSlotQuantity(Slot)), CellX + 5.0f, CellY + 34.0f, 1.0f, 1.0f);
+        }
     }
 }
