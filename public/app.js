@@ -1,4 +1,6 @@
 const tg = window.Telegram?.WebApp;
+// Сохраняем подтверждённые Telegram WebApp данные для перехода в админ-панель в этой же вкладке.
+try { if (tg?.initData) sessionStorage.setItem('neonTelegramInitData', tg.initData); } catch {}
 const $ = (id) => document.getElementById(id);
 const state = { user: null, tasks: [], withdrawals: [], selectedTask: null, demo: false, advertiser: null, support: [] };
 
