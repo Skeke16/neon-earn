@@ -3,12 +3,14 @@
 #include "IFRaidCharacter.h"
 #include "IFRaidPickup.h"
 #include "IFExtractionZone.h"
+#include "IFRaidHUD.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
 
 AIFGameMode::AIFGameMode()
 {
     PlayerControllerClass = AIFPlayerController::StaticClass();
+    HUDClass = AIFRaidHUD::StaticClass();
     DefaultPawnClass = AIFRaidCharacter::StaticClass();
     bStartPlayersAsSpectators = false;
 }
