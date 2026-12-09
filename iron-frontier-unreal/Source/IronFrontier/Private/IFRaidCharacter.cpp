@@ -114,6 +114,8 @@ void AIFRaidCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
     PlayerInputComponent->BindAction("Jump", IE_Released, this, &ACharacter::StopJumping);
     PlayerInputComponent->BindAction("Fire", IE_Pressed, WeaponComponent, &UIFWeaponComponent::Fire);
     PlayerInputComponent->BindAction("Reload", IE_Pressed, WeaponComponent, &UIFWeaponComponent::Reload);
+    PlayerInputComponent->BindKey(EKeys::One, IE_Pressed, this, &AIFRaidCharacter::SelectPrimaryWeapon);
+    PlayerInputComponent->BindKey(EKeys::Two, IE_Pressed, this, &AIFRaidCharacter::SelectSecondaryWeapon);
     PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &AIFRaidCharacter::Interact);
     PlayerInputComponent->BindAction("UseMedkit", IE_Pressed, this, &AIFRaidCharacter::UseMedkitInput);
     PlayerInputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AIFRaidCharacter::EquipFieldArmorInput);
