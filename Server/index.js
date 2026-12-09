@@ -103,6 +103,41 @@ CREATE TABLE IF NOT EXISTS withdrawals (
 );
 `);
 
+
+for (const [table, column, definition] of [
+  ['users','advertiser_balance','REAL NOT NULL DEFAULT 0'],
+  ['tasks','campaign_id','INTEGER']
+]) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name);
+  if (!columns.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+db.exec(`
+CREATE TABLE IF NOT EXISTS advertiser_topups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  amount REAL NOT NULL CHECK(amount > 0),
+  payment_details TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reviewed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS advertiser_campaigns (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  task_type TEXT NOT NULL,
+  reward REAL NOT NULL CHECK(reward > 0),
+  quantity INTEGER NOT NULL CHECK(quantity > 0),
+  total_budget REAL NOT NULL CHECK(total_budget > 0),
+  status TEXT NOT NULL DEFAULT 'pending',
+  task_id INTEGER REFERENCES tasks(id),
+  paid_count INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reviewed_at TEXT
+);
+`);
+
 if ((DEMO_MODE || process.env.SEED_SAMPLE_TASKS === 'true') && db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n === 0) {
   const add = db.prepare('INSERT INTO tasks (title, description, reward, url) VALUES (?, ?, ?, ?)');
   add.run('Изучи предложение', 'Ознакомься с условиями предложения и отправь краткое честное описание того, что узнал.', 0.50, null);
@@ -197,22 +232,25 @@ app.get('/api/me', auth, (req, res) => {
     username: user.username,
     firstName: user.first_name,
     balance: availableBalance,
+    advertiserBalance: Number(user.advertiser_balance || 0),
     completed
   });
 });
 
 app.get('/api/tasks', auth, (req, res) => {
   const tasks = db.prepare(`
-    SELECT t.id,t.title,t.description,t.reward,t.url,
+    SELECT t.id,t.title,t.description,t.reward,t.url,ac.task_type,
       COALESCE(s.status,'available') AS user_status
     FROM tasks t LEFT JOIN submissions s ON s.task_id=t.id AND s.user_id=?
-    WHERE t.active=1 ORDER BY t.id DESC
+    LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id
+    WHERE t.active=1 AND (t.campaign_id IS NULL OR (SELECT COUNT(*) FROM submissions sx WHERE sx.task_id=t.id AND sx.status IN ('pending','approved')) < ac.quantity)
+    ORDER BY t.id DESC
   `).all(req.user.id);
   res.json(tasks);
 });
 
 app.post('/api/tasks/:id/submit', auth, (req, res) => {
-  const task = db.prepare('SELECT id,title FROM tasks WHERE id=? AND active=1').get(req.params.id);
+  const task = db.prepare('SELECT t.id,t.title,t.campaign_id,ac.quantity FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id WHERE t.id=? AND t.active=1').get(req.params.id);
   const proof = String(req.body?.proof || '').trim();
   if (!task) return res.status(404).json({ error: 'Задание не найдено' });
   if (proof.length < 4 || proof.length > 1000) {
@@ -221,6 +259,8 @@ app.post('/api/tasks/:id/submit', auth, (req, res) => {
 
   try {
     const existing = db.prepare('SELECT id,status FROM submissions WHERE user_id=? AND task_id=?').get(req.user.id, task.id);
+    const count = db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE task_id=? AND status IN ('pending','approved')").get(task.id).n;
+    if (task.campaign_id && count >= task.quantity) throw new Error('Все места в этом задании уже заняты');
     if (existing && existing.status !== 'rejected') {
       return res.status(409).json({ error: 'Ты уже отправил это задание на проверку' });
     }
@@ -298,8 +338,10 @@ app.post('/api/admin/submissions/:id/review', admin, (req, res) => {
       .run(approved ? 'approved' : 'rejected', submission.id);
 
     if (approved) {
-      const reward = db.prepare('SELECT reward FROM tasks WHERE id=?').get(submission.task_id).reward;
+      const taskRow = db.prepare('SELECT reward,campaign_id FROM tasks WHERE id=?').get(submission.task_id);
+      const reward = taskRow.reward;
       db.prepare('UPDATE users SET balance=balance+? WHERE id=?').run(reward, submission.user_id);
+      if (taskRow.campaign_id) db.prepare('UPDATE advertiser_campaigns SET paid_count=paid_count+1 WHERE id=?').run(taskRow.campaign_id);
       db.prepare('INSERT INTO ledger (user_id,amount,kind,description) VALUES (?,?,?,?)')
         .run(submission.user_id, reward, 'credit', 'Вознаграждение за задание');
     }
@@ -382,6 +424,150 @@ app.post('/api/admin/tasks', admin, (req, res) => {
     .run(title, description, reward, safeUrl);
   res.json({ ok: true, id: result.lastInsertRowid });
 });
+
+
+app.get('/api/advertiser', auth, (req,res) => {
+  const topups = db.prepare('SELECT id,amount,payment_details AS paymentDetails,status,created_at AS createdAt FROM advertiser_topups WHERE user_id=? ORDER BY id DESC LIMIT 30').all(req.user.id);
+  const campaigns = db.prepare('SELECT id,title,task_type AS taskType,reward,quantity,total_budget AS totalBudget,status,paid_count AS paidCount,created_at AS createdAt FROM advertiser_campaigns WHERE user_id=? ORDER BY id DESC LIMIT 30').all(req.user.id);
+  res.json({balance:Number(req.user.advertiser_balance||0),topups,campaigns});
+});
+app.post('/api/advertiser/topups', auth, (req,res) => {
+  const amount=Number(req.body?.amount), details=String(req.body?.paymentDetails||'').trim();
+  if(!Number.isFinite(amount)||amount<1||amount>100000||Math.round(amount*100)!==amount*100||details.length<4||details.length>1000) return res.status(400).json({error:'Укажи сумму от $1 и информацию об оплате'});
+  const result=db.prepare('INSERT INTO advertiser_topups (user_id,amount,payment_details) VALUES (?,?,?)').run(req.user.id,amount,details);
+  notifyAdmin('NEON EARN: заявка на пополнение рекламного баланса (PORT, '0.0.0.0', () => {
+  console.log('NEON EARN listening on ' + PORT + '; database: ' + databasePath);
+  startTelegramBot(app);
+});
+
+function shutdown(signal) {
+  console.log(signal + ' received; shutting down NEON EARN.');
+  stopTelegramBot();
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+}
+
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT', () => shutdown('SIGINT'));
++amount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Проверь в панели администратора.');
+  res.json({ok:true,id:result.lastInsertRowid,message:'Заявка на пополнение отправлена администратору'});
+});
+app.post('/api/advertiser/campaigns', auth, (req,res) => {
+  const title=String(req.body?.title||'').trim(), description=String(req.body?.description||'').trim();
+  const type=String(req.body?.taskType||''), reward=Number(req.body?.reward), quantity=Number(req.body?.quantity), url=String(req.body?.url||'').trim();
+  const types=['subscribe','like','repost','other'];
+  if(title.length<3||description.length<5||!types.includes(type)||!Number.isFinite(reward)||reward<0.01||reward>1000||Math.round(reward*100)!==reward*100||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000) return res.status(400).json({error:'Проверь название, описание, тип, оплату и количество'});
+  let safeUrl=null;
+  if(url){try{const parsed=new URL(url);if(!['http:','https:'].includes(parsed.protocol))throw Error();safeUrl=parsed.toString();}catch{return res.status(400).json({error:'Ссылка должна начинаться с HTTP или HTTPS'});}}
+  if(!safeUrl && type!=='other') return res.status(400).json({error:'Добавь ссылку на канал или публикацию'});
+  const total=Math.round(reward*quantity*100)/100;
+  try{
+    const tx=db.transaction(()=>{
+      const user=db.prepare('SELECT advertiser_balance FROM users WHERE id=?').get(req.user.id);
+      if(Number(user.advertiser_balance)<total) throw Error('Недостаточно средств. Нужно (PORT, '0.0.0.0', () => {
+  console.log('NEON EARN listening on ' + PORT + '; database: ' + databasePath);
+  startTelegramBot(app);
+});
+
+function shutdown(signal) {
+  console.log(signal + ' received; shutting down NEON EARN.');
+  stopTelegramBot();
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+}
+
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT', () => shutdown('SIGINT'));
++total.toFixed(2)+', доступно (PORT, '0.0.0.0', () => {
+  console.log('NEON EARN listening on ' + PORT + '; database: ' + databasePath);
+  startTelegramBot(app);
+});
+
+function shutdown(signal) {
+  console.log(signal + ' received; shutting down NEON EARN.');
+  stopTelegramBot();
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+}
+
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT', () => shutdown('SIGINT'));
++Number(user.advertiser_balance).toFixed(2));
+      db.prepare('UPDATE users SET advertiser_balance=advertiser_balance-? WHERE id=?').run(total,req.user.id);
+      const result=db.prepare('INSERT INTO advertiser_campaigns (user_id,title,description,task_type,reward,quantity,total_budget) VALUES (?,?,?,?,?,?,?)').run(req.user.id,title,description,type,reward,quantity,total);
+      return result.lastInsertRowid;
+    });
+    const id=tx(); notifyAdmin('NEON EARN: новая рекламная кампания на модерацию. ID: '+id+'. '+title+'. Бюджет: (PORT, '0.0.0.0', () => {
+  console.log('NEON EARN listening on ' + PORT + '; database: ' + databasePath);
+  startTelegramBot(app);
+});
+
+function shutdown(signal) {
+  console.log(signal + ' received; shutting down NEON EARN.');
+  stopTelegramBot();
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+}
+
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT', () => shutdown('SIGINT'));
++total.toFixed(2)+'.');
+    res.json({ok:true,id,message:'Кампания отправлена на модерацию. Бюджет зарезервирован.'});
+  }catch(error){res.status(400).json({error:error.message});}
+});
+app.get('/api/admin/advertisers', admin, (_req,res)=>{
+  res.json({
+    topups:db.prepare("SELECT a.id,a.amount,a.payment_details AS paymentDetails,a.status,a.created_at AS createdAt,u.telegram_id AS telegramId,u.username FROM advertiser_topups a JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 200").all(),
+    campaigns:db.prepare("SELECT c.*,u.telegram_id AS telegramId,u.username FROM advertiser_campaigns c JOIN users u ON u.id=c.user_id ORDER BY c.id DESC LIMIT 200").all()
+  });
+});
+app.post('/api/admin/advertisers/topups/:id/review', admin, (req,res)=>{
+  const approved=req.body?.approved===true; let telegramId;
+  try{
+    db.transaction(()=>{
+      const item=db.prepare("SELECT * FROM advertiser_topups WHERE id=? AND status='pending'").get(req.params.id);
+      if(!item) throw Error('Заявка не найдена или уже обработана');
+      telegramId=db.prepare('SELECT telegram_id FROM users WHERE id=?').get(item.user_id).telegram_id;
+      if(approved) db.prepare('UPDATE users SET advertiser_balance=advertiser_balance+? WHERE id=?').run(item.amount,item.user_id);
+      db.prepare("UPDATE advertiser_topups SET status=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?").run(approved?'approved':'rejected',item.id);
+    })();
+    notifyUser(telegramId,approved?'Пополнение рекламного баланса NEON EARN подтверждено.':'Заявка на пополнение рекламного баланса отклонена.');
+    res.json({ok:true});
+  }catch(error){res.status(400).json({error:error.message});}
+});
+app.post('/api/admin/advertisers/campaigns/:id/review', admin, (req,res)=>{
+  const approved=req.body?.approved===true; let telegramId;
+  try{
+    db.transaction(()=>{
+      const c=db.prepare("SELECT * FROM advertiser_campaigns WHERE id=? AND status='pending'").get(req.params.id);
+      if(!c) throw Error('Кампания не найдена или уже обработана');
+      telegramId=db.prepare('SELECT telegram_id FROM users WHERE id=?').get(c.user_id).telegram_id;
+      if(approved){
+        const task=db.prepare('INSERT INTO tasks (title,description,reward,url,campaign_id) VALUES (?,?,?,?,?)').run(c.title,c.description+' Тип задания: '+({subscribe:'Подписка',like:'Лайк',repost:'Репост',other:'Другое'}[c.task_type])+'.',c.reward,null,c.id);
+        // URL may be added to description by advertiser in campaign form; tasks have a separate URL field.
+        db.prepare('UPDATE advertiser_campaigns SET status=?,task_id=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?').run('approved',task.lastInsertRowid,c.id);
+      } else {
+        db.prepare('UPDATE users SET advertiser_balance=advertiser_balance+? WHERE id=?').run(c.total_budget,c.user_id);
+        db.prepare("UPDATE advertiser_campaigns SET status='rejected',reviewed_at=CURRENT_TIMESTAMP WHERE id=?").run(c.id);
+      }
+    })();
+    notifyUser(telegramId,approved?'Твоя рекламная кампания одобрена и опубликована.':'Рекламная кампания отклонена. Зарезервированный бюджет возвращён на рекламный баланс.');
+    res.json({ok:true});
+  }catch(error){res.status(400).json({error:error.message});}
+});
+
 
 const server = app.listen(PORT, '0.0.0.0', () => {
   console.log('NEON EARN listening on ' + PORT + '; database: ' + databasePath);
