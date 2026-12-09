@@ -42,7 +42,12 @@ void AIFRaidHUD::DrawHUD()
     if (Inventory)
     {
         DrawLine(FString::Printf(TEXT("RAID SCRAP  %d"), Inventory->GetCarriedScrap()));
-        DrawLine(FString::Printf(TEXT("STASH  %d"), Inventory->GetStashScrap()));
+        DrawLine(FString::Printf(TEXT("RAID MEDKITS  %d"), Inventory->GetCarriedMedkits()));
+        DrawLine(FString::Printf(TEXT("RAID PARTS  %d"), Inventory->GetCarriedParts()));
+        DrawLine(FString::Printf(TEXT("RAID DATA CORES  %d"), Inventory->GetCarriedDataCores()));
+        DrawLine(FString::Printf(TEXT("STASH  %d SCRAP  |  %d MED  |  %d PARTS  |  %d CORES"),
+            Inventory->GetStashScrap(), Inventory->GetStashMedkits(),
+            Inventory->GetStashParts(), Inventory->GetStashDataCores()));
         if (Inventory->IsExtracting())
         {
             const int32 Percent = FMath::RoundToInt(Inventory->GetExtractionProgress() * 100.0f);
