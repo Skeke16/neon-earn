@@ -366,6 +366,7 @@ func _build_hud() -> void:
 	fire_btn.anchor_bottom = 1.0
 	fire_btn.button_down.connect(func(): fire_held = true)
 	fire_btn.button_up.connect(func(): fire_held = false)
+	hud.add_child(fire_btn)
 	var action := _button("LOOT / EXTRACT", Vector2(-285,-62), Vector2(240,48))
 	action.anchor_left = 1.0
 	action.anchor_top = 1.0
@@ -373,18 +374,21 @@ func _build_hud() -> void:
 	action.anchor_bottom = 1.0
 	action.pressed.connect(_interact)
 	action_button = action
+	hud.add_child(action)
 	var aim_btn := _button("AIM", Vector2(-285,-120), Vector2(112,44))
 	aim_btn.anchor_left = 1.0
 	aim_btn.anchor_top = 1.0
 	aim_btn.anchor_right = 1.0
 	aim_btn.anchor_bottom = 1.0
 	aim_btn.pressed.connect(_toggle_aim)
+	hud.add_child(aim_btn)
 	var reload_btn := _button("RELOAD", Vector2(-160,-55), Vector2(125,42))
 	reload_btn.anchor_left = 1.0
 	reload_btn.anchor_top = 1.0
 	reload_btn.anchor_right = 1.0
 	reload_btn.anchor_bottom = 1.0
 	reload_btn.pressed.connect(_reload)
+	hud.add_child(reload_btn)
 	joystick_ring = Panel.new()
 	joystick_ring.size = Vector2(132,132)
 	joystick_ring.visible = false
