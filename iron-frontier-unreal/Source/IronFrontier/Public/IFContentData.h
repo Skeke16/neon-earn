@@ -108,6 +108,8 @@ public:
     float AttackDamage = 10.0f;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Combat")
     float AttackRange = 1200.0f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Combat", meta=(ClampMin="0.2"))
+    float AttackInterval = 1.5f;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Appearance")
     TSoftObjectPtr<USkeletalMesh> MachineMesh;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Appearance")
