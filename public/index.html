@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090f" />
+  <meta name="description" content="NEON EARN — задания и вознаграждения" />
+  <title>NEON EARN</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#home" aria-label="NEON EARN"><span class="brand-mark">N</span><span>NEON<span class="brand-light">EARN</span></span></a>
+      <div class="profile-chip"><span class="avatar" id="avatar">N</span><span id="user-name">Гость</span></div>
+    </header>
+
+    <section id="loading" class="state-card"><div class="spinner"></div><p>Подключаем NEON EARN…</p></section>
+    <section id="browser-notice" class="state-card hidden"><div class="notice-icon">↗</div><h2>Открой приложение в Telegram</h2><p>Для безопасного входа NEON EARN использует подтверждение Telegram. Перейди в бота и нажми кнопку запуска приложения.</p></section>
+    <section id="error-state" class="state-card hidden"><div class="notice-icon">!</div><h2>Не удалось загрузить данные</h2><p id="error-message">Проверь подключение и попробуй ещё раз.</p><button class="btn btn-primary" id="retry-btn">Повторить</button></section>
+
+    <div id="app-content" class="hidden">
+      <section class="hero" id="home">
+        <div class="hero-orbit"></div><div class="eyebrow"><span class="live-dot"></span> ЛИЧНЫЙ КАБИНЕТ</div>
+        <p class="muted hero-label">Доступный баланс</p>
+        <div class="balance-line"><span class="currency">$</span><strong id="balance">0.00</strong></div>
+        <div class="hero-bottom"><span class="balance-caption">Твой прогресс начинается здесь</span><button class="icon-button" id="refresh-btn" aria-label="Обновить">↻</button></div>
+      </section>
+
+      <section class="stats-grid">
+        <article class="stat-card"><span class="stat-icon purple">✦</span><span class="stat-value" id="completed-count">0</span><span class="stat-label">Выполнено заданий</span></article>
+        <article class="stat-card"><span class="stat-icon green">◷</span><span class="stat-value" id="pending-count">0</span><span class="stat-label">Заявки на проверке</span></article>
+      </section>
+
+      <section class="section" id="tasks-section">
+        <div class="section-heading"><div><span class="eyebrow">ЗАРАБАТЫВАЙ</span><h2>Доступные задания</h2></div><span class="count-pill" id="task-count">0</span></div>
+        <div id="tasks-list" class="task-list"></div>
+      </section>
+
+      <section class="section" id="withdraw-section">
+        <div class="section-heading"><div><span class="eyebrow">ВЫВОД СРЕДСТВ</span><h2>Получить выплату</h2></div><span class="min-pill">от $5</span></div>
+        <form id="withdraw-form" class="panel form-panel">
+          <label for="withdraw-amount">Сумма, USD</label><input id="withdraw-amount" name="amount" type="number" min="5" max="10000" step="0.01" placeholder="Например, 5.00" required />
+          <label for="withdraw-method">Способ выплаты</label><select id="withdraw-method" name="method" required><option value="">Выбери способ</option><option>USDT (TRC20)</option><option>Криптокошелёк</option><option>Банковская карта</option><option>Другой способ</option></select>
+          <label for="withdraw-details">Реквизиты</label><textarea id="withdraw-details" name="details" rows="3" maxlength="500" placeholder="Укажи адрес кошелька или необходимые реквизиты" required></textarea>
+          <p class="form-hint">Заявка отправляется администратору на ручную проверку. Отправка заявки не означает, что выплата уже произведена.</p>
+          <button class="btn btn-primary full" type="submit">Отправить заявку <span>→</span></button>
+        </form>
+      </section>
+
+      <section class="section" id="history-section">
+        <div class="section-heading"><div><span class="eyebrow">АКТИВНОСТЬ</span><h2>История</h2></div></div>
+        <div class="panel history-panel"><div class="history-title">Операции</div><div id="ledger-list" class="history-list"><p class="empty">Пока операций нет</p></div><div class="history-title second-title">Заявки на вывод</div><div id="withdrawals-list" class="history-list"><p class="empty">Заявок пока нет</p></div></div>
+      </section>
+      <footer>NEON EARN <span>•</span> Работает внутри Telegram</footer>
+    </div>
+  </main>
+
+  <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Навигация">
+    <a href="#home" class="nav-item active"><span>⌂</span>Главная</a><a href="#tasks-section" class="nav-item"><span>✦</span>Задания</a><a href="#withdraw-section" class="nav-item"><span>↗</span>Вывод</a><a href="#history-section" class="nav-item"><span>◷</span>История</a>
+  </nav>
+
+  <dialog id="proof-dialog" class="dialog"><form id="proof-form" method="dialog"><button type="button" class="dialog-close" id="close-dialog">×</button><span class="eyebrow">ПОДТВЕРЖДЕНИЕ</span><h2 id="proof-title">Выполнение задания</h2><p id="proof-description" class="muted"></p><label for="proof-text">Что ты сделал?</label><textarea id="proof-text" rows="4" minlength="4" maxlength="1000" placeholder="Опиши выполнение задания или добавь ссылку на подтверждение" required></textarea><p class="form-hint">Подтверждение проверит администратор. Не отправляй пароли и секретные данные.</p><button class="btn btn-primary full" type="submit">Отправить на проверку</button></form></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
