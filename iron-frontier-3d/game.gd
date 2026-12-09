@@ -420,6 +420,7 @@ func _build_hud() -> void:
 	tactical_map.anchor_left = 1.0
 	tactical_map.anchor_right = 1.0
 	hud.add_child(tactical_map)
+	# Keep the aiming reference centered and independent from touch-button hit areas.
 	reticle = TacticalReticle.new()
 	reticle.position = Vector2(-26, -26)
 	reticle.size = Vector2(52, 52)
