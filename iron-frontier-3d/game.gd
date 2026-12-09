@@ -18,6 +18,8 @@ var reserve := 120
 var kills := 0
 var loot := 0
 var raid_over := false
+var menu_open := true
+var menu_layer: CanvasLayer
 var message := "CLEAR THE SECTOR  •  FIND LOOT  •  EXTRACT"
 var enemies: Array[CharacterBody3D] = []
 var crates: Array[Node3D] = []
@@ -38,6 +40,7 @@ func _ready() -> void:
 	_spawn_enemies()
 	_spawn_loot()
 	_build_hud()
+	_build_menu()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _mat(color: Color, roughness := 0.85) -> StandardMaterial3D:
@@ -294,6 +297,104 @@ func _button(caption: String, pos: Vector2, size: Vector2) -> Button:
 	b.add_theme_stylebox_override("normal", style)
 	return b
 
+
+func _menu_button(caption: String, pos: Vector2, size: Vector2, primary := false) -> Button:
+	var b := Button.new()
+	b.text = caption
+	b.position = pos
+	b.size = size
+	b.add_theme_font_size_override("font_size", 21 if primary else 17)
+	b.add_theme_color_override("font_color", Color(0.96,0.96,0.88))
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.32,0.49,0.30,0.97) if primary else Color(0.055,0.085,0.075,0.95)
+	style.border_color = Color(0.76,0.70,0.43) if primary else Color(0.32,0.43,0.34)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	b.add_theme_stylebox_override("normal", style)
+	var hover := style.duplicate()
+	hover.bg_color = Color(0.40,0.58,0.34,1.0)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", hover)
+	return b
+
+func _build_menu() -> void:
+	menu_layer = CanvasLayer.new()
+	menu_layer.layer = 10
+	add_child(menu_layer)
+	var shade := ColorRect.new()
+	shade.color = Color(0.015,0.025,0.023,0.84)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_layer.add_child(shade)
+	var panel := ColorRect.new()
+	panel.color = Color(0.035,0.065,0.052,0.97)
+	panel.position = Vector2(0,0)
+	panel.size = Vector2(510,720)
+	menu_layer.add_child(panel)
+	var accent := ColorRect.new()
+	accent.color = Color(0.72,0.58,0.30,1)
+	accent.position = Vector2(500,0)
+	accent.size = Vector2(5,720)
+	menu_layer.add_child(accent)
+	var eyebrow := Label.new()
+	eyebrow.text = "TACTICAL EXTRACTION  /  SEASON 01"
+	eyebrow.position = Vector2(54,112)
+	eyebrow.add_theme_font_size_override("font_size",15)
+	eyebrow.add_theme_color_override("font_color",Color(0.73,0.68,0.48))
+	menu_layer.add_child(eyebrow)
+	var title := Label.new()
+	title.text = "IRON\nFRONTIER"
+	title.position = Vector2(48,148)
+	title.add_theme_font_size_override("font_size",64)
+	title.add_theme_color_override("font_color",Color(0.93,0.94,0.85))
+	menu_layer.add_child(title)
+	var subtitle := Label.new()
+	subtitle.text = "BLOCK OPS"
+	subtitle.position = Vector2(56,292)
+	subtitle.add_theme_font_size_override("font_size",24)
+	subtitle.add_theme_color_override("font_color",Color(0.77,0.62,0.34))
+	menu_layer.add_child(subtitle)
+	var line := ColorRect.new()
+	line.color = Color(0.34,0.43,0.31)
+	line.position = Vector2(56,344)
+	line.size = Vector2(350,2)
+	menu_layer.add_child(line)
+	var desc := Label.new()
+	desc.text = "ENTER THE HOT ZONE.\nSECURE SUPPLIES. ELIMINATE RAIDERS.\nREACH EXTRACTION TO SURVIVE."
+	desc.position = Vector2(56,370)
+	desc.add_theme_font_size_override("font_size",16)
+	desc.add_theme_color_override("font_color",Color(0.75,0.79,0.72))
+	menu_layer.add_child(desc)
+	var play := _menu_button("DEPLOY  >", Vector2(56,490), Vector2(350,68), true)
+	play.pressed.connect(_start_game)
+	menu_layer.add_child(play)
+	var controls := _menu_button("HOW TO PLAY", Vector2(56,572), Vector2(350,48))
+	controls.pressed.connect(func(): desc.text = "LEFT THUMB: MOVE\nRIGHT SIDE: LOOK AROUND\nFIRE: SHOOT  •  RELOAD: REFILL\nLOOT / EXTRACT: INTERACT")
+	menu_layer.add_child(controls)
+	var version := Label.new()
+	version.text = "FIELD BUILD  •  MOBILE / PC"
+	version.position = Vector2(56,666)
+	version.add_theme_font_size_override("font_size",12)
+	version.add_theme_color_override("font_color",Color(0.52,0.59,0.52))
+	menu_layer.add_child(version)
+	var op := Label.new()
+	op.text = "OPERATION: IRON DISTRICT"
+	op.position = Vector2(590,560)
+	op.add_theme_font_size_override("font_size",21)
+	op.add_theme_color_override("font_color",Color(0.91,0.91,0.82))
+	menu_layer.add_child(op)
+	var details := Label.new()
+	details.text = "HOSTILE SECTOR  /  8 RAIDERS\nMISSION: LOOT AND EXTRACT"
+	details.position = Vector2(592,600)
+	details.add_theme_font_size_override("font_size",15)
+	details.add_theme_color_override("font_color",Color(0.75,0.78,0.70))
+	menu_layer.add_child(details)
+
+func _start_game() -> void:
+	menu_open = false
+	if is_instance_valid(menu_layer):
+		menu_layer.queue_free()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not OS.has_feature("android") else Input.MOUSE_MODE_VISIBLE
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * 0.003
@@ -330,7 +431,7 @@ func _update_camera_rotation() -> void:
 		camera_pivot.rotation = Vector3(pitch, yaw, 0)
 
 func _physics_process(delta: float) -> void:
-	if raid_over or not is_instance_valid(player):
+	if menu_open or raid_over or not is_instance_valid(player):
 		return
 	var input_vec := Vector2(
 		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
