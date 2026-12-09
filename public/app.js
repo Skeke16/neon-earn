@@ -2,7 +2,7 @@ const tg = window.Telegram?.WebApp;
 // Сохраняем подтверждённые Telegram WebApp данные для перехода в админ-панель в этой же вкладке.
 try { if (tg?.initData) sessionStorage.setItem('neonTelegramInitData', tg.initData); } catch {}
 const $ = (id) => document.getElementById(id);
-const state = { user: null, tasks: [], withdrawals: [], selectedTask: null, demo: false, advertiser: null, support: [] };
+const state = { user: null, tasks: [], withdrawals: [], selectedTask: null, demo: false, advertiser: null, support: [], referrals: null };
 
 function money(value) { return Number(value || 0).toFixed(2); }
 function safeHttpUrl(value) { try { const u = new URL(value); return ['http:', 'https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } }
@@ -95,9 +95,19 @@ async function loadApp() {
     if (!tg?.initData && !state.demo) {
       setVisible('loading', false); setVisible('browser-notice', true); return;
     }
-    const [me, tasks, ledger, withdrawals, advertiser, support] = await Promise.all([
-      api('/api/me'), api('/api/tasks'), api('/api/ledger'), api('/api/withdrawals'), api('/api/advertiser'), api('/api/support')
+    const referralCodeFromUrl = new URLSearchParams(window.location.search).get('ref');
+    if (referralCodeFromUrl) {
+      try { await api('/api/referrals/claim', { method:'POST', body:JSON.stringify({ code:referralCodeFromUrl }) }); }
+      catch (claimError) { console.warn('Referral attribution was not applied:', claimError.message); }
+      const cleanUrl = new URL(window.location.href); cleanUrl.searchParams.delete('ref'); window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.hash);
+    }
+    const [me, tasks, ledger, withdrawals, advertiser, support, referrals] = await Promise.all([
+      api('/api/me'), api('/api/tasks'), api('/api/ledger'), api('/api/withdrawals'), api('/api/advertiser'), api('/api/support'), api('/api/referrals')
     ]);
+    state.referrals = referrals;
+    $('referral-link').value = referrals.link || 'Ссылка пока недоступна. Открой приложение ещё раз.';
+    $('referral-count').textContent = referrals.invited;
+    $('referral-earned').textContent = '$' + money(referrals.earned);
     state.user = me; $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
     $('user-name').textContent = me.firstName || me.username || 'Пользователь';
     $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
@@ -148,6 +158,13 @@ $('withdraw-form').addEventListener('submit', async event => {
     showToast(result.message || 'Заявка отправлена.'); form.reset(); await loadApp();
   } catch (error) { showToast(error.message); }
   finally { button.disabled = false; }
+});
+
+$('copy-referral-link').addEventListener('click', async () => {
+  const link = state.referrals?.link || '';
+  if (!link) return showToast('Реферальная ссылка пока недоступна.');
+  try { await navigator.clipboard.writeText(link); showToast('Реферальная ссылка скопирована.'); }
+  catch { $('referral-link').focus(); $('referral-link').select(); showToast('Выдели ссылку и скопируй её вручную.'); }
 });
 
 $('copy-deposit-address').addEventListener('click', async () => {
