@@ -10,19 +10,34 @@ class IRONFRONTIER_API UIFRaidInventoryComponent : public UActorComponent
 public:
     UIFRaidInventoryComponent();
     UFUNCTION(BlueprintCallable, Category="Raid") void AddRaidScrap(int32 Amount);
+    UFUNCTION(BlueprintCallable, Category="Raid") void AddRaidMedkits(int32 Amount);
+    UFUNCTION(BlueprintCallable, Category="Raid") void AddRaidParts(int32 Amount);
+    UFUNCTION(BlueprintCallable, Category="Raid") void AddRaidDataCores(int32 Amount);
     UFUNCTION(BlueprintCallable, Category="Raid") bool ExtractRaid();
-    UFUNCTION(BlueprintCallable, Category="Raid") void LoseCarriedScrap() { CarriedScrap = 0; bIsExtracting = false; ExtractionProgress = 0.0f; }
+    UFUNCTION(BlueprintCallable, Category="Raid") void LoseCarriedScrap();
     UFUNCTION(BlueprintCallable, Category="Raid") void SetExtractionProgress(float Progress) { bIsExtracting = Progress > 0.0f; ExtractionProgress = FMath::Clamp(Progress, 0.0f, 1.0f); }
     UFUNCTION(BlueprintPure, Category="Raid") bool IsExtracting() const { return bIsExtracting; }
     UFUNCTION(BlueprintPure, Category="Raid") float GetExtractionProgress() const { return ExtractionProgress; }
     UFUNCTION(BlueprintPure, Category="Raid") int32 GetCarriedScrap() const { return CarriedScrap; }
     UFUNCTION(BlueprintPure, Category="Raid") int32 GetStashScrap() const { return StashScrap; }
+    UFUNCTION(BlueprintPure, Category="Raid") int32 GetCarriedMedkits() const { return CarriedMedkits; }
+    UFUNCTION(BlueprintPure, Category="Raid") int32 GetStashMedkits() const { return StashMedkits; }
+    UFUNCTION(BlueprintPure, Category="Raid") int32 GetCarriedParts() const { return CarriedParts; }
+    UFUNCTION(BlueprintPure, Category="Raid") int32 GetStashParts() const { return StashParts; }
+    UFUNCTION(BlueprintPure, Category="Raid") int32 GetCarriedDataCores() const { return CarriedDataCores; }
+    UFUNCTION(BlueprintPure, Category="Raid") int32 GetStashDataCores() const { return StashDataCores; }
     UFUNCTION(BlueprintPure, Category="Raid") bool IsRaidActive() const { return bRaidActive; }
 protected:
     virtual void BeginPlay() override;
 private:
     UPROPERTY(VisibleAnywhere, Category="Raid") int32 CarriedScrap = 0;
     UPROPERTY(VisibleAnywhere, Category="Raid") int32 StashScrap = 0;
+    UPROPERTY(VisibleAnywhere, Category="Raid") int32 CarriedMedkits = 0;
+    UPROPERTY(VisibleAnywhere, Category="Raid") int32 StashMedkits = 0;
+    UPROPERTY(VisibleAnywhere, Category="Raid") int32 CarriedParts = 0;
+    UPROPERTY(VisibleAnywhere, Category="Raid") int32 StashParts = 0;
+    UPROPERTY(VisibleAnywhere, Category="Raid") int32 CarriedDataCores = 0;
+    UPROPERTY(VisibleAnywhere, Category="Raid") int32 StashDataCores = 0;
     UPROPERTY(VisibleAnywhere, Category="Raid") bool bRaidActive = true;
     UPROPERTY(VisibleAnywhere, Category="Raid") bool bIsExtracting = false;
     UPROPERTY(VisibleAnywhere, Category="Raid") float ExtractionProgress = 0.0f;
