@@ -43,17 +43,20 @@ void AIFArcUnit::ConfigureFromArchetype(UIFArcArchetype* Archetype)
     AttackRange = Archetype->AttackRange;
     AttackInterval = FMath::Max(0.2f, Archetype->AttackInterval);
     PreferredAttackDistance = AttackRange * 0.8f;
-    // Role tuning gives each archetype a readable combat rhythm while keeping its data asset authoritative.
+    float RoleDamageMultiplier = 1.0f;
+    // Role tuning gives each archetype a distinct combat rhythm, preferred distance and damage profile.
     switch (ArcRole)
     {
-        case EIFArcRole::Scout: AttackInterval *= 0.8f; PreferredAttackDistance *= 0.65f; break;
-        case EIFArcRole::Sniper: AttackInterval *= 1.8f; PreferredAttackDistance *= 1.0f; break;
-        case EIFArcRole::Suppression: AttackInterval *= 0.55f; PreferredAttackDistance *= 0.75f; break;
-        case EIFArcRole::Heavy: AttackInterval *= 1.7f; PreferredAttackDistance *= 0.55f; break;
-        case EIFArcRole::Aerial: PreferredAttackDistance *= 1.15f; break;
-        case EIFArcRole::Boss: AttackInterval *= 1.25f; break;
+        case EIFArcRole::Scout: AttackInterval *= 0.8f; PreferredAttackDistance *= 0.65f; RoleDamageMultiplier = 0.7f; break;
+        case EIFArcRole::Sniper: AttackInterval *= 1.8f; PreferredAttackDistance *= 1.0f; RoleDamageMultiplier = 1.8f; break;
+        case EIFArcRole::Suppression: AttackInterval *= 0.55f; PreferredAttackDistance *= 0.75f; RoleDamageMultiplier = 0.55f; break;
+        case EIFArcRole::Heavy: AttackInterval *= 1.7f; PreferredAttackDistance *= 0.55f; RoleDamageMultiplier = 2.2f; break;
+        case EIFArcRole::Aerial: PreferredAttackDistance *= 1.15f; RoleDamageMultiplier = 1.15f; break;
+        case EIFArcRole::Boss: AttackInterval *= 1.25f; RoleDamageMultiplier = 1.6f; break;
+        case EIFArcRole::Assault: RoleDamageMultiplier = 1.0f; break;
         default: break;
     }
+    AttackDamage *= RoleDamageMultiplier;
     GetCharacterMovement()->MaxWalkSpeed = Archetype->MoveSpeed;
     if (USkeletalMesh* Machine = Archetype->MachineMesh.LoadSynchronous())
         GetMesh()->SetSkeletalMesh(Machine);
@@ -105,7 +108,9 @@ void AIFArcUnit::UpdateTargeting()
         Movement->StopMovementImmediately();
         if (AttackCooldown <= 0.0f)
         {
-            RaidPlayer->ReceiveRaidDamage(AttackDamage);
+            // Heavy units commit to a close-range strike; ranged roles can fire from their configured standoff distance.
+            const float AppliedDamage = AttackDamage;
+            RaidPlayer->ReceiveRaidDamage(AppliedDamage);
             AttackCooldown = AttackInterval;
         }
         return;
@@ -162,6 +167,9 @@ void AIFArcUnit::ReceiveRaidDamage(float Damage)
     }
 
     // A short directional stagger makes confirmed hits readable in the blockout prototype.
-    const FVector AwayFromPlayer = (GetActorLocation() - UGameplayStatics::GetPlayerPawn(this, 0)->GetActorLocation()).GetSafeNormal2D();
+    const APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0);
+    const FVector AwayFromPlayer = PlayerPawn
+        ? (GetActorLocation() - PlayerPawn->GetActorLocation()).GetSafeNormal2D()
+        : -GetActorForwardVector();
     LaunchCharacter(AwayFromPlayer * 180.0f + FVector(0.0f, 0.0f, 70.0f), true, true);
 }
