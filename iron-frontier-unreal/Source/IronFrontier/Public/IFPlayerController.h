@@ -14,4 +14,10 @@ protected:
 
 private:
     void BuildMainMenu();
+
+    UFUNCTION()
+    void OnDeployClicked();
+
+    UPROPERTY()
+    TObjectPtr<class UUserWidget> MainMenuWidget;
 };
