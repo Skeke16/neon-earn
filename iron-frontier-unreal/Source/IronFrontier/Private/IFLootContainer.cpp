@@ -7,36 +7,40 @@
 AIFLootContainer::AIFLootContainer()
 {
     PrimaryActorTick.bCanEverTick = false;
-
     Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ContainerMesh"));
     RootComponent = Mesh;
-
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-    if (Cube.Succeeded())
-        Mesh->SetStaticMesh(Cube.Object);
-
+    if (Cube.Succeeded()) Mesh->SetStaticMesh(Cube.Object);
     Mesh->SetCollisionProfileName(TEXT("BlockAll"));
     SetActorScale3D(FVector(0.9f, 0.7f, 0.55f));
 }
 
 void AIFLootContainer::Interact_Implementation(AIFRaidCharacter* Character)
 {
-    if (!Character || bIsOpened)
-        return;
-
+    if (!Character || bIsOpened) return;
     UIFRaidInventoryComponent* Inventory = Character->GetRaidInventory();
-    if (!Inventory || !Inventory->IsRaidActive())
-        return;
+    if (!Inventory || !Inventory->IsRaidActive()) return;
 
-    const int32 Low = FMath::Max(1, FMath::Min(MinimumScrap, MaximumScrap));
-    const int32 High = FMath::Max(Low, FMath::Max(MinimumScrap, MaximumScrap));
-    const int32 FoundScrap = FMath::RandRange(Low, High);
+    switch (ContainerType)
+    {
+    case EIFLootContainerType::Medical:
+        Inventory->AddRaidMedkits(FMath::RandRange(1, 2));
+        break;
+    case EIFLootContainerType::Technical:
+        Inventory->AddRaidParts(FMath::RandRange(1, 3));
+        Inventory->AddRaidScrap(FMath::RandRange(8, 18));
+        break;
+    case EIFLootContainerType::Secure:
+        Inventory->AddRaidDataCores(1);
+        Inventory->AddRaidScrap(FMath::RandRange(25, 55));
+        break;
+    case EIFLootContainerType::Supply:
+    default:
+        Inventory->AddRaidScrap(FMath::RandRange(18, 42));
+        break;
+    }
 
-    Inventory->AddRaidScrap(FoundScrap);
     bIsOpened = true;
-
-    // Simple blockout feedback: the opened crate becomes visibly flattened
-    // and can no longer block the player's interaction trace.
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Mesh->SetRelativeScale3D(FVector(1.0f, 1.0f, 0.18f));
 }
