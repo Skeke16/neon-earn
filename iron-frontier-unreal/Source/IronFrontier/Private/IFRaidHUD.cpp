@@ -14,7 +14,7 @@ void AIFRaidHUD::DrawHUD()
     if (!Character || !Canvas || !GEngine) return;
 
     const float X = 36.0f;
-    float Y = Canvas->ClipY - 150.0f;
+    float Y = Canvas->ClipY - 170.0f;
     const float LineHeight = 28.0f;
     const auto DrawLine = [this, X, &Y, LineHeight](const FString& Text)
     {
@@ -22,7 +22,15 @@ void AIFRaidHUD::DrawHUD()
         Y += LineHeight;
     };
 
+    const float HealthRatio = Character->GetRaidMaxHealth() > 0.0f
+        ? FMath::Clamp(Character->GetRaidHealth() / Character->GetRaidMaxHealth(), 0.0f, 1.0f) : 0.0f;
+    const float BarWidth = 220.0f;
+    const float BarHeight = 12.0f;
+    Canvas->K2_DrawBox(FVector2D(X, Y), FVector2D(BarWidth, BarHeight), 1.0f);
+    Canvas->K2_DrawBox(FVector2D(X, Y), FVector2D(BarWidth * HealthRatio, BarHeight), 1.0f);
+    Y += 20.0f;
     DrawLine(FString::Printf(TEXT("HEALTH  %.0f / %.0f"), Character->GetRaidHealth(), Character->GetRaidMaxHealth()));
+    DrawLine(FString::Printf(TEXT("MEDKITS  %d  [H USE]"), Character->GetMedkitsRemaining()));
     if (const UIFWeaponComponent* Weapon = Character->GetRaidWeapon())
         DrawLine(FString::Printf(TEXT("AMMO  %d / %d"), Weapon->GetAmmoInMagazine(), Weapon->GetReserveAmmo()));
     if (const UIFRaidInventoryComponent* Inventory = Character->GetRaidInventory())
