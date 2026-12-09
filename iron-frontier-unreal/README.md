@@ -22,7 +22,7 @@ A cinematic industrial safehouse / underground outpost, a visible operator chara
 
 ## Technical direction
 
-- Unreal Engine 5.4 project scaffold.
+- Unreal Engine 5.4 C++ project scaffold.
 - Mobile renderer and scalable settings; no dependence on Nanite or Lumen for baseline mobile play.
 - Prefer baked lighting, static environment geometry, material/texture budgets, LODs, and limited dynamic lights.
 - Android and iOS are target platforms. Packaging requires a correctly installed Unreal toolchain; iOS signing/builds require macOS and Xcode.
@@ -30,12 +30,12 @@ A cinematic industrial safehouse / underground outpost, a visible operator chara
 
 ## Current status
 
-This is the first Unreal migration scaffold. It defines project configuration, a native game module, a basic game mode/player controller, and a runtime-built main menu shell. It is **not yet a complete game**, and no Android/iOS package is claimed until an Unreal build and device test succeed.
+This is an early Unreal migration prototype. It now includes a native third-person character with keyboard/mouse movement and camera, a runtime-generated greybox industrial test yard, a basic game mode, and a runtime-built main-menu shell. The menu entries are visual placeholders and are not wired to gameplay screens yet. The greybox arena uses engine primitive geometry, not final art. No Unreal compile has been run in this environment, so source compatibility still needs editor/build validation. No Android/iOS package is claimed until an Unreal build and device test succeed.
 
 ## Next implementation milestones
 
-1. Import and validate environment, operator, weapon, and ARC machine assets.
-2. Build the raid map, movement/combat, AI perception, ARC enemy behavior, loot, and extraction loop.
+1. Open in Unreal Engine 5.4, generate project files, compile, and validate the greybox character spawn and menu.
+2. Import environment, operator, weapon, and ARC machine assets; implement combat, AI perception, loot, and extraction.
 3. Implement replicated PvPvE sessions and dedicated authoritative servers.
 4. Add persistent stash, loadouts, progression, matchmaking, and player accounts.
 5. Build and profile on real Android devices; then complete iOS packaging/signing.
