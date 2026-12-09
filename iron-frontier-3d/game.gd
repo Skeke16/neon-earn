@@ -20,6 +20,9 @@ var loot := 0
 var raid_over := false
 var menu_open := true
 var menu_layer: CanvasLayer
+var joystick_ring: Panel
+var joystick_dot: Panel
+var aiming := false
 var message := "CLEAR THE SECTOR  •  FIND LOOT  •  EXTRACT"
 var enemies: Array[CharacterBody3D] = []
 var crates: Array[Node3D] = []
@@ -370,12 +373,38 @@ func _build_hud() -> void:
 	action.anchor_bottom = 1.0
 	action.pressed.connect(_interact)
 	action_button = action
+	var aim_btn := _button("AIM", Vector2(-285,-120), Vector2(112,44))
+	aim_btn.anchor_left = 1.0
+	aim_btn.anchor_top = 1.0
+	aim_btn.anchor_right = 1.0
+	aim_btn.anchor_bottom = 1.0
+	aim_btn.pressed.connect(_toggle_aim)
 	var reload_btn := _button("RELOAD", Vector2(-160,-55), Vector2(125,42))
 	reload_btn.anchor_left = 1.0
 	reload_btn.anchor_top = 1.0
 	reload_btn.anchor_right = 1.0
 	reload_btn.anchor_bottom = 1.0
 	reload_btn.pressed.connect(_reload)
+	joystick_ring = Panel.new()
+	joystick_ring.size = Vector2(132,132)
+	joystick_ring.visible = false
+	var ring_style := StyleBoxFlat.new()
+	ring_style.bg_color = Color(0.06,0.11,0.10,0.36)
+	ring_style.border_color = Color(0.78,0.80,0.70,0.62)
+	ring_style.set_border_width_all(3)
+	ring_style.set_corner_radius_all(66)
+	joystick_ring.add_theme_stylebox_override("panel",ring_style)
+	hud.add_child(joystick_ring)
+	joystick_dot = Panel.new()
+	joystick_dot.position = Vector2(45,45)
+	joystick_dot.size = Vector2(42,42)
+	var dot_style := StyleBoxFlat.new()
+	dot_style.bg_color = Color(0.73,0.78,0.64,0.78)
+	dot_style.border_color = Color(0.93,0.91,0.78,0.9)
+	dot_style.set_border_width_all(2)
+	dot_style.set_corner_radius_all(21)
+	joystick_dot.add_theme_stylebox_override("panel",dot_style)
+	joystick_ring.add_child(joystick_dot)
 	var hint := Label.new()
 	hint.text = "LEFT: MOVE     RIGHT: LOOK     WASD + MOUSE ON PC"
 	hint.position = Vector2(22,-28)
@@ -394,11 +423,17 @@ func _button(caption: String, pos: Vector2, size: Vector2) -> Button:
 	b.add_theme_font_size_override("font_size", 18)
 	b.add_theme_color_override("font_color", Color(0.95,0.94,0.86))
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08,0.19,0.17,0.9)
-	style.border_color = Color(0.35,0.72,0.52)
+	style.bg_color = Color(0.035,0.085,0.075,0.94)
+	style.border_color = Color(0.68,0.72,0.54)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(12)
+	style.set_shadow_color(Color(0,0,0,0.45))
+	style.shadow_size = 5
 	b.add_theme_stylebox_override("normal", style)
+	var hover := style.duplicate()
+	hover.bg_color = Color(0.13,0.23,0.17,0.98)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", hover)
 	return b
 
 
@@ -510,12 +545,18 @@ func _input(event: InputEvent) -> void:
 				move_touch_id = event.index
 				joystick_center = event.position
 				joystick_knob = event.position
+				if is_instance_valid(joystick_ring):
+					joystick_ring.position = event.position - Vector2(66,66)
+					joystick_ring.visible = true
+					joystick_dot.position = Vector2(45,45)
 			else:
 				look_touch = event.index
 		else:
 			if event.index == move_touch_id:
 				move_touch_id = -1
 				move_touch = Vector2.ZERO
+				if is_instance_valid(joystick_ring):
+					joystick_ring.visible = false
 			if event.index == look_touch:
 				look_touch = -1
 	elif event is InputEventScreenDrag:
@@ -523,6 +564,8 @@ func _input(event: InputEvent) -> void:
 			var drag_delta: Vector2 = event.position - joystick_center
 			move_touch = drag_delta.limit_length(65) / 65.0
 			joystick_knob = joystick_center + move_touch * 65.0
+			if is_instance_valid(joystick_dot):
+				joystick_dot.position = Vector2(45,45) + move_touch * 35.0
 		elif event.index == look_touch:
 			yaw -= event.relative.x * 0.006
 			pitch = clampf(pitch - event.relative.y * 0.004, -0.65, 0.2)
@@ -609,6 +652,11 @@ func _shoot() -> void:
 				kills += 1
 				message = "HOSTILE DOWN — AREA CLEARING"
 	_update_hud()
+
+func _toggle_aim() -> void:
+	aiming = not aiming
+	if is_instance_valid(camera):
+		camera.fov = 48.0 if aiming else 75.0
 
 func _reload() -> void:
 	if ammo >= 30 or reserve <= 0:
