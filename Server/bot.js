@@ -7,9 +7,7 @@ const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET || '';
 
 function safeTelegramError(error) {
   const message = error instanceof Error ? error.message : String(error);
-  return message
-    .replaceAll(token, '[REDACTED]')
-    .replace(/(https?:\\/\\/api\\.telegram\\.org\\/bot)[^/\\s]+/g, '$1[REDACTED]');
+  return token ? message.replaceAll(token, '[REDACTED]') : message;
 }
 
 let bot;
