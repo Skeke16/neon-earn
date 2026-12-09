@@ -30,16 +30,24 @@ jobs:
           DEMO_MODE=true PORT=3100 DATABASE_PATH=/tmp/neon-earn-ci.sqlite node index.js > /tmp/neon-earn-ci.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          for attempt in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:3100/api/health > /tmp/neon-earn-health.json; then
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --silent --show-error --fail http://127.0.0.1:3100/api/health > /tmp/neon-earn-health.json 2>/dev/null; then
+              ready=1
               break
             fi
             sleep 1
           done
+          if [ "$ready" -ne 1 ]; then
+            echo "Server failed to become ready. Startup log:"
+            cat /tmp/neon-earn-ci.log
+            exit 1
+          fi
           grep -q '"ok":true' /tmp/neon-earn-health.json
-          curl -fsS http://127.0.0.1:3100/ | grep -q 'NEON EARN'
-          curl -fsS -H 'x-demo-user: local-preview' http://127.0.0.1:3100/api/me | grep -q '"firstName":"Demo"'
-          curl -fsS -H 'x-demo-user: local-preview' http://127.0.0.1:3100/api/tasks | grep -q 'Explore the campaign'
+          curl --silent --show-error --fail http://127.0.0.1:3100/ | grep -q 'NEON EARN'
+          curl --silent --show-error --fail -H 'x-demo-user: local-preview' http://127.0.0.1:3100/api/me | grep -q '"firstName":"Demo"'
+          curl --silent --show-error --fail -H 'x-demo-user: local-preview' http://127.0.0.1:3100/api/tasks | grep -q 'Изучи предложение'
+          curl --silent --show-error --fail http://127.0.0.1:3100/admin | grep -q 'Панель администратора'
       - name: Install Vite client dependencies
         working-directory: client
         run: npm install --no-audit --no-fund
