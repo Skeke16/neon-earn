@@ -67,7 +67,13 @@ void AIFRaidCharacter::ReceiveRaidDamage(float Amount)
 
 bool AIFRaidCharacter::UseMedkit()
 {
-    if (bIsEliminated || MedkitsRemaining <= 0 || Health >= MaxHealth) return false;
+    if (bIsEliminated || Health >= MaxHealth) return false;
+    if (RaidInventory && RaidInventory->ConsumeCarriedMedkit())
+    {
+        Health = FMath::Min(MaxHealth, Health + MedkitHealAmount);
+        return true;
+    }
+    if (MedkitsRemaining <= 0) return false;
     --MedkitsRemaining;
     Health = FMath::Min(MaxHealth, Health + MedkitHealAmount);
     return true;
@@ -76,6 +82,19 @@ bool AIFRaidCharacter::UseMedkit()
 void AIFRaidCharacter::UseMedkitInput()
 {
     UseMedkit();
+}
+
+bool AIFRaidCharacter::EquipFieldArmor()
+{
+    if (bIsEliminated || !RaidInventory || ArmorDurability > 0.0f) return false;
+    if (!RaidInventory->ConsumeRaidParts(3)) return false;
+    ArmorDurability = FieldArmorDurability;
+    return true;
+}
+
+void AIFRaidCharacter::EquipFieldArmorInput()
+{
+    EquipFieldArmor();
 }
 
 void AIFRaidCharacter::RespawnAfterDelay()
@@ -96,7 +115,8 @@ void AIFRaidCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
     PlayerInputComponent->BindAction("Fire", IE_Pressed, WeaponComponent, &UIFWeaponComponent::Fire);
     PlayerInputComponent->BindAction("Reload", IE_Pressed, WeaponComponent, &UIFWeaponComponent::Reload);
     PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &AIFRaidCharacter::Interact);
-    PlayerInputComponent->BindAction("UseMedkit", IE_Pressed, this, &AIFRaidCharacter::UseMedkitInput);\n    PlayerInputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AIFRaidCharacter::EquipFieldArmorInput);
+    PlayerInputComponent->BindAction("UseMedkit", IE_Pressed, this, &AIFRaidCharacter::UseMedkitInput);
+    PlayerInputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AIFRaidCharacter::EquipFieldArmorInput);
 }
 void AIFRaidCharacter::MoveForward(float Value)
 {
