@@ -434,28 +434,17 @@ app.get('/api/advertiser', auth, (req,res) => {
   res.json({balance:Number(req.user.advertiser_balance||0),topups,campaigns});
 });
 app.post('/api/advertiser/topups', auth, (req,res) => {
-  const amount=Number(req.body?.amount), details=String(req.body?.paymentDetails||'').trim();
-  if(!Number.isFinite(amount)||amount<1||amount>100000||Math.round(amount*100)!==amount*100||details.length<4||details.length>1000) return res.status(400).json({error:'Укажи сумму от $1 и информацию об оплате'});
-  const result=db.prepare('INSERT INTO advertiser_topups (user_id,amount,payment_details) VALUES (?,?,?)').run(req.user.id,amount,details);
-  notifyAdmin('NEON EARN: заявка на пополнение рекламного баланса (PORT, '0.0.0.0', () => {
-  console.log('NEON EARN listening on ' + PORT + '; database: ' + databasePath);
-  startTelegramBot(app);
-});
-
-function shutdown(signal) {
-  console.log(signal + ' received; shutting down NEON EARN.');
-  stopTelegramBot();
-  server.close(() => {
-    db.close();
-    process.exit(0);
-  });
-  setTimeout(() => process.exit(1), 10000).unref();
-}
-
-process.once('SIGTERM', () => shutdown('SIGTERM'));
-process.once('SIGINT', () => shutdown('SIGINT'));
-+amount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Проверь в панели администратора.');
-  res.json({ok:true,id:result.lastInsertRowid,message:'Заявка на пополнение отправлена администратору'});
+  const amount = Number(req.body?.amount);
+  const details = String(req.body?.paymentDetails || '').trim();
+  if (!Number.isFinite(amount) || amount < 1 || amount > 100000 ||
+      Math.round(amount * 100) !== amount * 100 || details.length < 4 || details.length > 1000) {
+    return res.status(400).json({ error: 'Укажи сумму от $1 и информацию об оплате' });
+  }
+  const result = db.prepare('INSERT INTO advertiser_topups (user_id,amount,payment_details) VALUES (?,?,?)')
+    .run(req.user.id, amount, details);
+  notifyAdmin('NEON EARN: заявка на пополнение рекламного баланса $' + amount.toFixed(2) +
+    '. Telegram ID: ' + req.user.telegram_id + '. Проверь в панели администратора.');
+  res.json({ ok: true, id: result.lastInsertRowid, message: 'Заявка на пополнение отправлена администратору' });
 });
 app.post('/api/advertiser/campaigns', auth, (req,res) => {
   const title=String(req.body?.title||'').trim();
