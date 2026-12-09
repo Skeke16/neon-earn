@@ -93,10 +93,10 @@ async function loadApp() {
     if (!tg?.initData && !state.demo) {
       setVisible('loading', false); setVisible('browser-notice', true); return;
     }
-    const [me, tasks, ledger, withdrawals, advertiser] = await Promise.all([
-      api('/api/me'), api('/api/tasks'), api('/api/ledger'), api('/api/withdrawals'), api('/api/advertiser')
+    const [me, tasks, ledger, withdrawals, advertiser, support] = await Promise.all([
+      api('/api/me'), api('/api/tasks'), api('/api/ledger'), api('/api/withdrawals'), api('/api/advertiser'), api('/api/support')
     ]);
-    state.user = me; state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
+    state.user = me; $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
     $('user-name').textContent = me.firstName || me.username || 'Пользователь';
     $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
     $('balance').textContent = money(me.balance);
