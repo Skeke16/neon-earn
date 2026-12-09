@@ -37,6 +37,7 @@ func _ready() -> void:
 	rng.randomize()
 	_build_environment()
 	_build_environment_details()
+	_build_city_landmarks()
 	_build_player()
 	_spawn_enemies()
 	_spawn_loot()
@@ -76,7 +77,9 @@ func _build_environment() -> void:
 	e.sky.sky_material = ProceduralSkyMaterial.new()
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.62, 0.69, 0.72)
-	e.ambient_light_energy = 0.65
+	e.ambient_light_energy = 0.78
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_BG
+	e.tonemap_exposure = 1.05
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.environment = e
 	add_child(env)
@@ -158,6 +161,74 @@ func _make_soldier(parent: Node3D, hostile := false) -> void:
 	_detail_box(parent, Vector3(0.38,1.20,-0.28), Vector3(0.09,0.26,0.15), Color(0.09,0.10,0.085))
 	_detail_box(parent, Vector3(0.38,1.46,-0.27), Vector3(0.10,0.08,0.18), Color(0.025,0.03,0.028))
 
+
+func _build_city_landmarks() -> void:
+	# A readable extraction-shooter arena: industrial blocks, loading bays and cover lanes.
+	for i in range(8):
+		var x := -28.0 + float(i) * 8.0
+		_box(self, Vector3(x, 2.1, -31), Vector3(6.8, 4.2, 3.2), Color(0.24,0.29,0.29))
+		_box(self, Vector3(x, 4.25, -31), Vector3(7.0, 0.22, 3.4), Color(0.12,0.17,0.18))
+		for j in range(3):
+			_box(self, Vector3(x - 2.0 + float(j)*2.0, 2.1, -29.34), Vector3(1.15,1.55,0.08), Color(0.075,0.12,0.13), false)
+	# Shipping containers on opposite sides of the central street.
+	for i in range(6):
+		var x := -25.0 + float(i)*10.0
+		var z := 13.0 if i % 2 == 0 else -9.0
+		_box(self, Vector3(x,1.25,z), Vector3(5.6,2.5,2.5), Color(0.25,0.34,0.31) if i%2==0 else Color(0.39,0.25,0.17))
+		for rib in range(7):
+			_box(self, Vector3(x-2.55+float(rib)*0.85,1.25,z-1.27), Vector3(0.055,2.28,0.055), Color(0.12,0.17,0.16), false)
+	# Concrete jersey barriers, road lights and hazard stripes.
+	for i in range(10):
+		var x := -27.0 + float(i)*6.0
+		_box(self, Vector3(x,0.58,3.0), Vector3(2.5,1.16,0.72), Color(0.42,0.43,0.38))
+		_box(self, Vector3(x,1.08,2.62), Vector3(0.38,0.12,0.04), Color(0.85,0.61,0.20), false)
+	for x in [-34.0,34.0]:
+		for z in [-26.0,0.0,26.0]:
+			_box(self, Vector3(x,3.8,z), Vector3(0.18,7.6,0.18), Color(0.10,0.13,0.13), false)
+			_box(self, Vector3(x,7.55,z), Vector3(1.2,0.16,0.55), Color(0.78,0.72,0.52), false)
+	# A visible elevated radio mast gives the skyline a focal point.
+	for y in [1.0,2.0,3.0,4.0,5.0,6.0,7.0]:
+		_box(self, Vector3(-31,y,-5), Vector3(0.16,0.95,0.16), Color(0.15,0.19,0.18), false)
+	_box(self, Vector3(-31,7.5,-5), Vector3(1.4,0.18,1.4), Color(0.55,0.39,0.19), false)
+
+func _build_weapon_viewmodel() -> void:
+	var weapon := Node3D.new()
+	weapon.name = "RifleViewModel"
+	weapon.position = Vector3(0.34,-0.28,-0.62)
+	camera.add_child(weapon)
+	_detail_box(weapon, Vector3(0,0,0), Vector3(0.13,0.15,0.66), Color(0.075,0.09,0.085))
+	_detail_box(weapon, Vector3(0,0,-0.46), Vector3(0.075,0.075,0.43), Color(0.035,0.045,0.043))
+	_detail_box(weapon, Vector3(0,-0.13,-0.02), Vector3(0.095,0.26,0.15), Color(0.12,0.13,0.11))
+	_detail_box(weapon, Vector3(0,0.12,-0.06), Vector3(0.10,0.07,0.22), Color(0.025,0.03,0.028))
+	_detail_box(weapon, Vector3(0,0.10,-0.28), Vector3(0.08,0.06,0.10), Color(0.16,0.19,0.17))
+	var flash := OmniLight3D.new()
+	flash.name = "MuzzleFlash"
+	flash.light_color = Color(1.0,0.62,0.22)
+	flash.light_energy = 0.0
+	flash.omni_range = 5.0
+	flash.position = Vector3(0,0,-0.72)
+	weapon.add_child(flash)
+	weapon.set_meta("flash", flash)
+
+func _muzzle_flash() -> void:
+	if not is_instance_valid(camera):
+		return
+	var weapon := camera.get_node_or_null("RifleViewModel")
+	if weapon == null:
+		return
+	var flash := weapon.get_meta("flash") as OmniLight3D
+	if flash:
+		flash.light_energy = 2.8
+		get_tree().create_timer(0.055).timeout.connect(func():
+			if is_instance_valid(flash):
+				flash.light_energy = 0.0
+		)
+	weapon.position.z = -0.54
+	get_tree().create_timer(0.075).timeout.connect(func():
+		if is_instance_valid(weapon):
+			weapon.position.z = -0.62
+	)
+
 func _build_player() -> void:
 	player = CharacterBody3D.new()
 	player.position = Vector3(0, 0.1, 8)
@@ -184,6 +255,7 @@ func _build_player() -> void:
 	camera.fov = 75
 	spring.add_child(camera)
 	camera.position = Vector3(0, 0.3, 0)
+	_build_weapon_viewmodel()
 
 func _spawn_enemies() -> void:
 	for i in ENEMY_COUNT:
@@ -447,15 +519,15 @@ func _physics_process(delta: float) -> void:
 	if move_touch.length() > 0.08:
 		input_vec = move_touch
 	input_vec = input_vec.limit_length(1.0)
-	var forward := Vector3(sin(yaw), 0, cos(yaw))
-	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	var forward := Vector3(sin(yaw), 0, -cos(yaw))
+	var right := Vector3(cos(yaw), 0, sin(yaw))
 	var direction := (right * input_vec.x + forward * input_vec.y).normalized()
 	player.velocity.x = direction.x * 5.6
 	player.velocity.z = direction.z * 5.6
 	player.velocity.y -= 22.0 * delta
 	player.move_and_slide()
 	if direction.length() > 0.1:
-		player.rotation.y = lerp_angle(player.rotation.y, atan2(direction.x, direction.z), delta * 10.0)
+		player.rotation.y = lerp_angle(player.rotation.y, atan2(-direction.x, -direction.z), delta * 10.0)
 	_tick_enemies(delta)
 	fire_cooldown = maxf(0, fire_cooldown - delta)
 	if (fire_held or Input.is_action_pressed("fire")) and fire_cooldown <= 0:
@@ -496,6 +568,7 @@ func _shoot() -> void:
 		return
 	ammo -= 1
 	fire_cooldown = 0.12
+	_muzzle_flash()
 	var origin := camera.global_position
 	var direction := -camera.global_transform.basis.z
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 70.0)
