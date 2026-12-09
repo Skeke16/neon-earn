@@ -3,6 +3,26 @@
 #include "Components/ActorComponent.h"
 #include "IFRaidInventoryComponent.generated.h"
 
+UENUM(BlueprintType)
+enum class EIFRaidItemType : uint8
+{
+    Empty,
+    Scrap,
+    Medkit,
+    MechanicalPart,
+    DataCore
+};
+
+USTRUCT(BlueprintType)
+struct FIFRaidInventorySlot
+{
+    GENERATED_BODY()
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Inventory")
+    EIFRaidItemType ItemType = EIFRaidItemType::Empty;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Inventory")
+    int32 Quantity = 0;
+};
+
 UCLASS(ClassGroup=(Raid), meta=(BlueprintSpawnableComponent))
 class IRONFRONTIER_API UIFRaidInventoryComponent : public UActorComponent
 {
@@ -27,9 +47,15 @@ public:
     UFUNCTION(BlueprintPure, Category="Raid") int32 GetCarriedDataCores() const { return CarriedDataCores; }
     UFUNCTION(BlueprintPure, Category="Raid") int32 GetStashDataCores() const { return StashDataCores; }
     UFUNCTION(BlueprintPure, Category="Raid") bool IsRaidActive() const { return bRaidActive; }
+    UFUNCTION(BlueprintPure, Category="Inventory") int32 GetSlotCount() const { return InventorySlots.Num(); }
+    UFUNCTION(BlueprintPure, Category="Inventory") EIFRaidItemType GetSlotItemType(int32 Index) const;
+    UFUNCTION(BlueprintPure, Category="Inventory") int32 GetSlotQuantity(int32 Index) const;
+    UFUNCTION(BlueprintPure, Category="Inventory") int32 GetFreeSlotCount() const;
 protected:
     virtual void BeginPlay() override;
 private:
+    static constexpr int32 InventorySlotCapacity = 12;
+    UPROPERTY(VisibleAnywhere, Category="Inventory") TArray<FIFRaidInventorySlot> InventorySlots;
     UPROPERTY(VisibleAnywhere, Category="Raid") int32 CarriedScrap = 0;
     UPROPERTY(VisibleAnywhere, Category="Raid") int32 StashScrap = 0;
     UPROPERTY(VisibleAnywhere, Category="Raid") int32 CarriedMedkits = 0;
@@ -41,6 +67,7 @@ private:
     UPROPERTY(VisibleAnywhere, Category="Raid") bool bRaidActive = true;
     UPROPERTY(VisibleAnywhere, Category="Raid") bool bIsExtracting = false;
     UPROPERTY(VisibleAnywhere, Category="Raid") float ExtractionProgress = 0.0f;
+    void RebuildInventorySlots();
     void LoadStash();
     void SaveStash() const;
 };
