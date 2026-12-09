@@ -30,12 +30,12 @@ A cinematic industrial safehouse / underground outpost, a visible operator chara
 
 ## Current status
 
-This is an early Unreal migration prototype. It now includes a native third-person character with keyboard/mouse movement and camera, a runtime-generated greybox industrial test yard, a basic game mode, and a runtime-built main-menu shell. The menu entries are visual placeholders and are not wired to gameplay screens yet. The greybox arena uses engine primitive geometry, not final art. No Unreal compile has been run in this environment, so source compatibility still needs editor/build validation. No Android/iOS package is claimed until an Unreal build and device test succeed.
+This is an early Unreal migration prototype. It includes a native third-person character with keyboard/mouse movement and camera, a runtime-generated greybox industrial test yard, data-asset definitions for operator cosmetics, weapon families, weapon skins and ARC machine archetypes, an ARC enemy prototype, a basic game mode, and a runtime-built main-menu shell. The menu entries are visual placeholders and are not wired to gameplay screens yet. The greybox arena uses engine primitive geometry, not final art. The customization and ARC systems are data/code foundations only: final meshes, materials, animation, combat AI, unlock/equip UI and saving are still outstanding. No Unreal compile has been run in this environment, so source compatibility still needs editor/build validation. No Android/iOS package is claimed until an Unreal build and device test succeed.
 
 ## Next implementation milestones
 
-1. Open in Unreal Engine 5.4, generate project files, compile, and validate the greybox character spawn and menu.
-2. Import environment, operator, weapon, and ARC machine assets; implement combat, AI perception, loot, and extraction.
+1. Open in Unreal Engine 5.4, generate project files, compile, and validate the character, greybox arena, menu and ARC prototype.
+2. Import operator, weapon, weapon-skin and original ARC machine assets; implement cosmetic slots, unlock/equip/save, combat, perception, loot and extraction.
 3. Implement replicated PvPvE sessions and dedicated authoritative servers.
 4. Add persistent stash, loadouts, progression, matchmaking, and player accounts.
 5. Build and profile on real Android devices; then complete iOS packaging/signing.
