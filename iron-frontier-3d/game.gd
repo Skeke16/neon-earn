@@ -163,7 +163,7 @@ func _build_player() -> void:
 	_make_soldier(player)
 	camera_pivot = Node3D.new()
 	camera_pivot.position = Vector3(0, 1.55, 0)
-	pivot.rotation.y = yaw
+	camera_pivot.rotation.y = yaw
 	player.add_child(camera_pivot)
 	var spring := SpringArm3D.new()
 	spring.spring_length = 5.2
@@ -315,8 +315,8 @@ func _input(event: InputEvent) -> void:
 				look_touch = -1
 	elif event is InputEventScreenDrag:
 		if event.index == move_touch_id:
-			var delta := event.position - joystick_center
-			move_touch = delta.limit_length(65) / 65.0
+			var drag_delta: Vector2 = event.position - joystick_center
+			move_touch = drag_delta.limit_length(65) / 65.0
 			joystick_knob = joystick_center + move_touch * 65.0
 		elif event.index == look_touch:
 			yaw -= event.relative.x * 0.006
