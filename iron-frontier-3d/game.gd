@@ -1,5 +1,29 @@
 extends Node3D
 
+class TacticalMap extends Control:
+	var player_marker := Vector2(0.5,0.5)
+	var extraction_marker := Vector2(0.85,0.15)
+	var hostile_markers: Array[Vector2] = []
+	func set_markers(player_pos: Vector2, hostiles: Array[Vector2]) -> void:
+		player_marker = player_pos
+		hostile_markers = hostiles
+		queue_redraw()
+	func _draw() -> void:
+		var bounds := Rect2(Vector2.ZERO, size)
+		draw_rect(bounds, Color(0.025,0.045,0.04,0.92), true)
+		draw_rect(bounds, Color(0.68,0.72,0.55,0.9), false, 2.0)
+		for i in range(1,4):
+			var p := size.x * float(i) / 4.0
+			draw_line(Vector2(p,3), Vector2(p,size.y-3), Color(0.35,0.43,0.36,0.42), 1.0)
+			draw_line(Vector2(3,p), Vector2(size.x-3,p), Color(0.35,0.43,0.36,0.42), 1.0)
+		var ex := Vector2(extraction_marker.x*size.x, extraction_marker.y*size.y)
+		draw_circle(ex, 7.0, Color(0.12,0.9,0.52))
+		draw_arc(ex, 11.0, 0.0, TAU, 32, Color(0.12,0.9,0.52,0.8), 1.5)
+		for marker in hostile_markers:
+			draw_circle(Vector2(marker.x*size.x,marker.y*size.y), 3.5, Color(0.95,0.28,0.18))
+		draw_circle(Vector2(player_marker.x*size.x,player_marker.y*size.y), 5.0, Color(0.92,0.94,0.78))
+		draw_circle(Vector2(player_marker.x*size.x,player_marker.y*size.y), 8.0, Color(0.92,0.94,0.78,0.28), false, 1.2)
+
 const WORLD_SIZE := 72.0
 const ENEMY_COUNT := 8
 var player: CharacterBody3D
@@ -23,6 +47,7 @@ var menu_layer: CanvasLayer
 var joystick_ring: Panel
 var joystick_dot: Panel
 var aiming := false
+var tactical_map: TacticalMap
 var message := "CLEAR THE SECTOR  •  FIND LOOT  •  EXTRACT"
 var enemies: Array[CharacterBody3D] = []
 var crates: Array[Node3D] = []
@@ -370,6 +395,12 @@ func _build_hud() -> void:
 	ammo_label.add_theme_font_size_override("font_size", 25)
 	ammo_label.add_theme_color_override("font_color", Color(1.0,0.82,0.48))
 	hud.add_child(ammo_label)
+	tactical_map = TacticalMap.new()
+	tactical_map.position = Vector2(-170,60)
+	tactical_map.size = Vector2(142,142)
+	tactical_map.anchor_left = 1.0
+	tactical_map.anchor_right = 1.0
+	hud.add_child(tactical_map)
 	var fire_btn := _button("FIRE", Vector2(-150,-170), Vector2(118,100))
 	fire_btn.anchor_left = 1.0
 	fire_btn.anchor_top = 1.0
@@ -720,4 +751,11 @@ func _update_hud() -> void:
 		return
 	status_label.text = message
 	hp_bar.value = hp
+	if is_instance_valid(tactical_map) and is_instance_valid(player):
+		var player_marker := Vector2((player.position.x + WORLD_SIZE*0.5) / WORLD_SIZE, (WORLD_SIZE*0.5 - player.position.z) / WORLD_SIZE)
+		var hostile_markers: Array[Vector2] = []
+		for bot in enemies:
+			if is_instance_valid(bot):
+				hostile_markers.append(Vector2((bot.position.x + WORLD_SIZE*0.5) / WORLD_SIZE, (WORLD_SIZE*0.5 - bot.position.z) / WORLD_SIZE))
+		tactical_map.set_markers(player_marker, hostile_markers)
 	ammo_label.text = "AMMO  %02d / %03d     KILLS %d     LOOT %d" % [ammo, reserve, kills, loot]
