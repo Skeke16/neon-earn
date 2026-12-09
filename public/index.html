@@ -67,6 +67,17 @@
 
       </section>
 
+      <section class="tab-page hidden" id="advertiser-page">
+        <div class="welcome-panel"><span class="eyebrow">ДЛЯ БИЗНЕСА</span><h1>Рекламодателям</h1><p>Создавай задания, привлекай аудиторию и оплачивай только подтверждённые выполнения. Бюджет резервируется перед модерацией.</p><div class="balance-line"><span class="currency">$</span><strong id="advertiser-balance">0.00</strong></div><p>Доступный рекламный баланс</p></div>
+        <section class="section"><div class="section-heading"><div><span class="eyebrow">ПОПОЛНЕНИЕ</span><h2>Заявка на пополнение</h2></div></div>
+          <form id="topup-form" class="panel form-panel"><label for="topup-amount">Сумма, USD</label><input id="topup-amount" type="number" min="1" step="0.01" required placeholder="Например, 25.00"><label for="topup-details">Информация об оплате</label><textarea id="topup-details" rows="3" required minlength="4" placeholder="Напиши администратору, как и когда оплатил"></textarea><p class="form-hint">После проверки администратор вручную зачислит средства на отдельный рекламный баланс.</p><button class="btn btn-primary full">Отправить заявку</button></form>
+          <div id="topup-history" class="task-list"></div>
+        </section>
+        <section class="section"><div class="section-heading"><div><span class="eyebrow">НОВАЯ РЕКЛАМА</span><h2>Создать задание</h2></div></div>
+          <form id="campaign-form" class="panel form-panel"><label for="campaign-title">Название</label><input id="campaign-title" required minlength="3" placeholder="Например, Подпишись на канал"><label for="campaign-type">Тип задания</label><select id="campaign-type"><option value="subscribe">Подписаться</option><option value="like">Поставить лайк</option><option value="repost">Сделать репост</option><option value="other">Другое действие</option></select><label for="campaign-description">Что должен сделать исполнитель</label><textarea id="campaign-description" rows="3" required minlength="5" placeholder="Подробные условия выполнения"></textarea><label for="campaign-url">Ссылка на канал или публикацию</label><input id="campaign-url" type="url" placeholder="https://..."><label for="campaign-reward">Оплата за одно выполнение, USD</label><input id="campaign-reward" type="number" min="0.01" max="1000" step="0.01" required value="0.10"><label for="campaign-quantity">Количество выполнений</label><input id="campaign-quantity" type="number" min="1" max="100000" step="1" required value="100"><p class="form-hint" id="campaign-total">Общий бюджет: $10.00</p><p class="form-hint">Средства резервируются сразу. Кампания публикуется только после модерации. Оплата исполнителям — после проверки подтверждений.</p><button class="btn btn-primary full">Отправить на модерацию</button></form>
+          <div id="campaign-history" class="task-list"></div>
+        </section>
+      </section>
       <section class="tab-page hidden" id="history-page">
       <section class="section" id="history-section">
         <div class="section-heading"><div><span class="eyebrow">АКТИВНОСТЬ</span><h2>История</h2></div></div>
@@ -78,7 +89,7 @@
   </main>
 
   <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Навигация">
-    <a href="#home" class="nav-item active" data-tab="home"><span>⌂</span>Главная</a><a href="#tasks-section" class="nav-item" data-tab="tasks"><span>✦</span>Задания</a><a href="#withdraw-section" class="nav-item" data-tab="balance"><span>◈</span>Баланс</a><a href="#history-section" class="nav-item" data-tab="history"><span>◷</span>История</a>
+    <a href="#home" class="nav-item active" data-tab="home"><span>⌂</span>Главная</a><a href="#tasks-section" class="nav-item" data-tab="tasks"><span>✦</span>Задания</a><a href="#withdraw-section" class="nav-item" data-tab="balance"><span>◈</span>Баланс</a><a href="#advertiser-section" class="nav-item" data-tab="advertiser"><span>▣</span>Реклама</a><a href="#history-section" class="nav-item" data-tab="history"><span>◷</span>История</a>
   </nav>
 
   <dialog id="proof-dialog" class="dialog"><form id="proof-form" method="dialog"><button type="button" class="dialog-close" id="close-dialog">×</button><span class="eyebrow">ПОДТВЕРЖДЕНИЕ</span><h2 id="proof-title">Выполнение задания</h2><p id="proof-description" class="muted"></p><label for="proof-text">Что ты сделал?</label><textarea id="proof-text" rows="4" minlength="4" maxlength="1000" placeholder="Опиши выполнение задания или добавь ссылку на подтверждение" required></textarea><p class="form-hint">Подтверждение проверит администратор. Не отправляй пароли и секретные данные.</p><button class="btn btn-primary full" type="submit">Отправить на проверку</button></form></dialog>
