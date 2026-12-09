@@ -11,7 +11,7 @@ import { startTelegramBot, notifyAdmin, notifyUser, stopTelegramBot } from './bo
 const app = express();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, '..', 'public');
-const databasePath = process.env.DATABASE_PATH || path.join(__dirname, 'neon-earn.sqlite');
+const databasePath = process.env.DATABASE_PATH || (process.env.RENDER ? '/tmp/neon-earn.sqlite' : path.join(__dirname, 'neon-earn.sqlite'));
 const PORT = Number(process.env.PORT || 3001);
 const DEMO_MODE = process.env.DEMO_MODE === 'true';
 const allowedOrigins = (process.env.WEB_ORIGIN || '').split(',').map((value) => value.trim()).filter(Boolean);
@@ -21,7 +21,7 @@ if (!DEMO_MODE) {
   if (!process.env.BOT_TOKEN) throw new Error('BOT_TOKEN is required in production.');
   if (!process.env.ADMIN_KEY || process.env.ADMIN_KEY.length < 32) throw new Error('ADMIN_KEY must contain at least 32 characters in production.');
   if (!webAppUrl) throw new Error('WEB_APP_URL or Render external hostname is required in production.');
-  if (!process.env.DATABASE_PATH) throw new Error('DATABASE_PATH must point to the persistent disk in production.');
+  if (!process.env.DATABASE_PATH) throw new Error('DATABASE_PATH must be configured.');
 }
 
 app.set('trust proxy', 1);
@@ -376,7 +376,7 @@ app.post('/api/admin/tasks', admin, (req, res) => {
 
 const server = app.listen(PORT, '0.0.0.0', () => {
   console.log('NEON EARN listening on ' + PORT + '; database: ' + databasePath);
-  startTelegramBot();
+  startTelegramBot(app);
 });
 
 function shutdown(signal) {
