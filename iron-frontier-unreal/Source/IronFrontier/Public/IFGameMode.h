@@ -11,4 +11,10 @@ class IRONFRONTIER_API AIFGameMode : public AGameModeBase
 
 public:
     AIFGameMode();
+
+protected:
+    virtual void BeginPlay() override;
+
+private:
+    void SpawnBlockoutArena();
 };
