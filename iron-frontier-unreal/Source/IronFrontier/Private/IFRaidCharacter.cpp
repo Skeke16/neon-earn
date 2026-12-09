@@ -3,6 +3,8 @@
 #include "IFRaidInventoryComponent.h"
 #include "IFRaidInteractable.h"
 #include "Engine/World.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/PlayerController.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -35,7 +37,25 @@ AIFRaidCharacter::AIFRaidCharacter()
     WeaponComponent = CreateDefaultSubobject<UIFWeaponComponent>(TEXT("WeaponComponent"));
     RaidInventory = CreateDefaultSubobject<UIFRaidInventoryComponent>(TEXT("RaidInventory"));
 }
-void AIFRaidCharacter::BeginPlay() { Super::BeginPlay(); }
+void AIFRaidCharacter::BeginPlay() { Super::BeginPlay(); Health = MaxHealth; }
+
+void AIFRaidCharacter::ReceiveRaidDamage(float Amount)
+{
+    if (bIsEliminated || Amount <= 0.0f) return;
+    Health = FMath::Max(0.0f, Health - Amount);
+    if (Health > 0.0f) return;
+    bIsEliminated = true;
+    if (RaidInventory) RaidInventory->LoseCarriedScrap();
+    GetCharacterMovement()->DisableMovement();
+    if (APlayerController* PC = Cast<APlayerController>(Controller))
+        GetWorldTimerManager().SetTimer(RespawnTimer, this, &AIFRaidCharacter::RespawnAfterDelay, 4.0f, false);
+}
+
+void AIFRaidCharacter::RespawnAfterDelay()
+{
+    if (APlayerController* PC = Cast<APlayerController>(Controller))
+        if (AGameModeBase* GM = GetWorld()->GetAuthGameMode()) GM->RestartPlayer(PC);
+}
 void AIFRaidCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
     Super::SetupPlayerInputComponent(PlayerInputComponent);
