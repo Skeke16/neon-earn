@@ -10,6 +10,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
+#include "InputCoreTypes.h"
 
 AIFRaidCharacter::AIFRaidCharacter()
 {
@@ -47,10 +48,18 @@ void AIFRaidCharacter::BeginPlay()
 void AIFRaidCharacter::ReceiveRaidDamage(float Amount)
 {
     if (bIsEliminated || Amount <= 0.0f) return;
-    Health = FMath::Max(0.0f, Health - Amount);
+    float RemainingDamage = Amount;
+    if (ArmorDurability > 0.0f)
+    {
+        const float Absorbed = FMath::Min(ArmorDurability, Amount * 0.5f);
+        ArmorDurability = FMath::Max(0.0f, ArmorDurability - Absorbed);
+        RemainingDamage -= Absorbed;
+    }
+    Health = FMath::Max(0.0f, Health - RemainingDamage);
     if (Health > 0.0f) return;
     bIsEliminated = true;
     if (RaidInventory) RaidInventory->LoseCarriedScrap();
+    ArmorDurability = 0.0f;
     GetCharacterMovement()->DisableMovement();
     if (Cast<APlayerController>(Controller))
         GetWorldTimerManager().SetTimer(RespawnTimer, this, &AIFRaidCharacter::RespawnAfterDelay, 4.0f, false);
@@ -87,7 +96,7 @@ void AIFRaidCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
     PlayerInputComponent->BindAction("Fire", IE_Pressed, WeaponComponent, &UIFWeaponComponent::Fire);
     PlayerInputComponent->BindAction("Reload", IE_Pressed, WeaponComponent, &UIFWeaponComponent::Reload);
     PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &AIFRaidCharacter::Interact);
-    PlayerInputComponent->BindAction("UseMedkit", IE_Pressed, this, &AIFRaidCharacter::UseMedkitInput);
+    PlayerInputComponent->BindAction("UseMedkit", IE_Pressed, this, &AIFRaidCharacter::UseMedkitInput);\n    PlayerInputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AIFRaidCharacter::EquipFieldArmorInput);
 }
 void AIFRaidCharacter::MoveForward(float Value)
 {
