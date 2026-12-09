@@ -30,7 +30,7 @@ No files or other secrets need to be entered manually. Render supplies the Mini 
 
 ## Admin panel
 
-Render generates `ADMIN_KEY` automatically. To sign in at `/admin`, copy it from Render → service → Environment; do not share it.
+Open `/admin` from the NEON EARN Mini App or the bot's `/admin` Web App button while signed in with the Telegram account whose ID matches `ADMIN_TELEGRAM_ID`. The panel verifies Telegram's signed WebApp session automatically. The generated `ADMIN_KEY` remains available only as a manual fallback; never share it.
 
 Optional notifications: send `/id` to the bot, then add the returned numeric ID as `ADMIN_TELEGRAM_ID` in Render. The admin account must also send `/start` to the bot.
 
