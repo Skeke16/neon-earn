@@ -36,6 +36,7 @@ var rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	rng.randomize()
 	_build_environment()
+	_build_environment_details()
 	_build_player()
 	_spawn_enemies()
 	_spawn_loot()
@@ -116,40 +117,46 @@ func _build_environment() -> void:
 	_box(self, Vector3(25, 2.2, 25), Vector3(0.35, 4.4, 0.35), Color(0.12,0.9,0.46), false)
 
 func _make_soldier(parent: Node3D, hostile := false) -> void:
-	var uniform := Color(0.16,0.35,0.29) if not hostile else Color(0.48,0.17,0.14)
-	var armor := Color(0.09,0.17,0.16) if not hostile else Color(0.27,0.10,0.09)
-	var torso := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.42
-	capsule.height = 1.15
-	torso.mesh = capsule
-	torso.material_override = _mat(uniform)
-	torso.position.y = 1.12
-	parent.add_child(torso)
+	var uniform := Color(0.20,0.27,0.20) if not hostile else Color(0.34,0.12,0.10)
+	var armor := Color(0.075,0.105,0.09) if not hostile else Color(0.19,0.075,0.065)
+	var fabric := Color(0.31,0.34,0.24) if not hostile else Color(0.43,0.19,0.14)
+	_detail_box(parent, Vector3(0,1.12,0), Vector3(0.72,0.82,0.42), uniform)
+	_detail_box(parent, Vector3(0,1.18,-0.245), Vector3(0.57,0.52,0.10), armor)
+	_detail_box(parent, Vector3(0,1.12,0.30), Vector3(0.42,0.55,0.16), armor)
+	_detail_box(parent, Vector3(-0.40,1.12,0), Vector3(0.22,0.68,0.25), uniform)
+	_detail_box(parent, Vector3(0.40,1.12,0), Vector3(0.22,0.68,0.25), uniform)
 	var head := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.27
-	sphere.height = 0.54
+	sphere.radius = 0.245
+	sphere.height = 0.49
 	head.mesh = sphere
-	head.material_override = _mat(Color(0.67,0.54,0.40))
-	head.position.y = 1.92
+	head.material_override = _mat(Color(0.60,0.48,0.35))
+	head.position = Vector3(0,1.86,0)
 	parent.add_child(head)
-	for side in [-1.0, 1.0]:
+	var helmet := MeshInstance3D.new()
+	var helmet_mesh := SphereMesh.new()
+	helmet_mesh.radius = 0.265
+	helmet_mesh.height = 0.30
+	helmet.mesh = helmet_mesh
+	helmet.material_override = _mat(armor)
+	helmet.position = Vector3(0,2.02,0.015)
+	parent.add_child(helmet)
+	_detail_box(parent, Vector3(0,1.83,-0.205), Vector3(0.34,0.10,0.08), fabric)
+	for side in [-1.0,1.0]:
 		var leg := MeshInstance3D.new()
 		var leg_mesh := CapsuleMesh.new()
-		leg_mesh.radius = 0.16
-		leg_mesh.height = 0.78
+		leg_mesh.radius = 0.15
+		leg_mesh.height = 0.76
 		leg.mesh = leg_mesh
-		leg.material_override = _mat(armor)
-		leg.position = Vector3(side * 0.22, 0.42, 0)
+		leg.material_override = _mat(uniform)
+		leg.position = Vector3(side*0.20,0.43,0.015)
 		parent.add_child(leg)
-	var gun := MeshInstance3D.new()
-	var gun_mesh := BoxMesh.new()
-	gun_mesh.size = Vector3(0.16, 0.16, 1.0)
-	gun.mesh = gun_mesh
-	gun.material_override = _mat(Color(0.075,0.085,0.08), 0.5)
-	gun.position = Vector3(0.36, 1.32, -0.48)
-	parent.add_child(gun)
+		_detail_box(parent, Vector3(side*0.20,0.12,-0.045), Vector3(0.29,0.22,0.43), armor)
+		_detail_box(parent, Vector3(side*0.43,1.28,-0.015), Vector3(0.20,0.42,0.22), fabric)
+	_detail_box(parent, Vector3(0.38,1.34,-0.28), Vector3(0.14,0.14,0.72), Color(0.055,0.065,0.06))
+	_detail_box(parent, Vector3(0.38,1.34,-0.70), Vector3(0.07,0.07,0.34), Color(0.025,0.03,0.028))
+	_detail_box(parent, Vector3(0.38,1.20,-0.28), Vector3(0.09,0.26,0.15), Color(0.09,0.10,0.085))
+	_detail_box(parent, Vector3(0.38,1.46,-0.27), Vector3(0.10,0.08,0.18), Color(0.025,0.03,0.028))
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
