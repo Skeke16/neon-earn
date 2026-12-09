@@ -41,7 +41,7 @@ jobs:
           mkdir -p "$ANDROID_HOME/cmdline-tools/latest" /tmp/android-cli
           wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/android-cli.zip
           unzip -q /tmp/android-cli.zip -d /tmp/android-cli
-          cp -a /tmp/android-cli/cmdline-tools/. "$ANDROID_HOME/cmdline-tools/latest/"
+          cp -r /tmp/android-cli/cmdline-tools/. "$ANDROID_HOME/cmdline-tools/latest/"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           mkdir -p "$RUNNER_TEMP"
           if [ ! -f "$RUNNER_TEMP/debug.keystore" ]; then
