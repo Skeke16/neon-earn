@@ -162,6 +162,8 @@ CREATE TABLE IF NOT EXISTS advertiser_campaigns (
 `);
 const campaignColumns = db.prepare('PRAGMA table_info(advertiser_campaigns)').all().map(row => row.name);
 if (!campaignColumns.includes('url')) db.exec('ALTER TABLE advertiser_campaigns ADD COLUMN url TEXT');
+for (const [table, column, definition] of [['withdrawals','fee','REAL NOT NULL DEFAULT 0'],['withdrawals','net_amount','REAL NOT NULL DEFAULT 0'],['advertiser_campaigns','platform_fee','REAL NOT NULL DEFAULT 0'],['advertiser_campaigns','charged_total','REAL NOT NULL DEFAULT 0']]) { const columns=db.prepare('PRAGMA table_info('+table+')').all().map(row=>row.name); if(!columns.includes(column)) db.exec('ALTER TABLE '+table+' ADD COLUMN '+column+' '+definition); }
+db.prepare('UPDATE advertiser_campaigns SET charged_total=total_budget WHERE charged_total=0 AND platform_fee=0').run();
 
 if ((DEMO_MODE || process.env.SEED_SAMPLE_TASKS === 'true') && db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n === 0) {
   const add = db.prepare('INSERT INTO tasks (title, description, reward, url) VALUES (?, ?, ?, ?)');
@@ -336,13 +338,12 @@ app.post('/api/withdrawals', auth, (req, res) => {
     const user = db.prepare('SELECT balance FROM users WHERE id=?').get(req.user.id);
     const pending = db.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM withdrawals WHERE user_id=? AND status='pending'").get(req.user.id).n;
     if (user.balance - pending < amount) throw new Error('Недостаточно средств для вывода');
-    db.prepare('INSERT INTO withdrawals (user_id,amount,method,details) VALUES (?,?,?,?)').run(req.user.id, amount, method, details);
+    const fee=Math.round(amount*0.10*100)/100; const netAmount=Math.round((amount-fee)*100)/100; db.prepare('INSERT INTO withdrawals (user_id,amount,fee,net_amount,method,details) VALUES (?,?,?,?,?,?)').run(req.user.id,amount,fee,netAmount,method,details);
   });
 
   try {
     tx();
-    notifyAdmin('NEON EARN: новая заявка на вывод $' + amount.toFixed(2) + '. Telegram ID: ' + req.user.telegram_id + '. Способ: ' + method + '. Проверь реквизиты в панели администратора.');
-    res.json({ ok: true, message: 'Заявка на вывод отправлена на ручную проверку' });
+    const fee=Math.round(amount*0.10*100)/100; const netAmount=Math.round((amount-fee)*100)/100; notifyAdmin('NEON EARN: заявка на вывод $'+amount.toFixed(2)+'. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Способ: '+method+'. Проверь реквизиты в панели администратора.'); res.json({ok:true,fee,netAmount,message:'Заявка отправлена. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+' (до комиссии платёжной сети).'});
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -350,7 +351,7 @@ app.post('/api/withdrawals', auth, (req, res) => {
 
 app.get('/api/withdrawals', auth, (req, res) => {
   res.json(db.prepare(
-    'SELECT id,amount,method,status,note,created_at AS createdAt FROM withdrawals WHERE user_id=? ORDER BY id DESC LIMIT 30'
+    'SELECT id,amount,fee,net_amount AS netAmount,method,status,note,created_at AS createdAt FROM withdrawals WHERE user_id=? ORDER BY id DESC LIMIT 30'
   ).all(req.user.id));
 });
 
@@ -396,7 +397,7 @@ app.post('/api/admin/submissions/:id/review', admin, (req, res) => {
 
 app.get('/api/admin/withdrawals', admin, (_req, res) => {
   res.json(db.prepare(`
-    SELECT w.id,w.amount,w.method,w.details,w.status,w.note,w.created_at AS createdAt,u.telegram_id AS telegramId,u.username
+    SELECT w.id,w.amount,w.fee,w.net_amount AS netAmount,w.method,w.details,w.status,w.note,w.created_at AS createdAt,u.telegram_id AS telegramId,u.username
     FROM withdrawals w JOIN users u ON u.id=w.user_id ORDER BY w.id DESC LIMIT 200
   `).all());
 });
@@ -416,7 +417,7 @@ app.post('/api/admin/withdrawals/:id/review', admin, (req, res) => {
       if (user.balance < withdrawal.amount) throw new Error('Недостаточно средств на балансе');
       db.prepare('UPDATE users SET balance=balance-? WHERE id=?').run(withdrawal.amount, withdrawal.user_id);
       db.prepare('INSERT INTO ledger (user_id,amount,kind,description) VALUES (?,?,?,?)')
-        .run(withdrawal.user_id, -withdrawal.amount, 'debit', 'Вывод одобрен — выплата выполняется вручную');
+        .run(withdrawal.user_id,-withdrawal.amount,'debit','Вывод $'+Number(withdrawal.amount).toFixed(2)+': комиссия $'+Number(withdrawal.fee||0).toFixed(2)+', к выплате $'+Number(withdrawal.net_amount||withdrawal.amount).toFixed(2)+'. Выплата вручную.');
     }
 
     db.prepare('UPDATE withdrawals SET status=?,note=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?')
@@ -503,7 +504,7 @@ app.post('/api/admin/support/:id/reply', admin, (req,res) => {
 
 app.get('/api/advertiser', auth, (req,res) => {
   const topups = db.prepare('SELECT id,amount,payment_details AS paymentDetails,status,created_at AS createdAt FROM advertiser_topups WHERE user_id=? ORDER BY id DESC LIMIT 30').all(req.user.id);
-  const campaigns = db.prepare('SELECT id,title,task_type AS taskType,reward,quantity,total_budget AS totalBudget,status,paid_count AS paidCount,created_at AS createdAt FROM advertiser_campaigns WHERE user_id=? ORDER BY id DESC LIMIT 30').all(req.user.id);
+  const campaigns = db.prepare('SELECT id,title,task_type AS taskType,reward,quantity,total_budget AS totalBudget,platform_fee AS platformFee,charged_total AS chargedTotal,status,paid_count AS paidCount,created_at AS createdAt FROM advertiser_campaigns WHERE user_id=? ORDER BY id DESC LIMIT 30').all(req.user.id);
   res.json({balance:Number(req.user.advertiser_balance||0),topups,campaigns});
 });
 app.post('/api/deposits/verify', auth, (req,res) => {
@@ -582,16 +583,16 @@ app.post('/api/advertiser/campaigns', auth, (req,res) => {
   let safeUrl=null;
   if(rawUrl){try{const parsed=new URL(rawUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error();safeUrl=parsed.toString();}catch{return res.status(400).json({error:'Ссылка должна начинаться с HTTP или HTTPS'});}}
   if(!safeUrl&&type!=='other') return res.status(400).json({error:'Добавь ссылку на канал или публикацию'});
-  const total=Math.round(reward*quantity*100)/100;
+  const total=Math.round(reward*quantity*100)/100; const platformFee=Math.round(total*0.15*100)/100; const chargedTotal=Math.round((total+platformFee)*100)/100;
   try {
     const campaignId=db.transaction(()=>{
       const user=db.prepare('SELECT advertiser_balance FROM users WHERE id=?').get(req.user.id);
-      if(Number(user.advertiser_balance)<total) throw new Error('Недостаточно средств. Нужно $'+total.toFixed(2)+', доступно $'+Number(user.advertiser_balance).toFixed(2));
-      db.prepare('UPDATE users SET advertiser_balance=advertiser_balance-? WHERE id=?').run(total,req.user.id);
-      return db.prepare('INSERT INTO advertiser_campaigns (user_id,title,description,task_type,reward,quantity,total_budget,url) VALUES (?,?,?,?,?,?,?,?)').run(req.user.id,title,description,type,reward,quantity,total,safeUrl).lastInsertRowid;
+      if(Number(user.advertiser_balance)<chargedTotal) throw new Error('Недостаточно средств. Бюджет: $'+total.toFixed(2)+', комиссия 15%: $'+platformFee.toFixed(2)+', всего: $'+chargedTotal.toFixed(2)+', доступно $'+Number(user.advertiser_balance).toFixed(2));
+      db.prepare('UPDATE users SET advertiser_balance=advertiser_balance-? WHERE id=?').run(chargedTotal,req.user.id);
+      return db.prepare('INSERT INTO advertiser_campaigns (user_id,title,description,task_type,reward,quantity,total_budget,platform_fee,charged_total,url) VALUES (?,?,?,?,?,?,?,?,?,?)').run(req.user.id,title,description,type,reward,quantity,total,platformFee,chargedTotal,safeUrl).lastInsertRowid;
     })();
-    notifyAdmin('NEON EARN: новая рекламная кампания на модерацию. ID: '+campaignId+'. '+title+'. Бюджет: $'+total.toFixed(2)+'.');
-    res.json({ok:true,id:campaignId,message:'Кампания отправлена на модерацию. Бюджет зарезервирован.'});
+    notifyAdmin('NEON EARN: новая рекламная кампания. ID: '+campaignId+'. '+title+'. Бюджет: $'+total.toFixed(2)+'. Комиссия: $'+platformFee.toFixed(2)+'. Всего: $'+chargedTotal.toFixed(2)+'.');
+    res.json({ok:true,id:campaignId,message:'Бюджет $'+total.toFixed(2)+' + комиссия 15% ($'+platformFee.toFixed(2)+') = $'+chargedTotal.toFixed(2)+'.'});
   } catch(error) { res.status(400).json({error:error.message}); }
 });
 app.get('/api/admin/advertisers', admin, (_req,res)=>{
@@ -626,7 +627,7 @@ app.post('/api/admin/advertisers/campaigns/:id/review', admin, (req,res)=>{
         // URL may be added to description by advertiser in campaign form; tasks have a separate URL field.
         db.prepare('UPDATE advertiser_campaigns SET status=?,task_id=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?').run('approved',task.lastInsertRowid,c.id);
       } else {
-        db.prepare('UPDATE users SET advertiser_balance=advertiser_balance+? WHERE id=?').run(c.total_budget,c.user_id);
+        db.prepare('UPDATE users SET advertiser_balance=advertiser_balance+? WHERE id=?').run(c.charged_total||c.total_budget,c.user_id);
         db.prepare("UPDATE advertiser_campaigns SET status='rejected',reviewed_at=CURRENT_TIMESTAMP WHERE id=?").run(c.id);
       }
     })();
