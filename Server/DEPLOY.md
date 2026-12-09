@@ -1,44 +1,52 @@
-# NEON EARN — Render deployment
-
-The production frontend is in the repository-root `public/` directory. The Express server is in `Server/` and serves that sibling directory.
+# NEON EARN — Telegram Mini App deployment
 
 ## Render Web Service
 
 Connect `Skeke16/neon-earn` and use:
 
 - Runtime: Node
-- **Root Directory: leave blank** (use the repository root).
+- **Root Directory: leave blank** (repository root).
 - Build Command: `cd Server && npm install`
 - Start Command: `cd Server && npm start`
 - Health Check Path: `/api/health`
 
-Do not set Root Directory to `Server`: the server needs the sibling `public/` folder. Keeping the repository root as the service root ensures both directories are available.
+Do not set Root Directory to `Server`: the Express app serves the sibling repository-root `public/` directory.
 
-## Environment variables
+## Required environment variables
 
-- `BOT_TOKEN`: token from BotFather.
-- `ADMIN_KEY`: long random admin secret.
-- `DEMO_MODE`: `false` in production.
+- `BOT_TOKEN`: token from @BotFather.
+- `WEB_APP_URL`: full public HTTPS URL, e.g. `https://your-service.onrender.com`.
+- `ADMIN_KEY`: random secret of at least 32 characters.
+- `ADMIN_TELEGRAM_ID`: numeric Telegram ID that receives admin notifications.
+- `DEMO_MODE`: `false`.
 - `DATABASE_PATH`: `/var/data/neon-earn.sqlite`.
 
-Attach a persistent disk with mount path `/var/data`. Otherwise the SQLite database may be lost on redeploy/replacement.
+Attach a persistent disk mounted at `/var/data`. Leave `WEB_ORIGIN` unset for the same-origin production frontend. For a separate Vite development client, set `WEB_ORIGIN` to the exact comma-separated allowed origins.
+
+## Telegram bot setup
+
+1. Create the bot in @BotFather and set `BOT_TOKEN`.
+2. Set `WEB_APP_URL` to the deployed HTTPS Mini App URL.
+3. Set `ADMIN_TELEGRAM_ID` to the administrator's numeric Telegram user ID.
+4. Deploy/restart the Render service.
+5. Send `/start` to the bot. The bot sends an Open App button and configures the bot's menu button automatically.
+6. The configured admin can send `/admin` to receive the admin-panel URL.
+7. Optionally configure the Main Mini App in @BotFather to show the Launch App button on the bot profile.
+
+The bot uses long polling in the same Render web service. Do not run another poller with the same token or leave a competing webhook active.
 
 ## URLs
 
-- Main app: `https://YOUR-SERVICE.onrender.com/`
-- Admin panel: `https://YOUR-SERVICE.onrender.com/admin`
+- Mini App: `https://YOUR-SERVICE.onrender.com/`
+- Admin: `https://YOUR-SERVICE.onrender.com/admin`
 - Health: `https://YOUR-SERVICE.onrender.com/api/health`
 
-Configure the main HTTPS URL as the Mini App/menu button URL in @BotFather. Users must launch it through Telegram to authenticate. Direct access from a normal browser without Telegram `initData` shows the Telegram launch notice; a separate website login has not been built.
+## Important
 
-## Local preview
-
-From the repository root:
-
-```bash
-cd Server
-npm install
-cp .env.example .env
-```
-
-For a local browser preview only, set `DEMO_MODE=true` in local `.env`, then run `npm start` and open `http://localhost:3001/`. Never enable demo mode on a public service.
+- Telegram `initData` is verified on the server and must come from the bot associated with `BOT_TOKEN`.
+- Production startup fails early if `BOT_TOKEN`, `WEB_APP_URL`, or a sufficiently long `ADMIN_KEY` is missing.
+- Keep `DEMO_MODE=false` in production.
+- Attach persistent storage and back up SQLite.
+- Task rewards are credited only after admin approval.
+- Withdrawal approval records the debit but **does not send money**. Actual payout remains manual until a payment provider is integrated.
+- The admin receives task and withdrawal notifications only when `ADMIN_TELEGRAM_ID` is configured and the admin has started the bot.
