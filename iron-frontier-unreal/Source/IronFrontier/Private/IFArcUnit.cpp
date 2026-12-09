@@ -101,6 +101,7 @@ void AIFArcUnit::UpdateTargeting()
     FVector DesiredDirection = ToPlayer.GetSafeNormal2D();
     // Lightweight steering for the generated test arena (not a replacement for NavMesh).
     FCollisionQueryParams AvoidParams(SCENE_QUERY_STAT(ARCAvoidance), true, this);
+    AvoidParams.AddIgnoredActor(RaidPlayer);
     const FVector TraceStart = GetActorLocation() + FVector(0.0f, 0.0f, 45.0f);
     const FVector ForwardEnd = TraceStart + DesiredDirection * 260.0f;
     FHitResult ForwardHit;
