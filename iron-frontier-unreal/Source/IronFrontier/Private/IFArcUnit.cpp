@@ -2,6 +2,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/Pawn.h"
+#include "IFRaidCharacter.h"
 
 AIFArcUnit::AIFArcUnit()
 {
@@ -39,7 +40,14 @@ void AIFArcUnit::UpdateTargeting()
     const float Distance = FVector::Dist(GetActorLocation(), Player->GetActorLocation());
     if (Distance > DetectionRange) { CurrentTarget.Reset(); return; }
     CurrentTarget = Player;
-    // Target acquisition only; navigation, line-of-sight and role-specific attacks remain future work.
+    if (Distance <= AttackRange && AttackCooldown <= 0.0f)
+    {
+        if (AIFRaidCharacter* RaidCharacter = Cast<AIFRaidCharacter>(Player))
+        {
+            RaidCharacter->ReceiveRaidDamage(AttackDamage);
+            AttackCooldown = 1.5f;
+        }
+    }
 }
 void AIFArcUnit::ReceiveRaidDamage(float Damage)
 {
