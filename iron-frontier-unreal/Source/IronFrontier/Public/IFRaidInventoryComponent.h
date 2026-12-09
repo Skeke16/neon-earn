@@ -35,6 +35,9 @@ public:
     UFUNCTION(BlueprintCallable, Category="Inventory") bool ConsumeRaidParts(int32 Amount);
     UFUNCTION(BlueprintCallable, Category="Inventory") bool ConsumeCarriedMedkit();
     UFUNCTION(BlueprintCallable, Category="Raid") void AddRaidDataCores(int32 Amount);
+    UFUNCTION(BlueprintCallable, Category="Inventory") void SetCarryCapacity(int32 NewCapacity);
+    UFUNCTION(BlueprintPure, Category="Inventory") int32 GetCarryCapacity() const { return CarryCapacity; }
+    UFUNCTION(BlueprintPure, Category="Inventory") int32 GetCurrentCarryUnits() const;
     UFUNCTION(BlueprintCallable, Category="Raid") bool ExtractRaid();
     UFUNCTION(BlueprintCallable, Category="Raid") void LoseCarriedScrap();
     UFUNCTION(BlueprintCallable, Category="Raid") void SetExtractionProgress(float Progress) { bIsExtracting = Progress > 0.0f; ExtractionProgress = FMath::Clamp(Progress, 0.0f, 1.0f); }
@@ -58,6 +61,7 @@ protected:
 private:
     static constexpr int32 InventorySlotCapacity = 12;
     UPROPERTY(VisibleAnywhere, Category="Inventory") TArray<FIFRaidInventorySlot> InventorySlots;
+    UPROPERTY(VisibleAnywhere, Category="Inventory") int32 CarryCapacity = 80;
     UPROPERTY(VisibleAnywhere, Category="Raid") int32 CarriedScrap = 0;
     UPROPERTY(VisibleAnywhere, Category="Raid") int32 StashScrap = 0;
     UPROPERTY(VisibleAnywhere, Category="Raid") int32 CarriedMedkits = 0;
