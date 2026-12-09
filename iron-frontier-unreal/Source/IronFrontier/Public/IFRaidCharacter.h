@@ -33,6 +33,7 @@ private:
     bool bIsEliminated = false;
     FTimerHandle RespawnTimer;
     void RespawnAfterDelay();
+    void UseMedkitInput();
     void MoveForward(float Value);
     void MoveRight(float Value);
     void Turn(float Value);
