@@ -128,7 +128,18 @@ try {
   assert.notEqual(secondRun.status, 0, 'migration must refuse to import into a non-empty target');
   const count = await client.query('SELECT COUNT(*)::int AS n FROM users');
   assert.equal(count.rows[0].n, 2, 'refused second run must not change imported data');
-  console.log('SQLite-to-PostgreSQL migration, referral ordering, exact cents, XP preservation and non-empty guard passed.');
+
+  // Unknown source tables must stop migration rather than be silently omitted.
+  sqlite.exec('CREATE TABLE legacy_rewards (id INTEGER PRIMARY KEY, payload TEXT)');
+  const unknownTableRun = spawnSync(process.execPath, [path.join(root, 'migrate-sqlite-to-postgres.js')], {
+    encoding: 'utf8',
+    env: { ...process.env, SQLITE_SOURCE_PATH: sqlitePath, DATABASE_URL: connectionString }
+  });
+  assert.notEqual(unknownTableRun.status, 0, 'migration must refuse source tables without an explicit mapping');
+  assert.match(unknownTableRun.stderr, /not covered by this migration/, 'unknown table refusal should explain the missing mapping');
+  const unchanged = await client.query('SELECT COUNT(*)::int AS n FROM users');
+  assert.equal(unchanged.rows[0].n, 2, 'unknown source table refusal must not alter imported data');
+  console.log('SQLite-to-PostgreSQL migration, referral ordering, exact cents, XP preservation, non-empty guard and unknown-table guard passed.');
 } finally {
   sqlite.close();
   await client.end();
