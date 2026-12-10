@@ -250,24 +250,21 @@ $('daily-claim').addEventListener('click', async () => {
 $('refresh-btn').addEventListener('click', loadApp);
 $('retry-btn').addEventListener('click', loadApp);
 
-const tabTargets = { home:'home-page', tasks:'tasks-page', balance:'balance-page', advertiser:'advertiser-page', history:'history-page', support:'support-page' };
+const tabTargets = { home:'home-page', menu:'menu-page', support:'support-page' };
 function activateTab(name, updateHash = true) {
   const tab = tabTargets[name] ? name : 'home';
   Object.entries(tabTargets).forEach(([key, id]) => $(id).classList.toggle('hidden', key !== tab));
   document.querySelectorAll('.nav-item').forEach(link => link.classList.toggle('active', link.dataset.tab === tab));
   if (updateHash) {
-    const hashes = { home:'#home', tasks:'#tasks-section', balance:'#withdraw-section', history:'#history-section', advertiser:'#advertiser-section', support:'#support-section' };
+    const hashes = { home:'#home', menu:'#menu', support:'#support' };
     history.replaceState(null, '', hashes[tab]);
   }
   window.scrollTo({ top:0, behavior:'smooth' });
 }
 function tabFromHash() {
   const hash = location.hash;
-  if (hash === '#tasks-section') return 'tasks';
-  if (hash === '#withdraw-section' || hash === '#balance-section') return 'balance';
-  if (hash === '#history-section') return 'history';
-  if (hash === '#advertiser-section') return 'advertiser';
-  if (hash === '#support-section') return 'support';
+  if (hash === '#support') return 'support';
+  if (hash === '#menu' || ['#tasks-section','#withdraw-section','#balance-section','#history-section','#advertiser-section'].includes(hash)) return 'menu';
   return 'home';
 }
 document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('click', event => {
