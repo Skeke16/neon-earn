@@ -31,7 +31,7 @@ const moneyColumns = new Set([
   'total_budget','platform_fee','charged_total'
 ]);
 const sqlite = new Database(sourcePath, { readonly: true, fileMustExist: true });
-const client = new Client({ connectionString, ssl: { rejectUnauthorized: false }, application_name: 'neon-earn-one-time-migration' });
+const client = new Client({ connectionString, ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false }, application_name: 'neon-earn-one-time-migration' });
 
 try {
   await client.connect();
