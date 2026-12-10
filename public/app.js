@@ -148,7 +148,7 @@ async function loadApp() {
     $('referral-link').value = referrals.link || 'Ссылка пока недоступна. Открой приложение ещё раз.';
     $('referral-count').textContent = referrals.invited;
     $('referral-earned').textContent = '$' + money(referrals.earned);
-    state.user = me; $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
+    state.user = me; $('balance').textContent = money(me.balance); $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
     $('user-name').textContent = me.firstName || me.username || 'Пользователь';
     $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
     $('profile-avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
