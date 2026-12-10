@@ -65,9 +65,10 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   const growthLimiter=registerPostgresGrowthRoutes(app,auth);
   const actionLimiter=rateLimit({windowMs:10*60*1000,limit:15,standardHeaders:'draft-7',legacyHeaders:false,message:{error:'Слишком много попыток. Подожди 10 минут и попробуй снова.'}});
   const depositAddress=String(process.env.DEPOSIT_ADDRESS||'').trim();
+  const advertiserDepositAddress=String(process.env.ADVERTISER_DEPOSIT_ADDRESS||'').trim();
 
   app.get('/api/health',async(_req,res)=>{
-    try { await one('SELECT 1 AS ok'); res.json({ok:true,database:'postgres',demoMode,telegramBotEnabled:Boolean(process.env.BOT_TOKEN),miniAppUrlConfigured:Boolean(webAppUrl),depositsEnabled:Boolean(depositAddress)}); }
+    try { await one('SELECT 1 AS ok'); res.json({ok:true,database:'postgres',demoMode,telegramBotEnabled:Boolean(process.env.BOT_TOKEN),miniAppUrlConfigured:Boolean(webAppUrl),depositsEnabled:Boolean(depositAddress),advertiserDepositsEnabled:Boolean(advertiserDepositAddress)}); }
     catch { res.status(503).json({ok:false,database:'unavailable'}); }
   });
   app.get('/health',async(_req,res)=>{try{await one('SELECT 1');res.json({ok:true});}catch{res.status(503).json({ok:false});}});
@@ -198,24 +199,36 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     if(!Number.isFinite(amount)||amount<=0||amount>100000||Math.round(amount*100)!==amount*100)return res.status(400).json({error:'Укажи корректную сумму USDT с точностью до двух знаков.'});
     if(!/^[a-f0-9]{64}$/.test(txId))return res.status(400).json({error:'TXID должен содержать 64 шестнадцатеричных символа.'});
     try{
-      const result=await one("INSERT INTO crypto_deposits(user_id,tx_id,amount,address,status) VALUES($1,$2,$3,$4,'pending') ON CONFLICT(tx_id) DO NOTHING RETURNING id",[req.user.id,txId,amount,depositAddress]);
-      if(!result)return res.status(409).json({error:'Этот TXID уже отправляли. Повторное зачисление запрещено.'});
+      const result=await transaction(async tx=>{
+        const row=await tx.one("INSERT INTO crypto_deposits(user_id,tx_id,amount,address,status) VALUES($1,$2,$3,$4,'pending') ON CONFLICT(tx_id) DO NOTHING RETURNING id",[req.user.id,txId,amount,depositAddress]);
+        if(!row)throw Object.assign(new Error('Этот TXID уже отправляли. Повторное зачисление запрещено.'),{status:409});
+        await tx.query("INSERT INTO crypto_tx_registry(tx_id,payment_type,payment_id) VALUES($1,'user_deposit',$2)",[txId,row.id]);
+        return row;
+      });
       await notifyAdmin('NEON EARN: новая заявка на пополнение USDT TRC20. ID: '+result.id+'. Сумма: '+amount.toFixed(2)+' USDT. Telegram ID: '+req.user.telegram_id+'. TXID: '+txId+'. Проверь поступление вручную.');
       res.json({ok:true,message:'Заявка отправлена. Баланс изменится только после подтверждения администратором.'});
-    }catch{res.status(500).json({error:'Не удалось отправить заявку на проверку.'});}
+    }catch(error){if(error.status===409||error.code==='23505')return res.status(409).json({error:'Этот TXID уже использован. Повторное зачисление запрещено.'});res.status(500).json({error:'Не удалось отправить заявку на проверку.'});}
   });
   app.get('/api/advertiser',auth,async(req,res)=>{
     const [topups,campaigns]=await Promise.all([
-      many('SELECT id,amount,payment_details AS "paymentDetails",status,created_at AS "createdAt" FROM advertiser_topups WHERE user_id=$1 ORDER BY id DESC LIMIT 30',[req.user.id]),
+      many('SELECT id,amount,tx_id AS "txId",address,status,created_at AS "createdAt" FROM advertiser_topups WHERE user_id=$1 ORDER BY id DESC LIMIT 30',[req.user.id]),
       many('SELECT id,title,task_type AS "taskType",reward,quantity,total_budget AS "totalBudget",platform_fee AS "platformFee",charged_total AS "chargedTotal",status,paid_count AS "paidCount",created_at AS "createdAt" FROM advertiser_campaigns WHERE user_id=$1 ORDER BY id DESC LIMIT 30',[req.user.id])
-    ]);res.json({balance:money(req.user.advertiser_balance),topups,campaigns});
+    ]);res.json({balance:money(req.user.advertiser_balance),depositAddress:advertiserDepositAddress,topups,campaigns});
   });
   app.post('/api/advertiser/topups',auth,actionLimiter,async(req,res)=>{
-    const amount=Number(req.body?.amount),details=String(req.body?.paymentDetails||'').trim();
-    if(!Number.isFinite(amount)||amount<1||amount>100000||Math.round(amount*100)!==amount*100||details.length<4||details.length>1000)return res.status(400).json({error:'Укажи сумму от $1 и информацию об оплате'});
-    const row=await one('INSERT INTO advertiser_topups(user_id,amount,payment_details) VALUES($1,$2,$3) RETURNING id',[req.user.id,amount,details]);
-    await notifyAdmin('NEON EARN: заявка на пополнение рекламного баланса $'+amount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id);
-    res.json({ok:true,id:row.id,message:'Заявка на пополнение отправлена администратору'});
+    if(!advertiserDepositAddress)return res.status(503).json({error:'Пополнение рекламного баланса временно недоступно: адрес кошелька не настроен.'});
+    const amount=Number(req.body?.amount),txId=String(req.body?.txId||'').trim().toLowerCase();
+    if(!Number.isFinite(amount)||amount<1||amount>100000||Math.round(amount*100)!==amount*100)return res.status(400).json({error:'Сумма должна быть от 1 до 100 000 USDT с точностью до двух знаков.'});
+    if(!/^[a-f0-9]{64}$/.test(txId))return res.status(400).json({error:'TXID должен содержать 64 шестнадцатеричных символа.'});
+    try{
+      const row=await transaction(async tx=>{
+        const topup=await tx.one("INSERT INTO advertiser_topups(user_id,amount,payment_details,tx_id,address) VALUES($1,$2,$3,$4,$5) RETURNING id",[req.user.id,amount,'USDT TRC20 · '+txId,txId,advertiserDepositAddress]);
+        await tx.query("INSERT INTO crypto_tx_registry(tx_id,payment_type,payment_id) VALUES($1,'advertiser_topup',$2)",[txId,topup.id]);
+        return topup;
+      });
+      await notifyAdmin('NEON EARN: пополнение рекламного баланса. Заявка №'+row.id+'. Сумма: '+amount.toFixed(2)+' USDT. Telegram ID: '+req.user.telegram_id+'. TXID: '+txId+'. Проверь в TronScan, что перевод USDT TRC20 поступил на '+advertiserDepositAddress+'.');
+      res.json({ok:true,id:row.id,message:'TXID отправлен администратору. Рекламный баланс пополнится только после проверки поступления.'});
+    }catch(error){if(error.code==='23505')return res.status(409).json({error:'Этот TXID уже использован. Повторное зачисление запрещено.'});res.status(500).json({error:'Не удалось отправить оплату на проверку.'});}
   });
   app.post('/api/advertiser/campaigns',auth,actionLimiter,async(req,res)=>{
     const title=String(req.body?.title||'').trim(),description=String(req.body?.description||'').trim(),type=String(req.body?.taskType||''),reward=Number(req.body?.reward),quantity=Number(req.body?.quantity),rawUrl=String(req.body?.url||'').trim();
@@ -340,7 +353,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   });
   app.get('/api/admin/advertisers',admin,async(_req,res)=>{
     const [topups,campaigns]=await Promise.all([
-      many('SELECT a.id,a.amount,a.payment_details AS "paymentDetails",a.status,a.created_at AS "createdAt",u.telegram_id AS "telegramId",u.username FROM advertiser_topups a JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 200'),
+      many('SELECT a.id,a.amount,a.tx_id AS "txId",a.address,a.payment_details AS "paymentDetails",a.status,a.created_at AS "createdAt",u.telegram_id AS "telegramId",u.username FROM advertiser_topups a JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 200'),
       many('SELECT c.*,u.telegram_id AS "telegramId",u.username FROM advertiser_campaigns c JOIN users u ON u.id=c.user_id ORDER BY c.id DESC LIMIT 200')
     ]);res.json({topups,campaigns});
   });
@@ -348,12 +361,12 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     const approved=req.body?.approved===true;let telegramId;
     try{
       await transaction(async tx=>{
-        const t=await tx.one("SELECT * FROM advertiser_topups WHERE id=$1 AND status='pending' FOR UPDATE",[req.params.id]);if(!t)throw Error('Заявка не найдена или уже обработана');
+        const t=await tx.one("SELECT * FROM advertiser_topups WHERE id=$1 AND status='pending' AND tx_id IS NOT NULL FOR UPDATE",[req.params.id]);if(!t)throw Error('Платёж не найден, не содержит TXID или уже обработан');
         const u=await tx.one('SELECT telegram_id FROM users WHERE id=$1',[t.user_id]);telegramId=u.telegram_id;
         if(approved)await tx.query('UPDATE users SET advertiser_balance=advertiser_balance+$1 WHERE id=$2',[t.amount,t.user_id]);
         await tx.query('UPDATE advertiser_topups SET status=$1,reviewed_at=CURRENT_TIMESTAMP WHERE id=$2',[approved?'approved':'rejected',t.id]);
       });
-      await notifyUser(telegramId,approved?'Пополнение рекламного баланса подтверждено.':'Заявка на пополнение рекламного баланса отклонена.');res.json({ok:true});
+      await notifyUser(telegramId,approved?'Оплата USDT TRC20 проверена и зачислена на рекламный баланс.':'Оплата рекламного баланса отклонена после проверки.');res.json({ok:true});
     }catch(error){res.status(400).json({error:error.message});}
   });
   app.post('/api/admin/advertisers/campaigns/:id/review',admin,async(req,res)=>{
