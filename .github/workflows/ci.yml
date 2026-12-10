@@ -41,6 +41,7 @@ jobs:
         working-directory: Server
         env:
           PGPASSWORD: neon_ci_password
+          PGSSLMODE: disable
           TEST_MIGRATION_DATABASE_URL: postgresql://neon:neon_ci_password@localhost:5432/neon_earn_migration_ci
         run: |
           createdb -h localhost -U neon neon_earn_migration_ci
