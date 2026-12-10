@@ -204,9 +204,24 @@ export function startTelegramBot(app, db) {
     { command: 'channelpost', description: 'Опубликовать объявление в канале (админ)' }
   ]).catch((error) => console.error('Could not configure Telegram bot commands:', safeTelegramError(error)));
 
-  bot.api.setChatMenuButton({
-    menu_button: { type: 'web_app', text: 'Открыть приложение', web_app: { url: appUrl } }
-  }).catch((error) => console.error('Could not configure Telegram Mini App menu button:', safeTelegramError(error)));
+  const configureMenuButton = async (attempt = 1) => {
+    try {
+      await bot.api.setChatMenuButton({
+        menu_button: { type: 'web_app', text: 'Открыть приложение', web_app: { url: appUrl } }
+      });
+      console.log('Telegram Mini App menu button configured.');
+    } catch (error) {
+      console.error('Could not configure Telegram Mini App menu button (attempt ' + attempt + '):', safeTelegramError(error));
+      if (attempt < 6) {
+        const delay = Math.min(30000, 3000 * (2 ** (attempt - 1)));
+        console.warn('Retrying Telegram menu button setup in ' + Math.round(delay / 1000) + ' seconds.');
+        setTimeout(() => configureMenuButton(attempt + 1), delay).unref?.();
+      } else {
+        console.error('Telegram Mini App menu button setup failed after 6 attempts.');
+      }
+    }
+  };
+  configureMenuButton();
 
   if (webhookSecret) {
     if (!app) throw new Error('Express app is required when Telegram webhook mode is enabled.');
