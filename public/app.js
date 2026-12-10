@@ -335,7 +335,7 @@ function startMemory() {
     else{locked=true;$('memory-stats').textContent='Ходы: '+moves+' · Найдено пар: '+matched+' из 4';setTimeout(()=>{first.textContent='?';second.textContent='?';first.classList.remove('flipped');second.classList.remove('flipped');first.setAttribute('aria-label','Закрытая карточка');second.setAttribute('aria-label','Закрытая карточка');first=null;locked=false;},750);}
   };
 }
-gameStage.addEventListener('click', event => {
+document.querySelector('#games-section').addEventListener('click', event => {
   const start=event.target.closest('[data-game-start]');
   if(start){beginGame(start.dataset.gameStart);return;}
   if(event.target.closest('[data-game-back]'))showGameMenu();
