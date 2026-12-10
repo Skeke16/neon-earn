@@ -12,11 +12,15 @@ services:
         sync: false
       - key: ADMIN_KEY
         generateValue: true
+      - key: ADMIN_TELEGRAM_ID
+        sync: false
       - key: TELEGRAM_WEBHOOK_SECRET
         generateValue: true
-      - key: DATABASE_PATH
-        value: /tmp/neon-earn.sqlite
+      - key: DATABASE_DRIVER
+        value: postgres
+      - key: DATABASE_URL
+        sync: false
+      - key: DEPOSIT_ADDRESS
+        sync: false
       - key: DEMO_MODE
         value: "false"
-      - key: SEED_SAMPLE_TASKS
-        value: "true"

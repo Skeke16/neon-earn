@@ -5,6 +5,22 @@ import { one, query, closeDatabase } from './db-postgres.js';
 
 process.env.DEMO_MODE = 'true';
 process.env.ADMIN_KEY = 'ci-postgres-runtime-admin-key-1234567890';
+delete process.env.DEPOSIT_ADDRESS;
+const disabledApp = express();
+disabledApp.use(express.json({limit:'1mb'}));
+const disabledServer = await startPostgresServer({app:disabledApp,port:0,webAppUrl:'https://example.test',demoMode:true});
+const disabledAddress = await new Promise((resolve,reject)=>{
+  if(disabledServer.listening) resolve(disabledServer.address());
+  else { disabledServer.once('listening',()=>resolve(disabledServer.address())); disabledServer.once('error',reject); }
+});
+try {
+  const health = await fetch('http://127.0.0.1:'+disabledAddress.port+'/api/health');
+  const healthData = await health.json();
+  assert.equal(healthData.depositsEnabled,false);
+  const disabledDeposit = await fetch('http://127.0.0.1:'+disabledAddress.port+'/api/deposits/verify',{method:'POST',headers:{'x-demo-user':'local-preview','content-type':'application/json'},body:JSON.stringify({amount:10,txId:'b'.repeat(64)})});
+  assert.equal(disabledDeposit.status,503,'deposits must be disabled until a wallet is configured');
+} finally { await new Promise(resolve=>disabledServer.close(resolve)); }
+process.env.DEPOSIT_ADDRESS = 'TTestDepositAddressConfiguredForCI';
 const app = express();
 app.use(express.json({limit:'1mb'}));
 const server = await startPostgresServer({app,port:0,webAppUrl:'https://example.test',demoMode:true});
@@ -18,7 +34,9 @@ let userId;
 try {
   const health = await fetch(base + '/api/health');
   assert.equal(health.status,200);
-  assert.equal((await health.json()).database,'postgres');
+  const healthData = await health.json();
+  assert.equal(healthData.database,'postgres');
+  assert.equal(healthData.depositsEnabled,true);
 
   const headers = {'x-demo-user':'local-preview'};
   const me = await fetch(base + '/api/me',{headers});
