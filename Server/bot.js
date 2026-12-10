@@ -43,40 +43,58 @@ function dashboardKeyboard(referralCode = '') {
   };
 }
 
-function userByTelegramId(db, telegramId) {
-  return db.prepare('SELECT * FROM users WHERE telegram_id=?').get(String(telegramId));
+export async function dbOne(db, sql, ...values) {
+  if (typeof db.query === 'function') {
+    const result = await db.query(sql.replace(/\?/g, (() => { let index = 0; return () => '$' + (++index); })()), values);
+    return result.rows[0] || null;
+  }
+  return db.prepare(sql).get(...values) || null;
 }
-function balanceText(db, user) {
+export async function dbMany(db, sql, ...values) {
+  if (typeof db.query === 'function') {
+    const result = await db.query(sql.replace(/\?/g, (() => { let index = 0; return () => '$' + (++index); })()), values);
+    return result.rows;
+  }
+  return db.prepare(sql).all(...values);
+}
+async function userByTelegramId(db, telegramId) {
+  return dbOne(db, 'SELECT * FROM users WHERE telegram_id=?', String(telegramId));
+}
+async function balanceText(db, user) {
   if (!user) return 'Сначала нажми /start, чтобы зарегистрироваться в NEON EARN.';
-  const pending = db.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM withdrawals WHERE user_id=? AND status='pending'").get(user.id).n;
-  const available = Math.max(0, Number((Number(user.balance || 0) - Number(pending || 0)).toFixed(2)));
-  const earned = Number(db.prepare('SELECT COALESCE(SUM(amount),0) AS n FROM ledger WHERE user_id=? AND amount>0').get(user.id).n || 0);
+  const pendingRow = await dbOne(db, "SELECT COALESCE(SUM(amount),0) AS n FROM withdrawals WHERE user_id=? AND status='pending'", user.id);
+  const pending = Number(pendingRow?.n || 0);
+  const available = Math.max(0, Number((Number(user.balance || 0) - pending).toFixed(2)));
+  const earnedRow = await dbOne(db, 'SELECT COALESCE(SUM(amount),0) AS n FROM ledger WHERE user_id=? AND amount>0', user.id);
+  const earned = Number(earnedRow?.n || 0);
   return [
     '💰 ТВОЙ БАЛАНС',
     '',
     'Доступно: $' + available.toFixed(2),
     'Всего заработано: $' + earned.toFixed(2),
-    'В обработке на вывод: $' + Number(pending || 0).toFixed(2)
+    'В обработке на вывод: $' + pending.toFixed(2)
   ].join('\n');
 }
-function statsText(db, user) {
+async function statsText(db, user) {
   if (!user) return 'Сначала нажми /start, чтобы зарегистрироваться в NEON EARN.';
-  const completed = db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE user_id=? AND status='approved'").get(user.id).n;
-  const pending = db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE user_id=? AND status='pending'").get(user.id).n;
-  const rejected = db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE user_id=? AND status='rejected'").get(user.id).n;
-  const invited = db.prepare('SELECT COUNT(*) AS n FROM users WHERE referred_by=?').get(user.id).n;
+  const [completedRow, pendingRow, rejectedRow, invitedRow] = await Promise.all([
+    dbOne(db, "SELECT COUNT(*) AS n FROM submissions WHERE user_id=? AND status='approved'", user.id),
+    dbOne(db, "SELECT COUNT(*) AS n FROM submissions WHERE user_id=? AND status='pending'", user.id),
+    dbOne(db, "SELECT COUNT(*) AS n FROM submissions WHERE user_id=? AND status='rejected'", user.id),
+    dbOne(db, 'SELECT COUNT(*) AS n FROM users WHERE referred_by=?', user.id)
+  ]);
   return [
     '📊 ТВОЯ СТАТИСТИКА',
     '',
-    '✅ Выполнено заданий: ' + completed,
-    '⏳ На проверке: ' + pending,
-    '❌ Отклонено: ' + rejected,
-    '👥 Приглашено друзей: ' + invited
+    '✅ Выполнено заданий: ' + completedRow.n,
+    '⏳ На проверке: ' + pendingRow.n,
+    '❌ Отклонено: ' + rejectedRow.n,
+    '👥 Приглашено друзей: ' + invitedRow.n
   ].join('\n');
 }
-function tasksText(db, user) {
+async function tasksText(db, user) {
   if (!user) return 'Сначала нажми /start, чтобы зарегистрироваться в NEON EARN.';
-  const tasks = db.prepare(`
+  const tasks = await dbMany(db, `
     SELECT t.id,t.title,t.reward,t.url
     FROM tasks t
     LEFT JOIN submissions s ON s.task_id=t.id AND s.user_id=?
@@ -84,7 +102,7 @@ function tasksText(db, user) {
     WHERE t.active=1 AND s.id IS NULL
       AND (t.campaign_id IS NULL OR (SELECT COUNT(*) FROM submissions sx WHERE sx.task_id=t.id AND sx.status IN ('pending','approved')) < ac.quantity)
     ORDER BY t.id DESC LIMIT 8
-  `).all(user.id);
+  `, user.id);
   if (!tasks.length) return '🎯 Сейчас нет доступных заданий. Открой приложение позже — новые задания могут появиться.';
   return '🎯 ДОСТУПНЫЕ ЗАДАНИЯ\n\n' + tasks.map((t,i) => (i+1)+'. '+t.title+' — $'+Number(t.reward).toFixed(2)+(t.url?'\n'+t.url:'')).join('\n\n') + '\n\nЧтобы выполнить задание и отправить подтверждение, открой раздел «Задания».';
 }
@@ -131,30 +149,31 @@ export function startTelegramBot(app, db) {
     await sendWelcome(ctx, match ? match[1].toLowerCase() : '');
   });
 
-  bot.command('balance', (ctx) => ctx.reply(balanceText(db, userByTelegramId(db, ctx.from.id)), { reply_markup: dashboardKeyboard() }));
-  bot.command('tasks', (ctx) => ctx.reply(tasksText(db, userByTelegramId(db, ctx.from.id)), { reply_markup: { inline_keyboard: [[{ text: 'Открыть задания', web_app: { url: appLink('tasks-section') } }], [{ text: 'Главное меню', callback_data: 'menu:home' }]] } }));
-  bot.command('stats', (ctx) => ctx.reply(statsText(db, userByTelegramId(db, ctx.from.id)), { reply_markup: dashboardKeyboard() }));
+  bot.command('balance', async (ctx) => ctx.reply(await balanceText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: dashboardKeyboard() }));
+  bot.command('tasks', async (ctx) => ctx.reply(await tasksText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: { inline_keyboard: [[{ text: 'Открыть задания', web_app: { url: appLink('tasks-section') } }], [{ text: 'Главное меню', callback_data: 'menu:home' }]] } }));
+  bot.command('stats', async (ctx) => ctx.reply(await statsText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: dashboardKeyboard() }));
   bot.command('id', (ctx) => ctx.reply('Твой Telegram ID: ' + ctx.from.id));
 
 
   bot.callbackQuery(/^menu:(.+)$/, async (ctx) => {
     const action = ctx.match[1];
-    const user = userByTelegramId(db, ctx.from.id);
+    const user = await userByTelegramId(db, ctx.from.id);
     await ctx.answerCallbackQuery();
-    if (action === 'balance') return ctx.reply(balanceText(db, user), { reply_markup: dashboardKeyboard() });
-    if (action === 'stats') return ctx.reply(statsText(db, user), { reply_markup: dashboardKeyboard() });
-    if (action === 'tasks') return ctx.reply(tasksText(db, user), { reply_markup: { inline_keyboard: [[{ text: '🎯 Перейти к заданиям', web_app: { url: appLink('tasks-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
+    if (action === 'balance') return ctx.reply(await balanceText(db, user), { reply_markup: dashboardKeyboard() });
+    if (action === 'stats') return ctx.reply(await statsText(db, user), { reply_markup: dashboardKeyboard() });
+    if (action === 'tasks') return ctx.reply(await tasksText(db, user), { reply_markup: { inline_keyboard: [[{ text: '🎯 Перейти к заданиям', web_app: { url: appLink('tasks-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
     if (action === 'referrals') {
       if (!user) return ctx.reply('Сначала нажми /start, чтобы зарегистрироваться.');
       const code = user.referral_code || '';
       const link = botUsername && code ? 'https://t.me/' + botUsername + '?start=ref_' + code : '';
-      const invited = db.prepare('SELECT COUNT(*) AS n FROM users WHERE referred_by=?').get(user.id).n;
-      return ctx.reply('👥 РЕФЕРАЛЬНАЯ ПРОГРАММА\\n\\nПриглашай друзей по своей ссылке. За подтверждённый депозит приглашённого начисляется реферальный бонус 3%.\\n\\nПриглашено: ' + invited + (link ? '\\n\\nТвоя ссылка: ' + link : '\\n\\nСсылка пока недоступна — попробуй позже.'), { reply_markup: { inline_keyboard: [[{ text: '📋 Скопировать ссылку', copy_text: { text: link || 'Ссылка пока недоступна' } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
+      const invitedRow = await dbOne(db, 'SELECT COUNT(*) AS n FROM users WHERE referred_by=?', user.id);
+      const invited = invitedRow.n;
+      return ctx.reply('👥 РЕФЕРАЛЬНАЯ ПРОГРАММА\n\nПриглашай друзей по своей ссылке. За подтверждённый депозит приглашённого начисляется реферальный бонус 3%.\n\nПриглашено: ' + invited + (link ? '\n\nТвоя ссылка: ' + link : '\n\nСсылка пока недоступна — попробуй позже.'), { reply_markup: { inline_keyboard: [[{ text: '📋 Скопировать ссылку', copy_text: { text: link || 'Ссылка пока недоступна' } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
     }
-    if (action === 'advertiser') return ctx.reply('📣 РАЗМЕЩЕНИЕ РЕКЛАМЫ\\n\\nВ приложении можно создать рекламную кампанию, указать тип задания, вознаграждение и количество выполнений. Кампания отправляется администратору на проверку.', { reply_markup: { inline_keyboard: [[{ text: '📣 Открыть кабинет рекламодателя', web_app: { url: appLink('advertiser-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
-    if (action === 'withdraw') return ctx.reply('💸 ВЫВОД СРЕДСТВ\\n\\nЗдесь можно оформить заявку на вывод доступного баланса. Условия и доступные способы смотри в приложении.', { reply_markup: { inline_keyboard: [[{ text: '💸 Оформить вывод', web_app: { url: appLink('withdraw-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
-    if (action === 'support') return ctx.reply('🆘 ПОДДЕРЖКА NEON EARN\\n\\nНапиши нам, если возникла проблема. Можно открыть форму обращения в приложении или написать администратору.', { reply_markup: { inline_keyboard: [[{ text: '📝 Написать в поддержку', web_app: { url: appLink('support') } }], [{ text: 'Связаться с администратором', url: 'https://t.me/AD9392' }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
-    if (action === 'help') return ctx.reply('ℹ️ ПОМОЩЬ\\n\\n/start — главное меню\\n/balance — текущий баланс\\n/tasks — доступные задания\\n/stats — статистика\\n/id — твой Telegram ID\\n/help — помощь', { reply_markup: dashboardKeyboard() });
+    if (action === 'advertiser') return ctx.reply('📣 РАЗМЕЩЕНИЕ РЕКЛАМЫ\n\nВ приложении можно создать рекламную кампанию, указать тип задания, вознаграждение и количество выполнений. Кампания отправляется администратору на проверку.', { reply_markup: { inline_keyboard: [[{ text: '📣 Открыть кабинет рекламодателя', web_app: { url: appLink('advertiser-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
+    if (action === 'withdraw') return ctx.reply('💸 ВЫВОД СРЕДСТВ\n\nЗдесь можно оформить заявку на вывод доступного баланса. Условия и доступные способы смотри в приложении.', { reply_markup: { inline_keyboard: [[{ text: '💸 Оформить вывод', web_app: { url: appLink('withdraw-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
+    if (action === 'support') return ctx.reply('🆘 ПОДДЕРЖКА NEON EARN\n\nНапиши нам, если возникла проблема. Можно открыть форму обращения в приложении или написать администратору.', { reply_markup: { inline_keyboard: [[{ text: '📝 Написать в поддержку', web_app: { url: appLink('support') } }], [{ text: 'Связаться с администратором', url: 'https://t.me/AD9392' }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
+    if (action === 'help') return ctx.reply('ℹ️ ПОМОЩЬ\n\n/start — главное меню\n/balance — текущий баланс\n/tasks — доступные задания\n/stats — статистика\n/id — твой Telegram ID\n/help — помощь', { reply_markup: dashboardKeyboard() });
     if (action === 'home') return ctx.reply('Главное меню NEON EARN. Выбери нужное действие:', { reply_markup: dashboardKeyboard() });
   });
 
@@ -173,7 +192,7 @@ export function startTelegramBot(app, db) {
       'Канал: https://t.me/NEON_EARN',
       '',
       'Важно: проект находится в тестовом режиме. Данные и балансы на текущем бесплатном сервере могут сбрасываться. Не отправляйте депозиты и не рассчитывайте на выплаты, пока работа постоянного хранения данных и выплат отдельно не подтверждена.'
-    ].join('\\n');
+    ].join('\n');
     try {
       await bot.api.sendMessage(channelId, message, { disable_web_page_preview: true });
       await ctx.reply('Публикация отправлена в ' + channelId + '.');
@@ -204,24 +223,9 @@ export function startTelegramBot(app, db) {
     { command: 'channelpost', description: 'Опубликовать объявление в канале (админ)' }
   ]).catch((error) => console.error('Could not configure Telegram bot commands:', safeTelegramError(error)));
 
-  const configureMenuButton = async (attempt = 1) => {
-    try {
-      await bot.api.setChatMenuButton({
-        menu_button: { type: 'web_app', text: 'Открыть приложение', web_app: { url: appUrl } }
-      });
-      console.log('Telegram Mini App menu button configured.');
-    } catch (error) {
-      console.error('Could not configure Telegram Mini App menu button (attempt ' + attempt + '):', safeTelegramError(error));
-      if (attempt < 6) {
-        const delay = Math.min(30000, 3000 * (2 ** (attempt - 1)));
-        console.warn('Retrying Telegram menu button setup in ' + Math.round(delay / 1000) + ' seconds.');
-        setTimeout(() => configureMenuButton(attempt + 1), delay).unref?.();
-      } else {
-        console.error('Telegram Mini App menu button setup failed after 6 attempts.');
-      }
-    }
-  };
-  configureMenuButton();
+  bot.api.setChatMenuButton({
+    menu_button: { type: 'web_app', text: 'Открыть приложение', web_app: { url: appUrl } }
+  }).catch((error) => console.error('Could not configure Telegram Mini App menu button:', safeTelegramError(error)));
 
   if (webhookSecret) {
     if (!app) throw new Error('Express app is required when Telegram webhook mode is enabled.');
