@@ -139,7 +139,18 @@ try {
   assert.match(unknownTableRun.stderr, /not covered by this migration/, 'unknown table refusal should explain the missing mapping');
   const unchanged = await client.query('SELECT COUNT(*)::int AS n FROM users');
   assert.equal(unchanged.rows[0].n, 2, 'unknown source table refusal must not alter imported data');
-  console.log('SQLite-to-PostgreSQL migration, referral ordering, exact cents, XP preservation, non-empty guard and unknown-table guard passed.');
+
+  // Unknown source columns must also stop migration rather than be dropped.
+  sqlite.exec('DROP TABLE legacy_rewards; ALTER TABLE users ADD COLUMN legacy_flag TEXT');
+  const unknownColumnRun = spawnSync(process.execPath, [path.join(root, 'migrate-sqlite-to-postgres.js')], {
+    encoding: 'utf8',
+    env: { ...process.env, SQLITE_SOURCE_PATH: sqlitePath, DATABASE_URL: connectionString }
+  });
+  assert.notEqual(unknownColumnRun.status, 0, 'migration must refuse source columns without an explicit mapping');
+  assert.match(unknownColumnRun.stderr, /columns absent from PostgreSQL/, 'unknown column refusal should explain the missing mapping');
+  const unchangedAfterColumn = await client.query('SELECT COUNT(*)::int AS n FROM users');
+  assert.equal(unchangedAfterColumn.rows[0].n, 2, 'unknown source column refusal must not alter imported data');
+  console.log('SQLite-to-PostgreSQL migration, referral ordering, exact cents, XP preservation, non-empty guard, unknown-table guard and unknown-column guard passed.');
 } finally {
   sqlite.close();
   await client.end();
