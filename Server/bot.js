@@ -45,14 +45,14 @@ function dashboardKeyboard(referralCode = '') {
 
 export async function dbOne(db, sql, ...values) {
   if (typeof db.query === 'function') {
-    const result = await db.query(sql.replace(/\?/g, (_, offset) => '$' + (sql.slice(0, offset).match(/\?/g) || []).length + 1), values);
+    const result = await db.query(sql.replace(/\?/g, (() => { let index = 0; return () => '$' + (++index); })()), values);
     return result.rows[0] || null;
   }
   return db.prepare(sql).get(...values) || null;
 }
 export async function dbMany(db, sql, ...values) {
   if (typeof db.query === 'function') {
-    const result = await db.query(sql.replace(/\?/g, (_, offset) => '$' + (sql.slice(0, offset).match(/\?/g) || []).length + 1), values);
+    const result = await db.query(sql.replace(/\?/g, (() => { let index = 0; return () => '$' + (++index); })()), values);
     return result.rows;
   }
   return db.prepare(sql).all(...values);
