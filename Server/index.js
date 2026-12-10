@@ -568,7 +568,7 @@ app.post('/api/admin/tasks', admin, (req, res) => {
     }
   }
 
-  if (!['subscribe','like','repost','other'].includes(taskType)) return res.status(400).json({ error: 'Выбери корректный тип задания.' });
+  if (!['subscribe','like','repost','comment','other'].includes(taskType)) return res.status(400).json({ error: 'Выбери корректный тип задания.' });
   if (title.length < 3 || description.length < 5 || !Number.isFinite(reward) ||
       reward <= 0 || reward > 1000 || Math.round(reward * 100) !== reward * 100) {
     return res.status(400).json({ error: 'Укажи название, описание и вознаграждение от $0.01 до $1,000.00, не более двух знаков после запятой' });
@@ -709,7 +709,7 @@ app.post('/api/advertiser/campaigns', auth, (req,res) => {
   const reward=Number(req.body?.reward);
   const quantity=Number(req.body?.quantity);
   const rawUrl=String(req.body?.url||'').trim();
-  if(title.length<3||description.length<5||!['subscribe','like','repost','other'].includes(type)||!Number.isFinite(reward)||reward<0.01||reward>1000||Math.round(reward*100)!==reward*100||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000) return res.status(400).json({error:'Проверь название, описание, тип, оплату и количество'});
+  if(title.length<3||description.length<5||!['subscribe','like','repost','comment','other'].includes(type)||!Number.isFinite(reward)||reward<0.01||reward>1000||Math.round(reward*100)!==reward*100||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000) return res.status(400).json({error:'Проверь название, описание, тип, оплату и количество'});
   let safeUrl=null;
   if(rawUrl){try{const parsed=new URL(rawUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error();safeUrl=parsed.toString();}catch{return res.status(400).json({error:'Ссылка должна начинаться с HTTP или HTTPS'});}}
   if(!safeUrl&&type!=='other') return res.status(400).json({error:'Добавь ссылку на канал или публикацию'});
@@ -753,7 +753,7 @@ app.post('/api/admin/advertisers/campaigns/:id/review', admin, (req,res)=>{
       if(!c) throw Error('Кампания не найдена или уже обработана');
       telegramId=db.prepare('SELECT telegram_id FROM users WHERE id=?').get(c.user_id).telegram_id;
       if(approved){
-        const task=db.prepare('INSERT INTO tasks (title,description,reward,url,campaign_id) VALUES (?,?,?,?,?)').run(c.title,c.description+' Тип задания: '+({subscribe:'Подписка',like:'Лайк',repost:'Репост',other:'Другое'}[c.task_type])+'.',c.reward,c.url,c.id);
+        const task=db.prepare('INSERT INTO tasks (title,description,reward,url,campaign_id) VALUES (?,?,?,?,?)').run(c.title,c.description+' Тип задания: '+({subscribe:'Подписка',like:'Лайк',repost:'Репост',comment:'Комментарий',other:'Другое'}[c.task_type])+'.',c.reward,c.url,c.id);
         db.prepare('UPDATE advertiser_campaigns SET status=?,task_id=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?').run('approved',task.lastInsertRowid,c.id);
       } else {
         db.prepare('UPDATE users SET advertiser_balance=advertiser_balance+? WHERE id=?').run(c.charged_total||c.total_budget,c.user_id);
