@@ -700,3 +700,10 @@ body:before{display:none!important;content:none!important}
 .ambient,.ambient-one,.ambient-two{display:none!important}
 .shell{background:transparent!important}
 #app-content,.tab-page,.section{background:transparent}
+
+/* NEON EARN wordmark in the balance panel */
+.balance-brand{position:relative;display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;width:max-content;max-width:100%;margin:0 0 24px;padding:10px 15px 11px 13px;border-left:3px solid var(--green);background:linear-gradient(90deg,#baff0014,transparent 90%);text-shadow:0 0 16px #baff0040}
+.balance-brand-neon,.balance-brand-earn{font-size:clamp(24px,7vw,34px);font-weight:950;letter-spacing:2px;line-height:1;text-transform:uppercase}
+.balance-brand-neon{color:#c8ff35;text-shadow:0 0 8px #baff00aa,0 0 22px #baff0066}
+.balance-brand-earn{color:#fcee0a;text-shadow:0 0 8px #fcee0aaa,0 0 22px #fcee0a66}
+.balance-brand-tagline{flex-basis:100%;font-size:8px;font-weight:800;letter-spacing:2.2px;color:#9aa6a0;margin-top:2px}
