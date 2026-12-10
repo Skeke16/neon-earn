@@ -26,6 +26,10 @@ const tableOrder = [
   'app_migrations'
 ];
 const quote = (identifier) => '"' + identifier.replaceAll('"', '""') + '"';
+const moneyColumns = new Set([
+  'balance','advertiser_balance','reward','amount','fee','net_amount',
+  'total_budget','platform_fee','charged_total'
+]);
 const sqlite = new Database(sourcePath, { readonly: true, fileMustExist: true });
 const client = new Client({ connectionString, ssl: { rejectUnauthorized: false }, application_name: 'neon-earn-one-time-migration' });
 
@@ -66,7 +70,17 @@ try {
     copied[table] = rows.length;
 
     for (const row of rows) {
-      const values = columns.map(column => row[column]);
+      const values = columns.map(column => {
+        const value = row[column];
+        if (value === null || !moneyColumns.has(column)) return value;
+        const numeric = Number(value);
+        if (!Number.isFinite(numeric)) throw new Error('Invalid monetary value in ' + table + '.' + column);
+        const cents = Math.round(numeric * 100);
+        if (Math.abs(numeric * 100 - cents) > 1e-6) {
+          throw new Error('Value has more than two decimal places in ' + table + '.' + column + '; refusing to round a user balance or payment.');
+        }
+        return (cents / 100).toFixed(2);
+      });
       const placeholders = values.map((_, index) => '$' + (index + 1)).join(',');
       await client.query(
         'INSERT INTO ' + quote(table) + ' (' + columns.map(quote).join(',') + ') VALUES (' + placeholders + ')',
