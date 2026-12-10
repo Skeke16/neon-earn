@@ -428,8 +428,7 @@ app.post('/api/tasks/:id/submit', auth, growthActionLimiter, (req, res) => {
   }
 
   try {
-    const submission = db.transaction(() => {
-      const result = db.transaction(() => {
+    const result = db.transaction(() => {
       const existing = db.prepare('SELECT id,status FROM submissions WHERE user_id=? AND task_id=?').get(req.user.id, task.id);
       if (existing && existing.status !== 'rejected') return { conflict: true };
       const count = db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE task_id=? AND status IN ('pending','approved')").get(task.id).n;
@@ -447,10 +446,7 @@ app.post('/api/tasks/:id/submit', auth, growthActionLimiter, (req, res) => {
     notifyAdmin('NEON EARN: новое подтверждение задания. Telegram ID: ' + req.user.telegram_id + '. Задание: ' + task.title + '. Проверь его в панели администратора.');
     res.json({ ok: true, message: 'Подтверждение отправлено на проверку' });
   } catch (error) {
-    if (error.message === 'Все места в этом задании уже заняты') {
-      return res.status(409).json({ error: error.message });
-    }
-    console.error('Не удалось отправить задание на проверку:', error);
+    console.error('Не удалось отправить задание на проверку:', error instanceof Error ? error.message : 'Unknown error');
     res.status(500).json({ error: 'Не удалось отправить подтверждение. Попробуй ещё раз.' });
   }
 });
