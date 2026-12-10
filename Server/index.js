@@ -768,7 +768,7 @@ app.post('/api/admin/advertisers/campaigns/:id/review', admin, (req,res)=>{
 
 const server = app.listen(PORT, '0.0.0.0', () => {
   console.log('NEON EARN listening on ' + PORT + '; database: ' + databasePath);
-  startTelegramBot(app);
+  startTelegramBot(app, db);
 });
 
 function shutdown(signal) {
