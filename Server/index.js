@@ -357,8 +357,19 @@ app.post('/api/tasks/:id/check', auth, growthActionLimiter, async (req, res) => 
   }
   try {
     const chatId = '@' + channelUsername;
-    const telegramResponse = await fetch('https://api.telegram.org/bot' + process.env.BOT_TOKEN + '/getChatMember?chat_id=' + encodeURIComponent(chatId) + '&user_id=' + encodeURIComponent(req.user.telegram_id));
-    const telegramData = await telegramResponse.json();
+    let telegramResponse;
+    let telegramData;
+    try {
+      telegramResponse = await fetch(
+        'https://api.telegram.org/bot' + process.env.BOT_TOKEN + '/getChatMember?chat_id=' +
+          encodeURIComponent(chatId) + '&user_id=' + encodeURIComponent(req.user.telegram_id),
+        { signal: AbortSignal.timeout(8000) }
+      );
+      telegramData = await telegramResponse.json();
+    } catch (telegramError) {
+      console.warn('Telegram membership check unavailable:', telegramError?.name || 'NetworkError');
+      return res.status(503).json({ error: 'Telegram не ответил вовремя. Попробуй проверить подписку ещё раз.' });
+    }
     if (!telegramResponse.ok || !telegramData.ok) {
       console.warn('Telegram membership check failed:', telegramData.description || telegramResponse.status);
       return res.status(503).json({ error: 'Не удалось проверить канал. Добавь бота администратором канала и попробуй снова.' });
