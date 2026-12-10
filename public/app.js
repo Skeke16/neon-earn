@@ -252,20 +252,37 @@ $('refresh-btn').addEventListener('click', loadApp);
 $('retry-btn').addEventListener('click', loadApp);
 
 const tabTargets = { home:'home-page', menu:'menu-page', support:'support-page' };
+const menuPageTitles = {'tasks-page':'Задания','balance-page':'Вывод средств','advertiser-page':'Рекламодателям','history-page':'История операций','referral-section':'Реферальная программа','growth-section':'Уровень и достижения','games-section':'Мини-игры'};
+function openMenuPage(pageId) {
+  if (!menuPageTitles[pageId]) return;
+  $('menu-index').classList.add('hidden');
+  document.querySelectorAll('.menu-subpage').forEach(page => page.classList.toggle('hidden', page.id !== pageId));
+  $('menu-subpage-toolbar').classList.remove('hidden');
+  $('menu-subpage-title').textContent = menuPageTitles[pageId];
+  history.replaceState(null, '', '#menu-' + pageId);
+  window.scrollTo({ top:0, behavior:'smooth' });
+}
+function showMenuIndex(updateHash = true) {
+  document.querySelectorAll('.menu-subpage').forEach(page => page.classList.add('hidden'));
+  $('menu-index').classList.remove('hidden');
+  $('menu-subpage-toolbar').classList.add('hidden');
+  if (updateHash) history.replaceState(null, '', '#menu');
+  window.scrollTo({ top:0, behavior:'smooth' });
+}
+document.querySelectorAll('[data-open-menu]').forEach(button => button.addEventListener('click', () => openMenuPage(button.dataset.openMenu)));
+$('menu-back').addEventListener('click', () => showMenuIndex());
 function activateTab(name, updateHash = true) {
   const tab = tabTargets[name] ? name : 'home';
   Object.entries(tabTargets).forEach(([key, id]) => $(id).classList.toggle('hidden', key !== tab));
   document.querySelectorAll('.nav-item').forEach(link => link.classList.toggle('active', link.dataset.tab === tab));
-  if (updateHash) {
-    const hashes = { home:'#home', menu:'#menu', support:'#support' };
-    history.replaceState(null, '', hashes[tab]);
-  }
+  if (tab === 'menu') showMenuIndex(false);
+  if (updateHash) history.replaceState(null, '', {home:'#home',menu:'#menu',support:'#support'}[tab]);
   window.scrollTo({ top:0, behavior:'smooth' });
 }
 function tabFromHash() {
   const hash = location.hash;
   if (hash === '#support') return 'support';
-  if (hash === '#menu' || ['#tasks-section','#withdraw-section','#balance-section','#history-section','#advertiser-section'].includes(hash)) return 'menu';
+  if (hash === '#menu' || hash.startsWith('#menu-') || ['#tasks-section','#withdraw-section','#balance-section','#history-section','#advertiser-section'].includes(hash)) return 'menu';
   return 'home';
 }
 document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('click', event => {
