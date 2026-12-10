@@ -136,7 +136,7 @@ try {
   const reply = await fetch(base+'/api/admin/support/'+ticketData.id+'/reply',{method:'POST',headers:adminHeaders,body:JSON.stringify({reply:'CI response'})});
   assert.equal(reply.status,200);
 
-  const poorCampaign = await fetch(base+'/api/advertiser/campaigns',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({title:'CI campaign',description:'Insufficient balance test',taskType:'other',reward:1,quantity:1})});
+  const poorCampaign = await fetch(base+'/api/advertiser/campaigns',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({title:'CI campaign',description:'Insufficient balance test',taskType:'other',reward:100,quantity:1})});
   assert.equal(poorCampaign.status,400);
   console.log('PostgreSQL application runtime and core API smoke tests passed.');
 } finally {
@@ -146,6 +146,7 @@ try {
     await query('DELETE FROM withdrawals WHERE user_id=$1',[userId]);
     await query("DELETE FROM crypto_tx_registry WHERE (payment_type='advertiser_topup' AND payment_id IN (SELECT id FROM advertiser_topups WHERE user_id=$1)) OR (payment_type='user_deposit' AND payment_id IN (SELECT id FROM crypto_deposits WHERE user_id=$1))",[userId]);
     await query('DELETE FROM advertiser_topups WHERE user_id=$1',[userId]);
+    await query('DELETE FROM advertiser_campaigns WHERE user_id=$1',[userId]);
     await query('DELETE FROM crypto_deposits WHERE user_id=$1',[userId]);
     await query('DELETE FROM ledger WHERE user_id=$1',[userId]);
     await query('DELETE FROM submissions WHERE user_id=$1',[userId]);
