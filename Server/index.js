@@ -57,6 +57,8 @@ app.use('/api', apiLimiter);
 app.use('/api/admin', adminLimiter);
 
 if (process.env.DATABASE_DRIVER === 'postgres') {
+  await import('./init-postgres.js');
+  if (process.exitCode) throw new Error('PostgreSQL schema initialization failed; refusing to start the API.');
   const { startPostgresServer } = await import('./postgres-server.js');
   await startPostgresServer({ app, port: PORT, webAppUrl, demoMode: DEMO_MODE });
 } else {
