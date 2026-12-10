@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import { postgresPlaceholders, query, transaction, closeDatabase } from './db-postgres.js';
+import { postgresPlaceholders, postgresSslOptions, query, transaction, closeDatabase } from './db-postgres.js';
+
+assert.deepEqual(postgresSslOptions('disable'), false);
+assert.deepEqual(postgresSslOptions('verify-full'), { rejectUnauthorized: true });
+assert.deepEqual(postgresSslOptions(undefined), { rejectUnauthorized: true });
 
 assert.equal(
   postgresPlaceholders("SELECT ?, '?' AS literal, ? AS second, \"?\" AS identifier"),
