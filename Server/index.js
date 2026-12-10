@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import rateLimit from 'express-rate-limit';
+import { registerGrowthRoutes } from './growth.js';
 import { startTelegramBot, notifyAdmin, notifyUser, stopTelegramBot, getBotUsername } from './bot.js';
 
 const app = express();
@@ -257,6 +258,8 @@ function auth(req, res, next) {
   }
 }
 
+const growthActionLimiter = registerGrowthRoutes(app, db, auth);
+
 function admin(req, res, next) {
   try {
     const initData = req.get('x-telegram-init-data') || '';
@@ -336,7 +339,7 @@ app.get('/api/tasks', auth, (req, res) => {
   res.json(tasks);
 });
 
-app.post('/api/tasks/:id/check', auth, async (req, res) => {
+app.post('/api/tasks/:id/check', auth, growthActionLimiter, async (req, res) => {
   const task = db.prepare('SELECT t.id,t.title,t.reward,t.url,t.campaign_id,COALESCE(ac.task_type,t.task_type,\'other\') AS task_type,ac.quantity FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id WHERE t.id=? AND t.active=1').get(req.params.id);
   if (!task) return res.status(404).json({ error: 'Задание не найдено или уже неактивно.' });
   if (task.task_type !== 'subscribe') return res.status(400).json({ error: 'Автоматическая проверка доступна только для подписки на Telegram-канал.' });
@@ -380,7 +383,7 @@ app.post('/api/tasks/:id/check', auth, async (req, res) => {
     return res.status(400).json({ error: error.message || 'Не удалось подтвердить задание.' });
   }
 });
-app.post('/api/tasks/:id/submit', auth, (req, res) => {
+app.post('/api/tasks/:id/submit', auth, growthActionLimiter, (req, res) => {
   const task = db.prepare('SELECT t.id,t.title,t.campaign_id,ac.quantity FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id WHERE t.id=? AND t.active=1').get(req.params.id);
   const proof = String(req.body?.proof || '').trim();
   if (!task) return res.status(404).json({ error: 'Задание не найдено' });
