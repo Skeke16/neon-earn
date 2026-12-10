@@ -37,6 +37,9 @@ try {
   await client.connect();
   await client.query('BEGIN');
   await client.query('SET CONSTRAINTS ALL DEFERRED');
+  // Copying approved submissions must not replay production XP-award triggers.
+  await client.query('DROP TRIGGER IF EXISTS growth_submission_insert ON submissions');
+  await client.query('DROP TRIGGER IF EXISTS growth_submission_approve ON submissions');
 
   const targetTables = await client.query(
     "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'"
@@ -110,6 +113,10 @@ try {
       throw new Error('Row-count verification failed for ' + table + ': expected ' + copied[table] + ', got ' + result.rows[0].count);
     }
   }
+  await client.query(`CREATE TRIGGER growth_submission_insert AFTER INSERT ON submissions
+    FOR EACH ROW EXECUTE FUNCTION neon_earn_award_growth_xp()`);
+  await client.query(`CREATE TRIGGER growth_submission_approve AFTER UPDATE OF status ON submissions
+    FOR EACH ROW EXECUTE FUNCTION neon_earn_award_growth_xp()`);
   await client.query('COMMIT');
   console.log('SQLite backup copied and row counts verified:', JSON.stringify(copied));
 } catch (error) {
