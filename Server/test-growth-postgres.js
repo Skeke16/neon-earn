@@ -6,7 +6,7 @@ import { registerPostgresGrowthRoutes } from './growth-postgres.js';
 const app = express();
 app.use(express.json());
 const user = await one(
-  "INSERT INTO users (telegram_id,first_name,referral_code) VALUES ($1,'Growth CI','growthci00001') RETURNING id,xp",
+  "INSERT INTO users (telegram_id,first_name) VALUES ($1,'Growth CI') RETURNING id,xp",
   ['growth-ci-' + Date.now()]
 );
 const auth = (req, _res, next) => { req.user = { id: user.id }; next(); };
