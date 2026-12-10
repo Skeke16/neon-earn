@@ -82,7 +82,10 @@ function renderAdvertiserAnalytics() {
   const a = state.advertiserAnalytics;
   if (!a) return;
   const t = a.totals;
-  $('advertiser-analytics').innerHTML = '<div class="stats-grid"><article class="stat-card"><span class="stat-value">' + t.campaigns + '</span><span class="stat-label">Кампаний</span></article><article class="stat-card"><span class="stat-value">' + t.completed + '</span><span class="stat-label">Выполнено</span></article><article class="stat-card"><span class="stat-value">' + t.pending + '</span><span class="stat-label">На проверке</span></article><article class="stat-card"><span class="stat-value">function renderAdvertiser() {
+  $('advertiser-analytics').innerHTML = '<div class="stats-grid"><article class="stat-card"><span class="stat-value">' + t.campaigns + '</span><span class="stat-label">Кампаний</span></article><article class="stat-card"><span class="stat-value">' + t.completed + '</span><span class="stat-label">Выполнено</span></article><article class="stat-card"><span class="stat-value">' + t.pending + '</span><span class="stat-label">На проверке</span></article><article class="stat-card"><span class="stat-value">$' + money(t.budget) + '</span><span class="stat-label">Бюджет кампаний</span></article></div>';
+}
+
+function renderAdvertiser() {
   const a = state.advertiser || {};
   $('advertiser-balance').textContent = money(a.balance);
   const labels = { pending:'На модерации', approved:'Одобрена', rejected:'Отклонена', subscribe:'Подписка', like:'Лайк', repost:'Репост', other:'Другое действие' };
