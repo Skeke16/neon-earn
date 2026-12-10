@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Bot, webhookCallback } from 'grammy';
 import { retryWithBackoff } from './retry.js';
 
@@ -75,6 +76,35 @@ export async function dbMany(db, sql, ...values) {
 }
 async function userByTelegramId(db, telegramId) {
   return dbOne(db, 'SELECT * FROM users WHERE telegram_id=?', String(telegramId));
+}
+
+export async function ensureTelegramUser(db, telegramUser, referralCode = '') {
+  const telegramId = String(telegramUser?.id || '');
+  if (!/^[0-9]{1,20}$/.test(telegramId)) throw new Error('Некорректный Telegram ID');
+
+  const generatedCode = crypto.randomBytes(6).toString('hex');
+  let user = await dbOne(db, `
+    INSERT INTO users (telegram_id, username, first_name, referral_code)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(telegram_id) DO UPDATE SET
+      username = excluded.username,
+      first_name = excluded.first_name,
+      referral_code = COALESCE(users.referral_code, excluded.referral_code)
+    RETURNING *
+  `, telegramId, telegramUser.username || null, telegramUser.first_name || 'Пользователь Telegram', generatedCode);
+
+  const code = String(referralCode || '').trim().toLowerCase();
+  if (/^[a-f0-9]{12}$/.test(code) && !user.referred_by) {
+    const referrer = await dbOne(db, 'SELECT id FROM users WHERE referral_code=?', code);
+    if (referrer && String(referrer.id) !== String(user.id)) {
+      const linked = await dbOne(db,
+        'UPDATE users SET referred_by=? WHERE id=? AND referred_by IS NULL RETURNING *',
+        referrer.id, user.id
+      );
+      if (linked) user = linked;
+    }
+  }
+  return user;
 }
 async function balanceText(db, user) {
   if (!user) return 'Сначала нажми /start, чтобы зарегистрироваться в NEON EARN.';
@@ -168,6 +198,7 @@ export function startTelegramBot(app, db) {
   bot.command('start', async (ctx) => {
     if (ctx.chat.type !== 'private') return ctx.reply('Открой NEON EARN в личном чате с ботом.');
     const match = /^ref_([a-f0-9]{12})$/i.exec(String(ctx.match || '').trim());
+    await ensureTelegramUser(db, ctx.from, match ? match[1].toLowerCase() : '');
     await sendWelcome(ctx, match ? match[1].toLowerCase() : '');
   });
 

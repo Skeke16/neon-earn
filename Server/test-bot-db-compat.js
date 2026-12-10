@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { dbOne, dbMany } from './bot.js';
+import { dbOne, dbMany, ensureTelegramUser } from './bot.js';
 
 const pgCalls = [];
 const postgres = {
@@ -28,4 +28,34 @@ assert.deepEqual(await dbOne(sqlite, 'SELECT * FROM users WHERE id=?', 9), { id:
 assert.deepEqual(await dbMany(sqlite, 'SELECT * FROM users WHERE id=?', 10), [{ id: 10 }]);
 assert.equal(sqliteCalls[0].sql, 'SELECT * FROM users WHERE id=?');
 assert.deepEqual(sqliteCalls[1].values, [10]);
-console.log('Telegram bot database compatibility tests passed.');
+
+const registrationCalls = [];
+const registeredUser = {
+  id: 21, telegram_id: '123456789', username: 'neon_user',
+  first_name: 'Neon', referral_code: '123456abcdef', referred_by: null
+};
+const registrationDb = {
+  async query(sql, values) {
+    registrationCalls.push({ sql, values });
+    const normalized = sql.trimStart();
+    if (normalized.startsWith('INSERT INTO users')) return { rows: [registeredUser] };
+    if (sql.startsWith('SELECT id FROM users WHERE referral_code')) return { rows: [{ id: 7 }] };
+    if (sql.startsWith('UPDATE users SET referred_by')) return { rows: [{ ...registeredUser, referred_by: 7 }] };
+    throw new Error('Unexpected registration query: ' + sql);
+  }
+};
+const ensured = await ensureTelegramUser(registrationDb,
+  { id: 123456789, username: 'neon_user', first_name: 'Neon' },
+  'abcdef123456'
+);
+assert.equal(ensured.id, 21);
+assert.equal(ensured.referred_by, 7);
+assert.equal(registrationCalls.length, 3);
+assert.ok(registrationCalls[0].sql.includes('ON CONFLICT(telegram_id) DO UPDATE'));
+assert.equal(registrationCalls[0].values[0], '123456789');
+assert.equal(registrationCalls[1].sql, 'SELECT id FROM users WHERE referral_code=$1');
+assert.deepEqual(registrationCalls[1].values, ['abcdef123456']);
+assert.equal(registrationCalls[2].sql, 'UPDATE users SET referred_by=$1 WHERE id=$2 AND referred_by IS NULL RETURNING *');
+assert.deepEqual(registrationCalls[2].values, [7, 21]);
+
+console.log('Telegram bot database compatibility and /start registration tests passed.');

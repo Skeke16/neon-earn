@@ -398,10 +398,6 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     const row=await one("UPDATE support_tickets SET admin_reply=$1,status='answered',replied_at=CURRENT_TIMESTAMP WHERE id=$2 RETURNING user_id,id",[reply,req.params.id]);if(!row)return res.status(404).json({error:'Обращение не найдено'});
     const u=await one('SELECT telegram_id FROM users WHERE id=$1',[row.user_id]);await notifyUser(u.telegram_id,'Ответ поддержки NEON EARN на обращение №'+row.id+':\n'+reply);res.json({ok:true});
   });
-  app.get('/api/advertiser/analytics',auth,async(req,res)=>{
-    const campaigns=await many('SELECT c.id,c.title,c.status,c.quantity,c.paid_count AS "paidCount",c.reward,c.total_budget AS "totalBudget",(SELECT COUNT(*)::int FROM submissions s WHERE s.task_id=c.task_id AND s.status=\'pending\') AS pending,(SELECT COUNT(*)::int FROM submissions s WHERE s.task_id=c.task_id AND s.status=\'rejected\') AS rejected FROM advertiser_campaigns c WHERE c.user_id=$1 ORDER BY c.id DESC LIMIT 50',[req.user.id]);
-    res.json({campaigns,totals:{campaigns:campaigns.length,completed:campaigns.reduce((n,c)=>n+Number(c.paidCount),0),pending:campaigns.reduce((n,c)=>n+Number(c.pending),0),budget:campaigns.reduce((n,c)=>n+Number(c.totalBudget),0)}});
-  });
   // Express 5 forwards rejected async route handlers here. Keep internal errors out of client responses.
   app.use((error,_req,res,next)=>{
     if(res.headersSent)return next(error);
