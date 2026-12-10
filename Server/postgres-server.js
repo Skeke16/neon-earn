@@ -65,7 +65,8 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   const growthLimiter=registerPostgresGrowthRoutes(app,auth);
   const actionLimiter=rateLimit({windowMs:10*60*1000,limit:15,standardHeaders:'draft-7',legacyHeaders:false,message:{error:'Слишком много попыток. Подожди 10 минут и попробуй снова.'}});
   const depositAddress=String(process.env.DEPOSIT_ADDRESS||'').trim();
-  const advertiserDepositAddress=String(process.env.ADVERTISER_DEPOSIT_ADDRESS||'').trim();
+  const configuredAdvertiserDepositAddress=String(process.env.ADVERTISER_DEPOSIT_ADDRESS||'').trim();
+  const advertiserDepositAddress=/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(configuredAdvertiserDepositAddress)?configuredAdvertiserDepositAddress:'';
 
   app.get('/api/health',async(_req,res)=>{
     try { await one('SELECT 1 AS ok'); res.json({ok:true,database:'postgres',demoMode,telegramBotEnabled:Boolean(process.env.BOT_TOKEN),miniAppUrlConfigured:Boolean(webAppUrl),depositsEnabled:Boolean(depositAddress),advertiserDepositsEnabled:Boolean(advertiserDepositAddress)}); }
