@@ -25,7 +25,7 @@ try {
   await client.query(schema);
   const required = [
     'users', 'tasks', 'submissions', 'ledger', 'withdrawals',
-    'support_tickets', 'crypto_deposits', 'advertiser_topups',
+    'support_tickets', 'crypto_deposits', 'advertiser_topups', 'crypto_tx_registry',
     'advertiser_campaigns', 'referral_commissions', 'daily_claims',
     'user_achievements', 'referral_xp_awards', 'app_migrations'
   ];

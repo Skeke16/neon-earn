@@ -29,11 +29,11 @@ The repository's `render.yaml` describes the PostgreSQL production runtime and t
 
 ## First launch checklist
 
-1. Confirm `/api/health` returns `ok: true`, `database: postgres`, and `depositsEnabled: false` unless a verified `DEPOSIT_ADDRESS` has been configured.
+1. Confirm `/api/health` returns `ok: true` and `database: postgres`. User deposits require a verified `DEPOSIT_ADDRESS`; advertiser top-ups separately require `ADVERTISER_DEPOSIT_ADDRESS`.
 2. Open the bot in Telegram and launch the Mini App. A normal browser visit is not an authenticated user session.
 3. Sign in with the configured admin Telegram account and create funded, accurately described tasks before inviting users.
 4. Test task submission, admin approval, ledger credit, referral attribution, advertiser campaign moderation, support replies and withdrawal review with test accounts.
-5. Keep real deposits disabled until the receiving wallet is verified and the manual blockchain verification process is documented. The current endpoint accepts a TXID for admin review; it does not independently verify on-chain transfer amount, token contract, network, recipient or confirmations.
+5. Configure `ADVERTISER_DEPOSIT_ADDRESS` only after confirming it is a wallet that can receive USDT on TRON (TRC20). Advertiser payments are submitted with a TXID and manually checked in TronScan for successful status, USDT token, TRC20 network, exact destination and received amount. The app does not independently verify blockchain payments; never approve from TXID format alone. User deposits separately require `DEPOSIT_ADDRESS`.
 6. Withdrawals are manual. Admin approval debits the wallet and marks the request as awaiting manual payout; the admin must actually send the payout before selecting "Mark as paid".
 7. Rotate any Telegram bot token that may have appeared in historical logs. Revoke the old token in @BotFather and replace `BOT_TOKEN` in Render; never send the new token in chat.
 

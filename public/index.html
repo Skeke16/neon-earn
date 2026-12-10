@@ -110,8 +110,15 @@
 
       <section class="menu-group menu-subpage" id="advertiser-page" data-anchor="advertiser-section">
         <div class="welcome-panel"><span class="eyebrow">ДЛЯ БИЗНЕСА</span><h1>Рекламодателям</h1><p>Создавай задания, привлекай аудиторию и оплачивай только подтверждённые выполнения. Бюджет резервируется перед модерацией.</p><div class="balance-line"><span class="currency">$</span><strong id="advertiser-balance">0.00</strong></div><p>Доступный рекламный баланс</p></div>
-        <section class="section"><div class="section-heading"><div><span class="eyebrow">ПОПОЛНЕНИЕ</span><h2>Заявка на пополнение</h2></div></div>
-          <form id="topup-form" class="panel form-panel"><label for="topup-amount">Сумма, USD</label><input id="topup-amount" type="number" min="1" step="0.01" required placeholder="Например, 25.00"><label for="topup-details">Информация об оплате</label><textarea id="topup-details" rows="3" required minlength="4" placeholder="Напиши администратору, как и когда оплатил"></textarea><p class="form-hint">После проверки администратор вручную зачислит средства на отдельный рекламный баланс.</p><button class="btn btn-primary full">Отправить заявку</button></form>
+        <section class="section"><div class="section-heading"><div><span class="eyebrow">ОПЛАТА USDT TRC20</span><h2>Пополнить рекламный баланс</h2></div></div>
+          <div class="panel form-panel">
+            <p class="form-hint">1. Переведи USDT строго по сети TRON (TRC20) на адрес ниже. Не используй ERC20, BEP20 или другую сеть.</p>
+            <label for="advertiser-wallet">Адрес получения USDT TRC20</label>
+            <div class="task-actions"><input id="advertiser-wallet" type="text" readonly value="Загрузка адреса…" aria-label="Адрес кошелька для оплаты"><button class="btn btn-secondary" type="button" id="copy-advertiser-wallet">Копировать</button></div>
+            <p class="form-hint">2. Отправь точную сумму. Сеть может взимать комиссию отдельно — на кошелёк должна поступить указанная сумма USDT.</p>
+            <p class="form-hint">3. После перевода скопируй TXID (хэш транзакции) из кошелька и отправь его ниже. Администратор проверит сеть, адрес получателя и фактическую сумму в блокчейне.</p>
+          </div>
+          <form id="topup-form" class="panel form-panel"><label for="topup-amount">Сумма перевода, USDT</label><input id="topup-amount" type="number" min="1" max="100000" step="0.01" required placeholder="Например, 25.00"><label for="topup-txid">TXID транзакции</label><textarea id="topup-txid" rows="3" required minlength="64" maxlength="64" spellcheck="false" autocapitalize="off" placeholder="64 символа TXID из сети TRON"></textarea><p class="form-hint">Заявка не зачисляет деньги автоматически. Баланс изменится только после ручной проверки реального поступления администратором.</p><button class="btn btn-primary full">Отправить TXID на проверку</button></form>
           <div id="topup-history" class="task-list"></div>
         </section>
         <section class="section"><div class="section-heading"><div><span class="eyebrow">НОВАЯ РЕКЛАМА</span><h2>Создать задание</h2></div></div>

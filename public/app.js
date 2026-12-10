@@ -89,10 +89,13 @@ function renderAdvertiser() {
   const a = state.advertiser || {};
   $('advertiser-balance').textContent = money(a.balance);
   const labels = { pending:'На модерации', approved:'Одобрена', rejected:'Отклонена', subscribe:'Подписка', like:'Лайк', repost:'Репост', other:'Другое действие' };
+  $('advertiser-wallet').value = a.depositAddress || 'Пополнение временно недоступно';
+  $('copy-advertiser-wallet').disabled = !a.depositAddress;
+  $('topup-form').querySelector('button[type="submit"],button:not([type])').disabled = !a.depositAddress;
   $('topup-history').innerHTML = (a.topups || []).length
-    ? '<div class="history-title">Заявки на пополнение</div>' + a.topups.map(x =>
-      '<article class="task-card"><div class="task-top"><h3>$' + money(x.amount) + '</h3><span class="task-status ' + escapeHtml(x.status) + '">' + (labels[x.status] || 'Неизвестный статус') + '</span></div></article>').join('')
-    : '<p class="empty">Заявок на пополнение пока нет.</p>';
+    ? '<div class="history-title">История оплат рекламного баланса</div>' + a.topups.map(x =>
+      '<article class="task-card"><div class="task-top"><div><h3>' + money(x.amount) + ' USDT</h3><p class="muted">TXID: ' + escapeHtml(x.txId || 'Старая заявка без TXID') + '</p></div><span class="task-status ' + escapeHtml(x.status) + '">' + (labels[x.status] || 'Неизвестный статус') + '</span></div></article>').join('')
+    : '<p class="empty">Оплат пока нет.</p>';
   $('campaign-history').innerHTML = (a.campaigns || []).length
     ? '<div class="history-title">Мои кампании</div>' + a.campaigns.map(x =>
       '<article class="task-card"><div class="task-top"><div><h3>' + escapeHtml(x.title) + '</h3><p>' + (labels[x.taskType] || 'Другое действие') + ' · ' + x.paidCount + '/' + x.quantity + ' выполнено</p><p class="muted">Бюджет заданий $' + money(x.totalBudget) + ' · комиссия 15% $' + money(x.platformFee || 0) + '</p></div><span class="reward">Всего $' + money(x.chargedTotal ?? x.totalBudget) + '</span></div><p class="task-status ' + escapeHtml(x.status) + '">' + (labels[x.status] || 'Неизвестный статус') + '</p></article>').join('')
@@ -209,16 +212,24 @@ $('copy-referral-link').addEventListener('click', async () => {
   catch { $('referral-link').focus(); $('referral-link').select(); showToast('Выдели ссылку и скопируй её вручную.'); }
 });
 
+$('copy-advertiser-wallet').addEventListener('click', async () => {
+  const address = $('advertiser-wallet').value;
+  if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address)) return showToast('Адрес кошелька пока недоступен.');
+  try { await navigator.clipboard.writeText(address); showToast('Адрес кошелька скопирован.'); }
+  catch { $('advertiser-wallet').focus(); $('advertiser-wallet').select(); showToast('Выдели адрес и скопируй его вручную.'); }
+});
 $('topup-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
-  const button = form.querySelector('button');
+  const button = form.querySelector('button[type="submit"],button:not([type])');
+  const txId = $('topup-txid').value.trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(txId)) return showToast('TXID должен содержать 64 шестнадцатеричных символа.');
   button.disabled = true;
   try {
     const result = await api('/api/advertiser/topups', { method:'POST', body:JSON.stringify({
-      amount:Number($('topup-amount').value), paymentDetails:$('topup-details').value.trim()
+      amount:Number($('topup-amount').value), txId
     }) });
-    showToast(result.message || 'Заявка отправлена.'); form.reset(); await loadApp();
+    showToast(result.message || 'TXID отправлен на проверку.'); form.reset(); await loadApp();
   } catch (error) { showToast(error.message); }
   finally { button.disabled = false; }
 });

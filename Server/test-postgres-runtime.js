@@ -6,6 +6,7 @@ import { one, query, closeDatabase } from './db-postgres.js';
 process.env.DEMO_MODE = 'true';
 process.env.ADMIN_KEY = 'ci-postgres-runtime-admin-key-1234567890';
 delete process.env.DEPOSIT_ADDRESS;
+delete process.env.ADVERTISER_DEPOSIT_ADDRESS;
 const disabledApp = express();
 disabledApp.use(express.json({limit:'1mb'}));
 const disabledServer = await startPostgresServer({app:disabledApp,port:0,webAppUrl:'https://example.test',demoMode:true});
@@ -17,10 +18,14 @@ try {
   const health = await fetch('http://127.0.0.1:'+disabledAddress.port+'/api/health');
   const healthData = await health.json();
   assert.equal(healthData.depositsEnabled,false);
+  assert.equal(healthData.advertiserDepositsEnabled,false);
   const disabledDeposit = await fetch('http://127.0.0.1:'+disabledAddress.port+'/api/deposits/verify',{method:'POST',headers:{'x-demo-user':'local-preview','content-type':'application/json'},body:JSON.stringify({amount:10,txId:'b'.repeat(64)})});
   assert.equal(disabledDeposit.status,503,'deposits must be disabled until a wallet is configured');
+  const disabledAdvertiserTopup = await fetch('http://127.0.0.1:'+disabledAddress.port+'/api/advertiser/topups',{method:'POST',headers:{'x-demo-user':'local-preview','content-type':'application/json'},body:JSON.stringify({amount:10,txId:'c'.repeat(64)})});
+  assert.equal(disabledAdvertiserTopup.status,503,'advertiser payments must be disabled until a receiving wallet is configured');
 } finally { await new Promise(resolve=>disabledServer.close(resolve)); }
 process.env.DEPOSIT_ADDRESS = 'TTestDepositAddressConfiguredForCI';
+process.env.ADVERTISER_DEPOSIT_ADDRESS = 'T' + '1'.repeat(33);
 const app = express();
 app.use(express.json({limit:'1mb'}));
 app.get('/__test/async-error', async () => { throw new Error('intentional CI-only async error'); });
@@ -42,6 +47,7 @@ try {
   const healthData = await health.json();
   assert.equal(healthData.database,'postgres');
   assert.equal(healthData.depositsEnabled,true);
+  assert.equal(healthData.advertiserDepositsEnabled,true);
 
   const headers = {'x-demo-user':'local-preview'};
   const me = await fetch(base + '/api/me',{headers});
@@ -95,6 +101,23 @@ try {
   balance = await one('SELECT balance FROM users WHERE id=$1',[user.id]);
   assert.equal(Number(balance.balance),12.5);
 
+  const advertiserTxId='c'.repeat(64);
+  const advertiserTopup = await fetch(base+'/api/advertiser/topups',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:15.75,txId:advertiserTxId})});
+  assert.equal(advertiserTopup.status,200);
+  const advertiserTopupData=await advertiserTopup.json();
+  const duplicateAdvertiserTopup = await fetch(base+'/api/advertiser/topups',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:15.75,txId:advertiserTxId})});
+  assert.equal(duplicateAdvertiserTopup.status,409,'advertiser TXID must not be reusable');
+  const adminAdvertisers = await (await fetch(base+'/api/admin/advertisers',{headers:adminHeaders})).json();
+  const advertiserRow=adminAdvertisers.topups.find(row=>row.txId===advertiserTxId);
+  assert.ok(advertiserRow);
+  assert.equal(advertiserRow.address,process.env.ADVERTISER_DEPOSIT_ADDRESS);
+  const advertiserApproval=await fetch(base+'/api/admin/advertisers/topups/'+advertiserTopupData.id+'/review',{method:'POST',headers:adminHeaders,body:JSON.stringify({approved:true})});
+  assert.equal(advertiserApproval.status,200);
+  const advertiserBalance=await one('SELECT advertiser_balance FROM users WHERE id=$1',[user.id]);
+  assert.equal(Number(advertiserBalance.advertiser_balance),15.75);
+  const crossWalletDuplicate=await fetch(base+'/api/deposits/verify',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:15.75,txId:advertiserTxId})});
+  assert.equal(crossWalletDuplicate.status,409,'advertiser TXID must not also fund the user balance');
+
   const withdrawal = await fetch(base+'/api/withdrawals',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:5,method:'USDT TRC20',details:'TTestWalletAddress'})});
   assert.equal(withdrawal.status,200);
   const withdrawalRows = await (await fetch(base+'/api/admin/withdrawals',{headers:adminHeaders})).json();
@@ -113,7 +136,7 @@ try {
   const reply = await fetch(base+'/api/admin/support/'+ticketData.id+'/reply',{method:'POST',headers:adminHeaders,body:JSON.stringify({reply:'CI response'})});
   assert.equal(reply.status,200);
 
-  const poorCampaign = await fetch(base+'/api/advertiser/campaigns',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({title:'CI campaign',description:'Insufficient balance test',taskType:'other',reward:1,quantity:1})});
+  const poorCampaign = await fetch(base+'/api/advertiser/campaigns',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({title:'CI campaign',description:'Insufficient balance test',taskType:'other',reward:100,quantity:1})});
   assert.equal(poorCampaign.status,400);
   console.log('PostgreSQL application runtime and core API smoke tests passed.');
 } finally {
@@ -121,6 +144,9 @@ try {
   if(userId){
     await query('DELETE FROM support_tickets WHERE user_id=$1',[userId]);
     await query('DELETE FROM withdrawals WHERE user_id=$1',[userId]);
+    await query("DELETE FROM crypto_tx_registry WHERE (payment_type='advertiser_topup' AND payment_id IN (SELECT id FROM advertiser_topups WHERE user_id=$1)) OR (payment_type='user_deposit' AND payment_id IN (SELECT id FROM crypto_deposits WHERE user_id=$1))",[userId]);
+    await query('DELETE FROM advertiser_topups WHERE user_id=$1',[userId]);
+    await query('DELETE FROM advertiser_campaigns WHERE user_id=$1',[userId]);
     await query('DELETE FROM crypto_deposits WHERE user_id=$1',[userId]);
     await query('DELETE FROM ledger WHERE user_id=$1',[userId]);
     await query('DELETE FROM submissions WHERE user_id=$1',[userId]);
