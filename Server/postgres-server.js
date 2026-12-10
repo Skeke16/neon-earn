@@ -383,6 +383,12 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     const campaigns=await many('SELECT c.id,c.title,c.status,c.quantity,c.paid_count AS "paidCount",c.reward,c.total_budget AS "totalBudget",(SELECT COUNT(*)::int FROM submissions s WHERE s.task_id=c.task_id AND s.status=\'pending\') AS pending,(SELECT COUNT(*)::int FROM submissions s WHERE s.task_id=c.task_id AND s.status=\'rejected\') AS rejected FROM advertiser_campaigns c WHERE c.user_id=$1 ORDER BY c.id DESC LIMIT 50',[req.user.id]);
     res.json({campaigns,totals:{campaigns:campaigns.length,completed:campaigns.reduce((n,c)=>n+Number(c.paidCount),0),pending:campaigns.reduce((n,c)=>n+Number(c.pending),0),budget:campaigns.reduce((n,c)=>n+Number(c.totalBudget),0)}});
   });
+  // Express 5 forwards rejected async route handlers here. Keep internal errors out of client responses.
+  app.use((error,_req,res,next)=>{
+    if(res.headersSent)return next(error);
+    console.error('Unhandled PostgreSQL API error:',error instanceof Error?error.name:'UnknownError');
+    res.status(500).json({error:'Внутренняя ошибка сервера. Попробуй позже.'});
+  });
   const server=app.listen(port,'0.0.0.0',()=>{console.log('NEON EARN listening on '+port+'; database: PostgreSQL');startTelegramBot(app,{query:async(sql,values=[])=>{const {query}=await import('./db-postgres.js');return query(sql.replace(/\?/g,((()=>{let i=0;return()=>'$'+(++i);})())),values);}});});
   const shutdown=signal=>{console.log(signal+' received; shutting down NEON EARN.');stopTelegramBot();server.close(async()=>{await closeDatabase();process.exit(0);});setTimeout(()=>process.exit(1),10000).unref();};
   process.once('SIGTERM',()=>shutdown('SIGTERM'));process.once('SIGINT',()=>shutdown('SIGINT'));

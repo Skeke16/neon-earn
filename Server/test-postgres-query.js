@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
-import { postgresPlaceholders, query, transaction, closeDatabase } from './db-postgres.js';
+import { postgresPlaceholders, postgresSslOptions, query, transaction, closeDatabase } from './db-postgres.js';
+
+assert.deepEqual(postgresSslOptions('disable'), false);
+assert.deepEqual(postgresSslOptions('verify-full'), { rejectUnauthorized: true });
+const originalSslMode = process.env.PGSSLMODE;
+delete process.env.PGSSLMODE;
+assert.deepEqual(postgresSslOptions(), { rejectUnauthorized: true });
+if (originalSslMode !== undefined) process.env.PGSSLMODE = originalSslMode;
 
 assert.equal(
   postgresPlaceholders("SELECT ?, '?' AS literal, ? AS second, \"?\" AS identifier"),
