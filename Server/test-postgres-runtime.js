@@ -7,7 +7,10 @@ process.env.DEMO_MODE = 'true';
 const app = express();
 app.use(express.json({limit:'1mb'}));
 const server = await startPostgresServer({app,port:0,webAppUrl:'https://example.test',demoMode:true});
-const address = await new Promise((resolve,reject)=>{\n  if(server.listening) resolve(server.address());\n  else { server.once('listening',()=>resolve(server.address())); server.once('error',reject); }\n});
+const address = await new Promise((resolve,reject)=>{
+  if(server.listening) resolve(server.address());
+  else { server.once('listening',()=>resolve(server.address())); server.once('error',reject); }
+});
 const base = 'http://127.0.0.1:' + address.port;
 let userId;
 
