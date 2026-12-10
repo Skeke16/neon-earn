@@ -45,6 +45,20 @@
         </div>
       </section>
 
+        <section class="section" id="growth-section">
+          <div class="section-heading"><div><span class="eyebrow">ТВОЙ ПРОГРЕСС</span><h2>Уровень и опыт</h2></div><span class="min-pill" id="growth-level">Новичок · ур. 1</span></div>
+          <div class="panel form-panel growth-panel">
+            <div class="growth-xp-line"><strong id="growth-xp">0 XP</strong><span id="growth-next">Ещё 100 XP до уровня 2</span></div>
+            <div class="growth-progress"><span id="growth-progress-fill"></span></div>
+            <div class="growth-daily"><div><strong>🎁 Ежедневный бонус</strong><p class="form-hint" id="daily-streak">Заходи каждый день и получай XP. Это опыт, не денежное начисление.</p></div><button class="btn btn-primary" id="daily-claim" type="button">Забрать XP</button></div>
+          </div>
+          <div class="section-heading"><div><span class="eyebrow">ЦЕЛИ</span><h2>Достижения</h2></div></div>
+          <div id="achievement-list" class="task-list"></div>
+          <div class="section-heading"><div><span class="eyebrow">СООБЩЕСТВО</span><h2>Топ игроков</h2></div></div>
+          <div id="leaderboard-list" class="panel growth-list"></div>
+          <div class="section-heading"><div><span class="eyebrow">ТВОЯ КОМАНДА</span><h2>Активность приглашённых</h2></div></div>
+          <div id="referral-activity" class="panel growth-list"></div>
+        </section>
       </section>
 
       <section class="tab-page hidden" id="tasks-page">
@@ -86,6 +100,7 @@
         <section class="section"><div class="section-heading"><div><span class="eyebrow">НОВАЯ РЕКЛАМА</span><h2>Создать задание</h2></div></div>
           <form id="campaign-form" class="panel form-panel"><label for="campaign-title">Название</label><input id="campaign-title" required minlength="3" placeholder="Например, Подпишись на канал"><label for="campaign-type">Тип задания</label><select id="campaign-type"><option value="subscribe">Подписаться</option><option value="like">Поставить лайк</option><option value="repost">Сделать репост</option><option value="other">Другое действие</option></select><label for="campaign-description">Что должен сделать исполнитель</label><textarea id="campaign-description" rows="3" required minlength="5" placeholder="Подробные условия выполнения"></textarea><label for="campaign-url">Ссылка на канал или публикацию</label><input id="campaign-url" type="url" placeholder="https://..."><label for="campaign-reward">Оплата за одно выполнение, USD</label><input id="campaign-reward" type="number" min="0.01" max="1000" step="0.01" required value="0.10"><label for="campaign-quantity">Количество выполнений</label><input id="campaign-quantity" type="number" min="1" max="100000" step="1" required value="100"><p class="form-hint" id="campaign-total">Бюджет заданий: $10.00 · комиссия 15%: $1.50 · всего: $11.50</p><p class="form-hint">Комиссия NEON EARN — 15% сверху бюджета заданий. Средства резервируются сразу. Кампания публикуется только после модерации. Оплата исполнителям — после проверки подтверждений.</p><button class="btn btn-primary full">Отправить на модерацию</button></form>
           <div id="campaign-history" class="task-list"></div>
+          <section class="section"><div class="section-heading"><div><span class="eyebrow">АНАЛИТИКА</span><h2>Эффективность рекламы</h2></div></div><div id="advertiser-analytics" class="panel growth-list"><p class="empty">Загрузка статистики…</p></div></section>
         </section>
       </section>
       <section class="tab-page hidden" id="history-page">
