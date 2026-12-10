@@ -22,7 +22,7 @@ if (!DEMO_MODE) {
   if (!process.env.BOT_TOKEN) throw new Error('Для работы в рабочем режиме требуется токен Telegram-бота.');
   if (!process.env.ADMIN_KEY || process.env.ADMIN_KEY.length < 32) throw new Error('Секретный ключ администратора должен содержать не менее 32 символов.');
   if (!webAppUrl) throw new Error('Не указан адрес мини-приложения.');
-  if (!process.env.DATABASE_PATH) throw new Error('Не указан путь к базе данных.');
+  if (process.env.DATABASE_DRIVER !== 'postgres' && !process.env.DATABASE_PATH) throw new Error('Не указан путь к базе данных.');
 }
 
 app.set('trust proxy', 1);
@@ -68,6 +68,12 @@ const adminLimiter = rateLimit({
 app.use('/api', apiLimiter);
 app.use('/api/admin', adminLimiter);
 
+if (process.env.DATABASE_DRIVER === 'postgres') {
+  await import('./init-postgres.js');
+  if (process.exitCode) throw new Error('PostgreSQL schema initialization failed; refusing to start the API.');
+  const { startPostgresServer } = await import('./postgres-server.js');
+  await startPostgresServer({ app, port: PORT, webAppUrl, demoMode: DEMO_MODE });
+} else {
 const db = new Database(databasePath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
@@ -348,11 +354,7 @@ app.get('/api/tasks', auth, (req, res) => {
       COALESCE(s.status,'available') AS user_status
     FROM tasks t LEFT JOIN submissions s ON s.task_id=t.id AND s.user_id=?
     LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id
-    WHERE t.active=1 AND (
-      t.campaign_id IS NULL
-      OR s.status IN ('pending','approved')
-      OR (SELECT COUNT(*) FROM submissions sx WHERE sx.task_id=t.id AND sx.status IN ('pending','approved')) < ac.quantity
-    )
+    WHERE t.active=1 AND (t.campaign_id IS NULL OR (SELECT COUNT(*) FROM submissions sx WHERE sx.task_id=t.id AND sx.status IN ('pending','approved')) < ac.quantity)
     ORDER BY t.id DESC
   `).all(req.user.id);
   res.json(tasks);
@@ -422,31 +424,32 @@ app.post('/api/tasks/:id/submit', auth, growthActionLimiter, (req, res) => {
   }
 
   try {
-    // Check campaign capacity and create the submission in one transaction.
-    // This prevents simultaneous requests from reserving the same last slot.
-    const result = db.transaction(() => {
+    const submission = db.transaction(() => {
       const existing = db.prepare('SELECT id,status FROM submissions WHERE user_id=? AND task_id=?').get(req.user.id, task.id);
       if (existing && existing.status !== 'rejected') {
         return { conflict: true };
       }
       const count = db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE task_id=? AND status IN ('pending','approved')").get(task.id).n;
       if (task.campaign_id && count >= task.quantity) {
-        return { full: true };
+        throw new Error('Все места в этом задании уже заняты');
       }
       if (existing) {
         db.prepare("UPDATE submissions SET proof=?,status='pending',created_at=CURRENT_TIMESTAMP,reviewed_at=NULL WHERE id=?").run(proof, existing.id);
       } else {
         db.prepare('INSERT INTO submissions (user_id,task_id,proof) VALUES (?,?,?)').run(req.user.id, task.id, proof);
       }
-      return { created: true };
+      return { conflict: false };
     })();
-
-    if (result.conflict) return res.status(409).json({ error: 'Ты уже отправил это задание на проверку' });
-    if (result.full) return res.status(409).json({ error: 'Все места в этом задании уже заняты' });
+    if (submission.conflict) {
+      return res.status(409).json({ error: 'Ты уже отправил это задание на проверку' });
+    }
     notifyAdmin('NEON EARN: новое подтверждение задания. Telegram ID: ' + req.user.telegram_id + '. Задание: ' + task.title + '. Проверь его в панели администратора.');
     res.json({ ok: true, message: 'Подтверждение отправлено на проверку' });
   } catch (error) {
-    console.error('Не удалось отправить задание на проверку:', error instanceof Error ? error.message : 'Unknown error');
+    if (error.message === 'Все места в этом задании уже заняты') {
+      return res.status(409).json({ error: error.message });
+    }
+    console.error('Не удалось отправить задание на проверку:', error);
     res.status(500).json({ error: 'Не удалось отправить подтверждение. Попробуй ещё раз.' });
   }
 });
@@ -693,8 +696,6 @@ app.get('/api/admin/deposits', admin, (_req,res) => {
 app.post('/api/admin/deposits/:id/review', admin, (req,res) => {
   const approved=req.body?.approved===true;
   let telegramId;
-  let referrerTelegramId = null;
-  let referralBonus = 0;
   try {
     db.transaction(() => {
       const item=db.prepare("SELECT * FROM crypto_deposits WHERE id=? AND status='pending'").get(req.params.id);
@@ -821,3 +822,4 @@ function shutdown(signal) {
 
 process.once('SIGTERM', () => shutdown('SIGTERM'));
 process.once('SIGINT', () => shutdown('SIGINT'));
+}
