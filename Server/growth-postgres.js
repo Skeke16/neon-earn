@@ -16,6 +16,9 @@ export function registerPostgresGrowthRoutes(app, auth) {
     const p = kyivDateParts(date);
     return new Date(Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day) - 1)).toISOString().slice(0, 10);
   };
+  const databaseDate = value => value instanceof Date
+    ? value.toISOString().slice(0, 10)
+    : String(value || '').slice(0, 10);
   const actionLimiter = rateLimit({
     windowMs: 10 * 60 * 1000,
     limit: 15,
@@ -64,9 +67,7 @@ export function registerPostgresGrowthRoutes(app, auth) {
       const xp = Number(user?.xp || 0);
       const level = levelFor(xp);
       const today = kyivDate();
-      const lastClaimDate = last?.claim_date instanceof Date
-        ? last.claim_date.toISOString().slice(0, 10)
-        : String(last?.claim_date || '').slice(0, 10);
+      const lastClaimDate = databaseDate(last?.claim_date);
       res.json({
         xp, level, levelName: levelName(level), levelProgress: xp % 100, xpToNext: 100 - (xp % 100),
         daily: { claimedToday: lastClaimDate === today, streak: last?.streak || 0, lastClaim: lastClaimDate || null },
@@ -89,7 +90,7 @@ export function registerPostgresGrowthRoutes(app, auth) {
       const result = await transaction(async tx => {
         const previous = await tx.one('SELECT claim_date,streak FROM daily_claims WHERE user_id=$1 ORDER BY claim_date DESC LIMIT 1 FOR UPDATE', [req.user.id]);
         if (previous?.claim_date === today) throw new Error('Ежедневный бонус уже получен. Возвращайся завтра!');
-        const streak = previous?.claim_date === yesterday ? Math.min(Number(previous.streak || 0) + 1, 7) : 1;
+        const streak = databaseDate(previous?.claim_date) === yesterday ? Math.min(Number(previous.streak || 0) + 1, 7) : 1;
         const xp = 5 + (streak - 1) * 2;
         const inserted = await tx.one(
           'INSERT INTO daily_claims (user_id,claim_date,streak,xp_awarded) VALUES ($1,$2,$3,$4) ON CONFLICT (user_id,claim_date) DO NOTHING RETURNING id',
