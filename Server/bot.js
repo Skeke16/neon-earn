@@ -159,9 +159,9 @@ export function startTelegramBot(app, db) {
     const action = ctx.match[1];
     const user = await userByTelegramId(db, ctx.from.id);
     await ctx.answerCallbackQuery();
-    if (action === 'balance') return ctx.reply(balanceText(db, user), { reply_markup: dashboardKeyboard() });
-    if (action === 'stats') return ctx.reply(statsText(db, user), { reply_markup: dashboardKeyboard() });
-    if (action === 'tasks') return ctx.reply(tasksText(db, user), { reply_markup: { inline_keyboard: [[{ text: '🎯 Перейти к заданиям', web_app: { url: appLink('tasks-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
+    if (action === 'balance') return ctx.reply(await balanceText(db, user), { reply_markup: dashboardKeyboard() });
+    if (action === 'stats') return ctx.reply(await statsText(db, user), { reply_markup: dashboardKeyboard() });
+    if (action === 'tasks') return ctx.reply(await tasksText(db, user), { reply_markup: { inline_keyboard: [[{ text: '🎯 Перейти к заданиям', web_app: { url: appLink('tasks-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
     if (action === 'referrals') {
       if (!user) return ctx.reply('Сначала нажми /start, чтобы зарегистрироваться.');
       const code = user.referral_code || '';
