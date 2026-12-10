@@ -1,10 +1,18 @@
 import rateLimit from 'express-rate-limit';
 
 export function registerGrowthRoutes(app, db, auth) {
-  const kyivDate = (date = new Date()) => {
+  const kyivDateParts = (date = new Date()) => {
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Kyiv', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(date);
-    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return Object.fromEntries(parts.map(part => [part.type, part.value]));
+  };
+  const kyivDate = (date = new Date()) => {
+    const values = kyivDateParts(date);
     return values.year + '-' + values.month + '-' + values.day;
+  };
+  // Calendar arithmetic avoids 23/25-hour DST days.
+  const previousKyivDate = (date = new Date()) => {
+    const today = kyivDateParts(date);
+    return new Date(Date.UTC(Number(today.year), Number(today.month) - 1, Number(today.day) - 1)).toISOString().slice(0, 10);
   };
   const userColumns = db.prepare('PRAGMA table_info(users)').all().map(row => row.name);
   if (!userColumns.includes('xp')) db.exec('ALTER TABLE users ADD COLUMN xp INTEGER NOT NULL DEFAULT 0');
@@ -107,7 +115,7 @@ export function registerGrowthRoutes(app, db, auth) {
 
   app.post('/api/daily-bonus', auth, actionLimiter, (req, res) => {
     const today = kyivDate();
-    const yesterday = kyivDate(new Date(Date.now() - 86400000));
+    const yesterday = previousKyivDate();
     try {
       const result = db.transaction(() => {
         const existing = db.prepare('SELECT id FROM daily_claims WHERE user_id=? AND claim_date=?').get(req.user.id, today);
