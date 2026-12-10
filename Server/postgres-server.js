@@ -8,13 +8,16 @@ function safeEqual(a,b) {
   const aa=Buffer.from(String(a)); const bb=Buffer.from(String(b));
   return aa.length===bb.length && crypto.timingSafeEqual(aa,bb);
 }
+// Telegram never refreshes initData while the Mini App stays open, so a short window logs users out
+// of a perfectly valid session. 24 hours matches Telegram's own guidance for server-side checks.
+const TELEGRAM_AUTH_MAX_AGE_SECONDS=Number(process.env.TELEGRAM_AUTH_MAX_AGE_SECONDS)>0?Number(process.env.TELEGRAM_AUTH_MAX_AGE_SECONDS):86400;
 export function validateTelegramInitData(initData) {
   if(!process.env.BOT_TOKEN) throw new Error('Не настроен токен Telegram-бота');
   const params=new URLSearchParams(initData); const hash=params.get('hash');
   if(!hash) throw new Error('Отсутствует подпись Telegram');
   params.delete('hash');
   const authDate=Number(params.get('auth_date')||0); const now=Math.floor(Date.now()/1000);
-  if(!authDate||authDate>now+60||now-authDate>3600) throw new Error('Срок действия данных входа Telegram истёк');
+  if(!authDate||authDate>now+60||now-authDate>TELEGRAM_AUTH_MAX_AGE_SECONDS) throw new Error('Срок действия данных входа Telegram истёк. Закрой приложение и открой его заново.');
   const check=[...params.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>k+'='+v).join('\n');
   const secret=crypto.createHmac('sha256','WebAppData').update(process.env.BOT_TOKEN).digest();
   const expected=crypto.createHmac('sha256',secret).update(check).digest('hex');
@@ -109,7 +112,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
       SELECT t.id,t.title,t.description,t.reward,t.url,COALESCE(ac.task_type,t.task_type,'other') AS task_type,COALESCE(s.status,'available') AS user_status
       FROM tasks t LEFT JOIN submissions s ON s.task_id=t.id AND s.user_id=$1
       LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id
-      WHERE t.active=1 AND (
+      WHERE t.active=1 AND (ac.user_id IS NULL OR ac.user_id<>$1) AND (
         t.campaign_id IS NULL
         OR s.status IN ('pending','approved')
         OR (SELECT COUNT(*) FROM submissions sx WHERE sx.task_id=t.id AND sx.status IN ('pending','approved'))<ac.quantity
@@ -119,8 +122,9 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   });
   app.post('/api/tasks/:id/check',auth,actionLimiter,async(req,res)=>{
     if(!validId(req.params.id))return res.status(400).json({error:'Некорректное задание.'});
-    const task=await one("SELECT t.id,t.title,t.reward,t.url,t.campaign_id,COALESCE(ac.task_type,t.task_type,'other') AS task_type,ac.quantity FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id WHERE t.id=$1 AND t.active=1",[req.params.id]);
+    const task=await one("SELECT t.id,t.title,t.reward,t.url,t.campaign_id,COALESCE(ac.task_type,t.task_type,'other') AS task_type,ac.quantity,ac.user_id AS owner_id FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id WHERE t.id=$1 AND t.active=1",[req.params.id]);
     if(!task)return res.status(404).json({error:'Задание не найдено или уже неактивно.'});
+    if(task.owner_id!==null&&task.owner_id!==undefined&&String(task.owner_id)===String(req.user.id))return res.status(403).json({error:'Нельзя выполнять задания собственной рекламной кампании.'});
     if(task.task_type!=='subscribe')return res.status(400).json({error:'Автоматическая проверка доступна только для подписки на Telegram-канал.'});
     if(!process.env.BOT_TOKEN)return res.status(503).json({error:'Проверка Telegram временно недоступна.'});
     let channel='';
@@ -163,8 +167,9 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     const proof=String(req.body?.proof||'').trim();if(proof.length<4||proof.length>1000)return res.status(400).json({error:'Добавь подтверждение длиной от 4 до 1000 символов'});
     try{
       const result=await transaction(async tx=>{
-        const task=await tx.one('SELECT t.id,t.title,t.campaign_id,ac.quantity FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id WHERE t.id=$1 AND t.active=1 FOR UPDATE OF t',[req.params.id]);
+        const task=await tx.one('SELECT t.id,t.title,t.campaign_id,ac.quantity,ac.user_id AS owner_id FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id WHERE t.id=$1 AND t.active=1 FOR UPDATE OF t',[req.params.id]);
         if(!task)throw Object.assign(new Error('Задание не найдено'),{status:404});
+        if(task.owner_id!==null&&task.owner_id!==undefined&&String(task.owner_id)===String(req.user.id))throw Object.assign(new Error('Нельзя выполнять задания собственной рекламной кампании.'),{status:403});
         const existing=await tx.one('SELECT id,status FROM submissions WHERE user_id=$1 AND task_id=$2 FOR UPDATE',[req.user.id,task.id]);
         if(existing&&existing.status!=='rejected')throw Object.assign(new Error('Ты уже отправил это задание на проверку'),{status:409});
         if(task.campaign_id){const count=await tx.one("SELECT COUNT(*)::int AS n FROM submissions WHERE task_id=$1 AND status IN ('pending','approved')",[task.id]);if(count.n>=task.quantity)throw Object.assign(new Error('Все места в этом задании уже заняты'),{status:409});}

@@ -1,4 +1,5 @@
 import { Bot, webhookCallback } from 'grammy';
+import { retryWithBackoff } from './retry.js';
 
 const token = process.env.BOT_TOKEN || '';
 const appUrl = process.env.WEB_APP_URL || (process.env.RENDER_EXTERNAL_HOSTNAME ? `https://${process.env.RENDER_EXTERNAL_HOSTNAME}` : '');
@@ -8,6 +9,21 @@ const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET || '';
 function safeTelegramError(error) {
   const message = error instanceof Error ? error.message : String(error);
   return token ? message.replaceAll(token, '[REDACTED]') : message;
+}
+
+// Telegram startup calls (bot username, commands, Mini App menu button) occasionally fail with a
+// transient network error right after a cold start on Render. Retry them in the background so the
+// bot ends up fully configured without delaying the server start.
+function runStartupTask(description, operation) {
+  retryWithBackoff(operation, {
+    onRetry: (error, attempt, delayMs) => console.warn(
+      'Could not ' + description + ' (attempt ' + attempt + '): ' + safeTelegramError(error) +
+      '. Retrying in ' + Math.round(delayMs / 1000) + ' seconds.'
+    )
+  }).then(
+    () => console.log('Telegram startup step completed: ' + description + '.'),
+    (error) => console.error('Telegram startup step failed after all attempts (' + description + '):', safeTelegramError(error))
+  );
 }
 
 let bot;
@@ -100,9 +116,10 @@ async function tasksText(db, user) {
     LEFT JOIN submissions s ON s.task_id=t.id AND s.user_id=?
     LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id
     WHERE t.active=1 AND s.id IS NULL
+      AND (ac.user_id IS NULL OR ac.user_id<>?)
       AND (t.campaign_id IS NULL OR (SELECT COUNT(*) FROM submissions sx WHERE sx.task_id=t.id AND sx.status IN ('pending','approved')) < ac.quantity)
     ORDER BY t.id DESC LIMIT 8
-  `, user.id);
+  `, user.id, user.id);
   if (!tasks.length) return '🎯 Сейчас нет доступных заданий. Открой приложение позже — новые задания могут появиться.';
   return '🎯 ДОСТУПНЫЕ ЗАДАНИЯ\n\n' + tasks.map((t,i) => (i+1)+'. '+t.title+' — $'+Number(t.reward).toFixed(2)+(t.url?'\n'+t.url:'')).join('\n\n') + '\n\nЧтобы выполнить задание и отправить подтверждение, открой раздел «Задания».';
 }
@@ -139,7 +156,12 @@ export function startTelegramBot(app, db) {
   }
 
   bot = new Bot(token);
-  bot.api.getMe().then((me) => { botUsername = me.username || botUsername; }).catch((error) => console.error('Could not read Telegram bot username:', safeTelegramError(error)));
+  if (!botUsername) {
+    runStartupTask('read the bot username', async () => {
+      const me = await bot.api.getMe();
+      botUsername = me.username || botUsername;
+    });
+  }
   if (!adminTelegramId) console.warn('ADMIN_TELEGRAM_ID is not configured; admin notifications are disabled.');
   bot.catch((error) => console.error('Telegram bot error:', safeTelegramError(error)));
 
@@ -213,7 +235,7 @@ export function startTelegramBot(app, db) {
     await ctx.reply('Панель администратора NEON EARN:', { reply_markup: { inline_keyboard: [[{ text: '🔐 Открыть админ-панель', web_app: { url: appUrl.replace(/\/$/, '') + '/admin' } }]] } });
   });
 
-  bot.api.setMyCommands([
+  runStartupTask('configure bot commands', () => bot.api.setMyCommands([
     { command: 'start', description: 'Главное меню NEON EARN' },
     { command: 'balance', description: 'Мой баланс' },
     { command: 'tasks', description: 'Задания и выполнение' },
@@ -221,11 +243,11 @@ export function startTelegramBot(app, db) {
     { command: 'help', description: 'Помощь' },
     { command: 'id', description: 'Показать мой Telegram ID' },
     { command: 'channelpost', description: 'Опубликовать объявление в канале (админ)' }
-  ]).catch((error) => console.error('Could not configure Telegram bot commands:', safeTelegramError(error)));
+  ]));
 
-  bot.api.setChatMenuButton({
+  runStartupTask('configure the Mini App menu button', () => bot.api.setChatMenuButton({
     menu_button: { type: 'web_app', text: 'Открыть приложение', web_app: { url: appUrl } }
-  }).catch((error) => console.error('Could not configure Telegram Mini App menu button:', safeTelegramError(error)));
+  }));
 
   if (webhookSecret) {
     if (!app) throw new Error('Express app is required when Telegram webhook mode is enabled.');

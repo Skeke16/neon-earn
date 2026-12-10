@@ -4,7 +4,6 @@ import cors from 'cors';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Database from 'better-sqlite3';
 import rateLimit from 'express-rate-limit';
 import { registerGrowthRoutes } from './growth.js';
 import { startTelegramBot, notifyAdmin, notifyUser, stopTelegramBot, getBotUsername } from './bot.js';
@@ -49,9 +48,12 @@ app.use(cors({
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(publicDir, { extensions: ['html'] }));
 
+// One Mini App load makes ~10 API calls and every action reloads the data, so the limit must leave
+// room for normal use (and for several users behind one mobile-carrier IP).
+const API_RATE_LIMIT = Number(process.env.API_RATE_LIMIT) > 0 ? Number(process.env.API_RATE_LIMIT) : 600;
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 120,
+  limit: API_RATE_LIMIT,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   // Render calls this endpoint for health checks; never rate-limit infrastructure probes.
@@ -74,6 +76,8 @@ if (process.env.DATABASE_DRIVER === 'postgres') {
   const { startPostgresServer } = await import('./postgres-server.js');
   await startPostgresServer({ app, port: PORT, webAppUrl, demoMode: DEMO_MODE });
 } else {
+// Legacy SQLite mode only: load the native module lazily so PostgreSQL production never depends on it.
+const { default: Database } = await import('better-sqlite3');
 const db = new Database(databasePath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
@@ -229,8 +233,9 @@ function validateTelegramInitData(initData) {
 
   const authDate = Number(params.get('auth_date') || 0);
   const now = Math.floor(Date.now() / 1000);
-  if (!authDate || authDate > now + 60 || now - authDate > 3600) {
-    throw new Error('Срок действия данных входа Telegram истёк');
+  const maxAgeSeconds = Number(process.env.TELEGRAM_AUTH_MAX_AGE_SECONDS) > 0 ? Number(process.env.TELEGRAM_AUTH_MAX_AGE_SECONDS) : 86400;
+  if (!authDate || authDate > now + 60 || now - authDate > maxAgeSeconds) {
+    throw new Error('Срок действия данных входа Telegram истёк. Закрой приложение и открой его заново.');
   }
 
   const dataCheckString = [...params.entries()]

@@ -136,6 +136,16 @@ try {
   const reply = await fetch(base+'/api/admin/support/'+ticketData.id+'/reply',{method:'POST',headers:adminHeaders,body:JSON.stringify({reply:'CI response'})});
   assert.equal(reply.status,200);
 
+  // An advertiser must not be able to complete (and be paid for) the tasks of their own campaign.
+  const ownCampaign = await one("INSERT INTO advertiser_campaigns(user_id,title,description,task_type,reward,quantity,total_budget,status,platform_fee,charged_total) VALUES($1,'CI own campaign','Self completion guard','other',1,5,5,'approved',0.75,5.75) RETURNING id",[user.id]);
+  const ownTask = await one("INSERT INTO tasks(title,description,reward,campaign_id,task_type) VALUES('CI own campaign task','Self completion guard',1,$1,'other') RETURNING id",[ownCampaign.id]);
+  const visibleTasks = await (await fetch(base + '/api/tasks',{headers})).json();
+  assert.ok(!visibleTasks.some(item=>String(item.id)===String(ownTask.id)),'own campaign tasks must be hidden from the advertiser');
+  const selfSubmit = await fetch(base+'/api/tasks/'+ownTask.id+'/submit',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({proof:'CI self completion attempt'})});
+  assert.equal(selfSubmit.status,403,'advertiser must not complete own campaign tasks');
+  const selfSubmissions = await one('SELECT COUNT(*)::int AS n FROM submissions WHERE task_id=$1',[ownTask.id]);
+  assert.equal(selfSubmissions.n,0);
+
   const poorCampaign = await fetch(base+'/api/advertiser/campaigns',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({title:'CI campaign',description:'Insufficient balance test',taskType:'other',reward:100,quantity:1})});
   assert.equal(poorCampaign.status,400);
   console.log('PostgreSQL application runtime and core API smoke tests passed.');
@@ -146,6 +156,7 @@ try {
     await query('DELETE FROM withdrawals WHERE user_id=$1',[userId]);
     await query("DELETE FROM crypto_tx_registry WHERE (payment_type='advertiser_topup' AND payment_id IN (SELECT id FROM advertiser_topups WHERE user_id=$1)) OR (payment_type='user_deposit' AND payment_id IN (SELECT id FROM crypto_deposits WHERE user_id=$1))",[userId]);
     await query('DELETE FROM advertiser_topups WHERE user_id=$1',[userId]);
+    await query('DELETE FROM tasks WHERE title=$1',['CI own campaign task']);
     await query('DELETE FROM advertiser_campaigns WHERE user_id=$1',[userId]);
     await query('DELETE FROM crypto_deposits WHERE user_id=$1',[userId]);
     await query('DELETE FROM ledger WHERE user_id=$1',[userId]);
