@@ -88,8 +88,10 @@ export function registerPostgresGrowthRoutes(app, auth) {
         if (previous?.claim_date === today) throw new Error('Ежедневный бонус уже получен. Возвращайся завтра!');
         const streak = previous?.claim_date === yesterday ? Math.min(Number(previous.streak || 0) + 1, 7) : 1;
         const xp = 5 + (streak - 1) * 2;
-        await tx.query('INSERT INTO daily_claims (user_id,claim_date,streak,xp_awarded) VALUES ($1,$2,$3,$4) ON CONFLICT (user_id,claim_date) DO NOTHING', [req.user.id, today, streak, xp]);
-        const inserted = await tx.one('SELECT id FROM daily_claims WHERE user_id=$1 AND claim_date=$2', [req.user.id, today]);
+        const inserted = await tx.one(
+          'INSERT INTO daily_claims (user_id,claim_date,streak,xp_awarded) VALUES ($1,$2,$3,$4) ON CONFLICT (user_id,claim_date) DO NOTHING RETURNING id',
+          [req.user.id, today, streak, xp]
+        );
         if (!inserted) throw new Error('Ежедневный бонус уже получен. Возвращайся завтра!');
         await tx.query('UPDATE users SET xp=xp+$1 WHERE id=$2', [xp, req.user.id]);
         return { streak, xp };
