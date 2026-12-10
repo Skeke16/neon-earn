@@ -107,7 +107,11 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
       SELECT t.id,t.title,t.description,t.reward,t.url,COALESCE(ac.task_type,t.task_type,'other') AS task_type,COALESCE(s.status,'available') AS user_status
       FROM tasks t LEFT JOIN submissions s ON s.task_id=t.id AND s.user_id=$1
       LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id
-      WHERE t.active=1 AND (t.campaign_id IS NULL OR (SELECT COUNT(*) FROM submissions sx WHERE sx.task_id=t.id AND sx.status IN ('pending','approved'))<ac.quantity)
+      WHERE t.active=1 AND (
+        t.campaign_id IS NULL
+        OR s.status IN ('pending','approved')
+        OR (SELECT COUNT(*) FROM submissions sx WHERE sx.task_id=t.id AND sx.status IN ('pending','approved'))<ac.quantity
+      )
       ORDER BY t.id DESC
     `,[req.user.id]);res.json(rows);
   });
@@ -121,8 +125,14 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     try{const u=new URL(String(task.url||''));if(['t.me','www.t.me'].includes(u.hostname.toLowerCase()))channel=u.pathname.split('/').filter(Boolean)[0]||'';}catch{}
     if(!/^[A-Za-z0-9_]{5,}$/.test(channel)||['joinchat','share','addstickers'].includes(channel.toLowerCase()))return res.status(400).json({error:'Для автопроверки укажи публичную ссылку канала вида https://t.me/channel_name.'});
     try{
-      const response=await fetch('https://api.telegram.org/bot'+process.env.BOT_TOKEN+'/getChatMember?chat_id='+encodeURIComponent('@'+channel)+'&user_id='+encodeURIComponent(req.user.telegram_id),{signal:AbortSignal.timeout(8000)});
-      const data=await response.json();
+      let response,data;
+      try {
+        response=await fetch('https://api.telegram.org/bot'+process.env.BOT_TOKEN+'/getChatMember?chat_id='+encodeURIComponent('@'+channel)+'&user_id='+encodeURIComponent(req.user.telegram_id),{signal:AbortSignal.timeout(8000)});
+        data=await response.json();
+      } catch(telegramError) {
+        console.warn('Telegram membership check unavailable:',telegramError?.name||'NetworkError');
+        return res.status(503).json({error:'Telegram не ответил вовремя. Попробуй проверить подписку ещё раз.'});
+      }
       if(!response.ok||!data.ok)return res.status(503).json({error:'Не удалось проверить канал. Добавь бота администратором канала и попробуй снова.'});
       const member=data.result;const isMember=Boolean(member&&(['creator','administrator','member'].includes(member.status)||(member.status==='restricted'&&member.is_member===true)));
       if(!isMember)return res.status(400).json({error:'Подписка не найдена. Подпишись на канал и нажми «Проверить подписку» ещё раз.'});
