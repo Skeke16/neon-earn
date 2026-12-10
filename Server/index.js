@@ -26,6 +26,18 @@ if (!DEMO_MODE) {
 }
 
 app.set('trust proxy', 1);
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+app.use('/api', (_req, res, next) => {
+  // Authenticated balances, payment details and account data must never be cached.
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Pragma', 'no-cache');
+  next();
+});
 app.use(cors({
   origin(origin, callback) {
     let appOrigin = '';
