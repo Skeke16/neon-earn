@@ -143,4 +143,5 @@ export function registerGrowthRoutes(app, db, auth) {
       budget:campaigns.reduce((n,c)=>n+c.totalBudget,0)
     }});
   });
+  return actionLimiter;
 }
