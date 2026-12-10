@@ -40,6 +40,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check Server/index.js
+          node --check Server/migrate-sqlite-to-postgres.js
           node --check Server/bot.js
           node --check public/app.js
           node --check public/admin.js
