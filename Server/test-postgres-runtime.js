@@ -5,6 +5,7 @@ import { one, query, closeDatabase } from './db-postgres.js';
 
 process.env.DEMO_MODE = 'true';
 process.env.ADMIN_KEY = 'ci-postgres-runtime-admin-key-1234567890';
+process.env.DEPOSIT_ADDRESS = 'TTestDepositAddressConfiguredForCI';
 const app = express();
 app.use(express.json({limit:'1mb'}));
 const server = await startPostgresServer({app,port:0,webAppUrl:'https://example.test',demoMode:true});
@@ -18,7 +19,9 @@ let userId;
 try {
   const health = await fetch(base + '/api/health');
   assert.equal(health.status,200);
-  assert.equal((await health.json()).database,'postgres');
+  const healthData = await health.json();
+  assert.equal(healthData.database,'postgres');
+  assert.equal(healthData.depositsEnabled,true);
 
   const headers = {'x-demo-user':'local-preview'};
   const me = await fetch(base + '/api/me',{headers});
