@@ -53,6 +53,7 @@ try {
   }
 
   const copied = {};
+  const deferredUserReferrals = [];
   for (const table of tableOrder) {
     if (!sourceTables.has(table)) {
       copied[table] = 0;
@@ -71,6 +72,10 @@ try {
 
     for (const row of rows) {
       const values = columns.map(column => {
+        if (table === 'users' && column === 'referred_by' && row.referred_by != null) {
+          deferredUserReferrals.push({ id: row.id, referredBy: row.referred_by });
+          return null;
+        }
         const value = row[column];
         if (value === null || !moneyColumns.has(column)) return value;
         const numeric = Number(value);
@@ -93,6 +98,10 @@ try {
         [table]
       );
     }
+  }
+
+  for (const relation of deferredUserReferrals) {
+    await client.query('UPDATE users SET referred_by=$1 WHERE id=$2', [relation.referredBy, relation.id]);
   }
 
   for (const table of tableOrder) {
