@@ -348,7 +348,11 @@ app.get('/api/tasks', auth, (req, res) => {
       COALESCE(s.status,'available') AS user_status
     FROM tasks t LEFT JOIN submissions s ON s.task_id=t.id AND s.user_id=?
     LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id
-    WHERE t.active=1 AND (t.campaign_id IS NULL OR (SELECT COUNT(*) FROM submissions sx WHERE sx.task_id=t.id AND sx.status IN ('pending','approved')) < ac.quantity)
+    WHERE t.active=1 AND (
+      t.campaign_id IS NULL
+      OR s.status IN ('pending','approved')
+      OR (SELECT COUNT(*) FROM submissions sx WHERE sx.task_id=t.id AND sx.status IN ('pending','approved')) < ac.quantity
+    )
     ORDER BY t.id DESC
   `).all(req.user.id);
   res.json(tasks);
