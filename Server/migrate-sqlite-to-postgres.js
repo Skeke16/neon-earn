@@ -64,10 +64,20 @@ try {
     }
     const sourceColumns = sqlite.prepare('PRAGMA table_info(' + quote(table) + ')').all().map(column => column.name);
     const targetColumnsResult = await client.query(
-      'SELECT column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2 ORDER BY ordinal_position',
+      'SELECT column_name,is_nullable,column_default,is_identity,is_generated FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2 ORDER BY ordinal_position',
       ['public', table]
     );
     const targetColumns = new Set(targetColumnsResult.rows.map(row => row.column_name));
+    const sourceColumnSet = new Set(sourceColumns);
+    const missingRequired = targetColumnsResult.rows
+      .filter(column => column.is_nullable === 'NO' && column.column_default === null &&
+        column.is_identity !== 'YES' && column.is_generated === 'NEVER' &&
+        !sourceColumnSet.has(column.column_name))
+      .map(column => column.column_name);
+    if (missingRequired.length) {
+      throw new Error('SQLite table ' + table + ' is missing required PostgreSQL columns: ' +
+        missingRequired.join(', ') + '. Migration stopped before copying this table.');
+    }
     const columns = sourceColumns.filter(column => targetColumns.has(column));
     if (!columns.length) throw new Error('No compatible columns found for table: ' + table);
     const rows = sqlite.prepare('SELECT * FROM ' + quote(table)).all();
