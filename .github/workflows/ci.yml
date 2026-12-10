@@ -8,6 +8,20 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: neon
+          POSTGRES_PASSWORD: neon_ci_password
+          POSTGRES_DB: neon_earn_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U neon -d neon_earn_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -18,6 +32,11 @@ jobs:
       - name: Install server dependencies
         working-directory: Server
         run: npm install --no-audit --no-fund
+      - name: Validate PostgreSQL schema and triggers
+        working-directory: Server
+        env:
+          TEST_DATABASE_URL: postgresql://neon:neon_ci_password@localhost:5432/neon_earn_ci
+        run: node test-postgres-schema.js
       - name: Check JavaScript syntax
         run: |
           node --check Server/index.js
