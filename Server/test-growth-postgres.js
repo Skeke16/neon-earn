@@ -10,6 +10,20 @@ const user = await one(
   ['growth-ci-' + Date.now()]
 );
 const auth = (req, _res, next) => { req.user = { id: user.id }; next(); };
+const streakUser = await one(
+  "INSERT INTO users (telegram_id,first_name) VALUES ($1,'Streak CI') RETURNING id",
+  ['growth-streak-ci-' + Date.now()]
+);
+const kyivParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+  timeZone:'Europe/Kyiv', year:'numeric', month:'2-digit', day:'2-digit'
+}).formatToParts(new Date()).map(part => [part.type, part.value]));
+const yesterdayKyiv = new Date(Date.UTC(
+  Number(kyivParts.year), Number(kyivParts.month) - 1, Number(kyivParts.day) - 1
+)).toISOString().slice(0, 10);
+await query(
+  "INSERT INTO daily_claims (user_id,claim_date,streak,xp_awarded) VALUES ($1,$2::date,1,5)",
+  [streakUser.id, yesterdayKyiv]
+);
 registerPostgresGrowthRoutes(app, auth);
 const server = app.listen(0, '127.0.0.1');
 const address = await new Promise((resolve, reject) => {
@@ -37,6 +51,20 @@ try {
   assert.equal(growth.xp, 5);
   assert.equal(growth.daily.claimedToday, true);
 
+  const streakApp = express();
+  streakApp.use(express.json());
+  registerPostgresGrowthRoutes(streakApp, (req, _res, next) => { req.user = { id: streakUser.id }; next(); });
+  const streakServer = streakApp.listen(0, '127.0.0.1');
+  const streakAddress = await new Promise(resolve => streakServer.once('listening', () => resolve(streakServer.address())));
+  try {
+    const streakResponse = await fetch('http://127.0.0.1:' + streakAddress.port + '/api/daily-bonus', { method:'POST' });
+    assert.equal(streakResponse.status, 200);
+    const streakResult = await streakResponse.json();
+    assert.equal(streakResult.streak, 2, 'PostgreSQL DATE values must continue a consecutive Kyiv streak');
+  } finally {
+    await new Promise(resolve => streakServer.close(resolve));
+  }
+
   const leaderboardResponse = await fetch(base + '/api/leaderboard');
   assert.equal(leaderboardResponse.status, 200);
   assert.ok(Array.isArray(await leaderboardResponse.json()));
@@ -45,6 +73,8 @@ try {
   await new Promise(resolve => server.close(resolve));
   await query('DELETE FROM daily_claims WHERE user_id=$1', [user.id]);
   await query('DELETE FROM user_achievements WHERE user_id=$1', [user.id]);
+  await query('DELETE FROM daily_claims WHERE user_id=$1', [streakUser.id]);
+  await query('DELETE FROM users WHERE id=$1', [streakUser.id]);
   await query('DELETE FROM users WHERE id=$1', [user.id]);
   await closeDatabase();
 }
