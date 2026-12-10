@@ -1,6 +1,11 @@
 import rateLimit from 'express-rate-limit';
 
 export function registerGrowthRoutes(app, db, auth) {
+  const kyivDate = (date = new Date()) => {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Kyiv', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(date);
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return values.year + '-' + values.month + '-' + values.day;
+  };
   const userColumns = db.prepare('PRAGMA table_info(users)').all().map(row => row.name);
   if (!userColumns.includes('xp')) db.exec('ALTER TABLE users ADD COLUMN xp INTEGER NOT NULL DEFAULT 0');
 
@@ -84,7 +89,7 @@ export function registerGrowthRoutes(app, db, auth) {
     const xp = db.prepare('SELECT xp FROM users WHERE id=?').get(req.user.id).xp;
     const level = levelFor(xp);
     const last = db.prepare('SELECT claim_date,streak,xp_awarded FROM daily_claims WHERE user_id=? ORDER BY claim_date DESC LIMIT 1').get(req.user.id);
-    const today = new Date().toISOString().slice(0,10);
+    const today = kyivDate();
     const achievementRows = db.prepare('SELECT achievement_key,unlocked_at FROM user_achievements WHERE user_id=? ORDER BY id').all(req.user.id);
     const referralRows = db.prepare(`
       SELECT u.first_name AS firstName,u.username,u.created_at AS joinedAt,
@@ -101,8 +106,8 @@ export function registerGrowthRoutes(app, db, auth) {
   });
 
   app.post('/api/daily-bonus', auth, actionLimiter, (req, res) => {
-    const today = new Date().toISOString().slice(0,10);
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0,10);
+    const today = kyivDate();
+    const yesterday = kyivDate(new Date(Date.now() - 86400000));
     try {
       const result = db.transaction(() => {
         const existing = db.prepare('SELECT id FROM daily_claims WHERE user_id=? AND claim_date=?').get(req.user.id, today);
@@ -113,7 +118,6 @@ export function registerGrowthRoutes(app, db, auth) {
         const xp = 5 + (streak - 1) * 2;
         db.prepare('INSERT INTO daily_claims (user_id,claim_date,streak,xp_awarded) VALUES (?,?,?,?)').run(req.user.id,today,streak,xp);
         db.prepare('UPDATE users SET xp=xp+? WHERE id=?').run(xp,req.user.id);
-        db.prepare('INSERT INTO ledger (user_id,amount,kind,description) VALUES (?,0,?,?)').run(req.user.id,'daily_xp','Ежедневный бонус: +'+xp+' XP');
         return { streak, xp };
       })();
       res.json({ ok:true, ...result, message:'Получено '+result.xp+' XP! Серия: '+result.streak+' дн.' });
