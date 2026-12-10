@@ -51,7 +51,43 @@ function balanceText(db, user) {
   const pending = db.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM withdrawals WHERE user_id=? AND status='pending'").get(user.id).n;
   const available = Math.max(0, Number((Number(user.balance || 0) - Number(pending || 0)).toFixed(2)));
   const earned = Number(db.prepare('SELECT COALESCE(SUM(amount),0) AS n FROM ledger WHERE user_id=? AND amount>0').get(user.id).n || 0);
-  return '💰 ТВОЙ БАЛАНС\\n\\nДоступно: 
+  return [
+    '💰 ТВОЙ БАЛАНС',
+    '',
+    'Доступно: $' + available.toFixed(2),
+    'Всего заработано: $' + earned.toFixed(2),
+    'В обработке на вывод: $' + Number(pending || 0).toFixed(2)
+  ].join('\n');
+}
+function statsText(db, user) {
+  if (!user) return 'Сначала нажми /start, чтобы зарегистрироваться в NEON EARN.';
+  const completed = db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE user_id=? AND status='approved'").get(user.id).n;
+  const pending = db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE user_id=? AND status='pending'").get(user.id).n;
+  const rejected = db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE user_id=? AND status='rejected'").get(user.id).n;
+  const invited = db.prepare('SELECT COUNT(*) AS n FROM users WHERE referred_by=?').get(user.id).n;
+  return [
+    '📊 ТВОЯ СТАТИСТИКА',
+    '',
+    '✅ Выполнено заданий: ' + completed,
+    '⏳ На проверке: ' + pending,
+    '❌ Отклонено: ' + rejected,
+    '👥 Приглашено друзей: ' + invited
+  ].join('\n');
+}
+function tasksText(db, user) {
+  if (!user) return 'Сначала нажми /start, чтобы зарегистрироваться в NEON EARN.';
+  const tasks = db.prepare(\`
+    SELECT t.id,t.title,t.reward,t.url
+    FROM tasks t
+    LEFT JOIN submissions s ON s.task_id=t.id AND s.user_id=?
+    LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id
+    WHERE t.active=1 AND s.id IS NULL
+      AND (t.campaign_id IS NULL OR (SELECT COUNT(*) FROM submissions sx WHERE sx.task_id=t.id AND sx.status IN ('pending','approved')) < ac.quantity)
+    ORDER BY t.id DESC LIMIT 8
+  \`).all(user.id);
+  if (!tasks.length) return '🎯 Сейчас нет доступных заданий. Открой приложение позже — новые задания могут появиться.';
+  return '🎯 ДОСТУПНЫЕ ЗАДАНИЯ\n\n' + tasks.map((t,i) => (i+1)+'. '+t.title+' — $'+Number(t.reward).toFixed(2)+(t.url?'\n'+t.url:'')).join('\n\n') + '\n\nЧтобы выполнить задание и отправить подтверждение, открой раздел «Задания».';
+}
 
 async function sendWelcome(ctx, referralCode = '') {
   const firstName = ctx.from.first_name || 'друг';
