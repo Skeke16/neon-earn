@@ -37,7 +37,8 @@ const registeredUser = {
 const registrationDb = {
   async query(sql, values) {
     registrationCalls.push({ sql, values });
-    if (sql.startsWith('INSERT INTO users')) return { rows: [registeredUser] };
+    const normalized = sql.trimStart();
+    if (normalized.startsWith('INSERT INTO users')) return { rows: [registeredUser] };
     if (sql.startsWith('SELECT id FROM users WHERE referral_code')) return { rows: [{ id: 7 }] };
     if (sql.startsWith('UPDATE users SET referred_by')) return { rows: [{ ...registeredUser, referred_by: 7 }] };
     throw new Error('Unexpected registration query: ' + sql);
@@ -50,7 +51,7 @@ const ensured = await ensureTelegramUser(registrationDb,
 assert.equal(ensured.id, 21);
 assert.equal(ensured.referred_by, 7);
 assert.equal(registrationCalls.length, 3);
-assert.match(registrationCalls[0].sql, /ON CONFLICT\\(telegram_id\\) DO UPDATE/);
+assert.ok(registrationCalls[0].sql.includes('ON CONFLICT(telegram_id) DO UPDATE'));
 assert.equal(registrationCalls[0].values[0], '123456789');
 assert.equal(registrationCalls[1].sql, 'SELECT id FROM users WHERE referral_code=$1');
 assert.deepEqual(registrationCalls[1].values, ['abcdef123456']);
