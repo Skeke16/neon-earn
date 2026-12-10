@@ -80,7 +80,7 @@ async function userByTelegramId(db, telegramId) {
 
 export async function ensureTelegramUser(db, telegramUser, referralCode = '') {
   const telegramId = String(telegramUser?.id || '');
-  if (!/^\\d{1,20}$/.test(telegramId)) throw new Error('Некорректный Telegram ID');
+  if (!/^[0-9]{1,20}$/.test(telegramId)) throw new Error('Некорректный Telegram ID');
 
   const generatedCode = crypto.randomBytes(6).toString('hex');
   let user = await dbOne(db, `
