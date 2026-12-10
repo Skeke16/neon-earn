@@ -76,6 +76,30 @@ try {
     error => error.code === '23514',
     'user balances cannot become negative'
   );
+  const advertiserTopup = await client.query(
+    'INSERT INTO advertiser_topups(user_id,amount,payment_details,tx_id,address) VALUES($1,$2,$3,$4,$5) RETURNING id',
+    [referred.rows[0].id, '5.00', 'USDT TRC20 · ' + 'b'.repeat(64), 'b'.repeat(64), 'TTestAddress']
+  );
+  await client.query(
+    "INSERT INTO crypto_tx_registry(tx_id,payment_type,payment_id) VALUES($1,'advertiser_topup',$2)",
+    ['b'.repeat(64), advertiserTopup.rows[0].id]
+  );
+  await assert.rejects(
+    client.query(
+      "INSERT INTO crypto_tx_registry(tx_id,payment_type,payment_id) VALUES($1,'user_deposit',$2)",
+      ['b'.repeat(64), deposit.rows[0].id]
+    ),
+    error => error.code === '23505',
+    'the same transaction cannot fund both a user deposit and advertiser balance'
+  );
+  await assert.rejects(
+    client.query(
+      'INSERT INTO advertiser_topups(user_id,amount,payment_details,tx_id,address) VALUES($1,$2,$3,$4,$5)',
+      [referred.rows[0].id, '5.00', 'duplicate', 'b'.repeat(64), 'TTestAddress']
+    ),
+    error => error.code === '23505',
+    'advertiser transaction IDs are unique'
+  );
   const money = await client.query(
     'SELECT amount::text AS amount FROM crypto_deposits WHERE id=$1',
     [deposit.rows[0].id]
