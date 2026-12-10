@@ -172,6 +172,9 @@ function openProof(taskId) {
   state.selectedTask = task;
   $('proof-title').textContent = task.title;
   $('proof-description').textContent = task.description;
+  const proofLabel = document.querySelector('label[for="proof-text"]');
+  proofLabel.textContent = task.task_type === 'comment' ? 'Твой комментарий' : 'Что ты сделал?';
+  $('proof-text').placeholder = task.task_type === 'comment' ? 'Напиши комментарий, который оставил под публикацией…' : 'Опиши выполнение задания или добавь ссылку на подтверждение';
   $('proof-text').value = '';
   $('proof-dialog').showModal();
 }
