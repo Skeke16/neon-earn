@@ -95,6 +95,19 @@ try {
   const user = await one('SELECT id FROM users WHERE telegram_id=$1',['900000001']);
   userId = user?.id;
   const adminHeaders = {'x-admin-key':process.env.ADMIN_KEY,'content-type':'application/json'};
+  // Every endpoint loaded by the admin dashboard must respond before its panels can render.
+  const adminBootstrap = await Promise.all([
+    fetch(base + '/api/admin/submissions',{headers:adminHeaders}),
+    fetch(base + '/api/admin/deposits',{headers:adminHeaders}),
+    fetch(base + '/api/admin/withdrawals',{headers:adminHeaders}),
+    fetch(base + '/api/admin/advertisers',{headers:adminHeaders}),
+    fetch(base + '/api/admin/support',{headers:adminHeaders}),
+    fetch(base + '/api/admin/tasks',{headers:adminHeaders})
+  ]);
+  assert.ok(adminBootstrap.every(response=>response.status===200),'all admin dashboard bootstrap endpoints must return HTTP 200');
+  const adminAdvertiserData=await adminBootstrap[3].json();
+  assert.ok(Array.isArray(adminAdvertiserData.topups)&&Array.isArray(adminAdvertiserData.campaigns));
+
   const createdTask = await fetch(base + '/api/admin/tasks',{method:'POST',headers:adminHeaders,body:JSON.stringify({title:'CI transaction task',description:'Verify PostgreSQL approval',reward:2.5,taskType:'other'})});
   assert.equal(createdTask.status,200);
   const task = await createdTask.json();
