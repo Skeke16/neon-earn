@@ -76,7 +76,7 @@ function statsText(db, user) {
 }
 function tasksText(db, user) {
   if (!user) return 'Сначала нажми /start, чтобы зарегистрироваться в NEON EARN.';
-  const tasks = db.prepare(\`
+  const tasks = db.prepare(`
     SELECT t.id,t.title,t.reward,t.url
     FROM tasks t
     LEFT JOIN submissions s ON s.task_id=t.id AND s.user_id=?
@@ -84,7 +84,7 @@ function tasksText(db, user) {
     WHERE t.active=1 AND s.id IS NULL
       AND (t.campaign_id IS NULL OR (SELECT COUNT(*) FROM submissions sx WHERE sx.task_id=t.id AND sx.status IN ('pending','approved')) < ac.quantity)
     ORDER BY t.id DESC LIMIT 8
-  \`).all(user.id);
+  `).all(user.id);
   if (!tasks.length) return '🎯 Сейчас нет доступных заданий. Открой приложение позже — новые задания могут появиться.';
   return '🎯 ДОСТУПНЫЕ ЗАДАНИЯ\n\n' + tasks.map((t,i) => (i+1)+'. '+t.title+' — $'+Number(t.reward).toFixed(2)+(t.url?'\n'+t.url:'')).join('\n\n') + '\n\nЧтобы выполнить задание и отправить подтверждение, открой раздел «Задания».';
 }
