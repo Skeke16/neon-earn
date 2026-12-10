@@ -62,6 +62,8 @@ jobs:
           node --check Server/migrate-sqlite-to-postgres.js
           node --check Server/test-sqlite-migration.js
           node --check Server/bot.js
+          node --check Server/test-bot-db-compat.js
+          node Server/test-bot-db-compat.js
           node --check public/app.js
           node --check public/admin.js
       - name: Smoke test Express API and static frontend
