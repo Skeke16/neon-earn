@@ -284,16 +284,36 @@ function activateTab(name, updateHash = true) {
 }
 function tabFromHash() {
   const hash = location.hash;
-  if (hash === '#support') return 'support';
-  if (hash === '#menu' || hash.startsWith('#menu-') || ['#tasks-section','#withdraw-section','#balance-section','#history-section','#advertiser-section'].includes(hash)) return 'menu';
+  if (['#support','#support-section','#support-page'].includes(hash)) return 'support';
+  if (hash === '#menu' || hash.startsWith('#menu-') || [
+    '#tasks-section','#tasks-page','#withdraw-section','#balance-page','#balance-section',
+    '#history-section','#history-page','#advertiser-section','#advertiser-page',
+    '#referral-section','#growth-section','#games-section'
+  ].includes(hash)) return 'menu';
   return 'home';
+}
+function routeFromHash() {
+  const hash = location.hash;
+  const menuRoutes = {
+    '#tasks-section':'tasks-page', '#tasks-page':'tasks-page',
+    '#withdraw-section':'balance-page', '#balance-page':'balance-page', '#balance-section':'balance-page',
+    '#advertiser-section':'advertiser-page', '#advertiser-page':'advertiser-page',
+    '#history-section':'history-page', '#history-page':'history-page',
+    '#referral-section':'referral-section', '#growth-section':'growth-section', '#games-section':'games-section'
+  };
+  if (menuRoutes[hash]) {
+    activateTab('menu', false);
+    openMenuPage(menuRoutes[hash]);
+    return;
+  }
+  activateTab(tabFromHash(), false);
 }
 document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('click', event => {
   event.preventDefault(); activateTab(link.dataset.tab);
 }));
 document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); activateTab('home'); });
-window.addEventListener('hashchange', () => activateTab(tabFromHash(), false));
-activateTab(tabFromHash(), false);
+window.addEventListener('hashchange', routeFromHash);
+routeFromHash();
 if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#09090f'); tg.setBackgroundColor?.('#09090f'); }
 loadApp();
 
