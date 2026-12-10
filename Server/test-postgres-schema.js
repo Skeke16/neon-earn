@@ -47,7 +47,42 @@ try {
     'approved submission awards 10 XP exactly once');
   assert.equal(Number(xp.rows.find(row => Number(row.id) === Number(referrer.rows[0].id)).xp), 25,
     'referrer receives one-time 25 XP bonus');
-  console.log('PostgreSQL schema, repeatability, foreign keys and growth triggers passed.');
+  const deposit = await client.query(
+    'INSERT INTO crypto_deposits(user_id,tx_id,amount,address,status) VALUES($1,$2,$3,$4,$5) RETURNING id',
+    [referred.rows[0].id, 'ci-tx-' + suffix, '12.34', 'TTestAddress', 'pending']
+  );
+  await client.query(
+    'INSERT INTO referral_commissions(deposit_id,referrer_id,referred_user_id,amount) VALUES($1,$2,$3,$4)',
+    [deposit.rows[0].id, referrer.rows[0].id, referred.rows[0].id, '0.37']
+  );
+  await assert.rejects(
+    client.query(
+      'INSERT INTO referral_commissions(deposit_id,referrer_id,referred_user_id,amount) VALUES($1,$2,$3,$4)',
+      [deposit.rows[0].id, referrer.rows[0].id, referred.rows[0].id, '0.37']
+    ),
+    error => error.code === '23505',
+    'a deposit can create at most one referral commission'
+  );
+  await assert.rejects(
+    client.query(
+      'INSERT INTO crypto_deposits(user_id,tx_id,amount,address) VALUES($1,$2,$3,$4)',
+      [referred.rows[0].id, 'ci-tx-' + suffix, '12.34', 'TTestAddress']
+    ),
+    error => error.code === '23505',
+    'a transaction ID cannot be credited twice'
+  );
+  await assert.rejects(
+    client.query('UPDATE users SET balance=-1 WHERE id=$1', [referred.rows[0].id]),
+    error => error.code === '23514',
+    'user balances cannot become negative'
+  );
+  const money = await client.query(
+    'SELECT amount::text AS amount FROM crypto_deposits WHERE id=$1',
+    [deposit.rows[0].id]
+  );
+  assert.equal(money.rows[0].amount, '12.34', 'money is stored at exact cent precision');
+
+  console.log('PostgreSQL schema, repeatability, foreign keys, growth triggers and financial constraints passed.');
 } finally {
   await client.end();
 }
