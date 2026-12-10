@@ -144,6 +144,8 @@ try {
   if(userId){
     await query('DELETE FROM support_tickets WHERE user_id=$1',[userId]);
     await query('DELETE FROM withdrawals WHERE user_id=$1',[userId]);
+    await query("DELETE FROM crypto_tx_registry WHERE (payment_type='advertiser_topup' AND payment_id IN (SELECT id FROM advertiser_topups WHERE user_id=$1)) OR (payment_type='user_deposit' AND payment_id IN (SELECT id FROM crypto_deposits WHERE user_id=$1))",[userId]);
+    await query('DELETE FROM advertiser_topups WHERE user_id=$1',[userId]);
     await query('DELETE FROM crypto_deposits WHERE user_id=$1',[userId]);
     await query('DELETE FROM ledger WHERE user_id=$1',[userId]);
     await query('DELETE FROM submissions WHERE user_id=$1',[userId]);
