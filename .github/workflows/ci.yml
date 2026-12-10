@@ -58,6 +58,13 @@ jobs:
           DATABASE_URL: postgresql://neon:neon_ci_password@localhost:5432/neon_earn_ci
           PGSSLMODE: disable
         run: node test-growth-postgres.js
+      - name: Test PostgreSQL production runtime and core API
+        working-directory: Server
+        env:
+          DATABASE_URL: postgresql://neon:neon_ci_password@localhost:5432/neon_earn_ci
+          PGSSLMODE: disable
+          DEMO_MODE: 'true'
+        run: node test-postgres-runtime.js
       - name: Test SQLite to PostgreSQL data migration
         working-directory: Server
         env:
@@ -73,6 +80,8 @@ jobs:
           node --check Server/db-postgres.js
           node --check Server/test-postgres-query.js
           node --check Server/growth-postgres.js
+          node --check Server/postgres-server.js
+          node --check Server/test-postgres-runtime.js
           node --check Server/test-growth-postgres.js
           node --check Server/init-postgres.js
           node --check Server/migrate-sqlite-to-postgres.js
