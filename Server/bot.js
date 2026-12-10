@@ -166,7 +166,8 @@ export function startTelegramBot(app, db) {
       if (!user) return ctx.reply('Сначала нажми /start, чтобы зарегистрироваться.');
       const code = user.referral_code || '';
       const link = botUsername && code ? 'https://t.me/' + botUsername + '?start=ref_' + code : '';
-      const invitedRow = await dbOne(db, 'SELECT COUNT(*) AS n FROM users WHERE referred_by=?', user.id);\n      const invited = invitedRow.n;
+      const invitedRow = await dbOne(db, 'SELECT COUNT(*) AS n FROM users WHERE referred_by=?', user.id);
+      const invited = invitedRow.n;
       return ctx.reply('👥 РЕФЕРАЛЬНАЯ ПРОГРАММА\n\nПриглашай друзей по своей ссылке. За подтверждённый депозит приглашённого начисляется реферальный бонус 3%.\n\nПриглашено: ' + invited + (link ? '\n\nТвоя ссылка: ' + link : '\n\nСсылка пока недоступна — попробуй позже.'), { reply_markup: { inline_keyboard: [[{ text: '📋 Скопировать ссылку', copy_text: { text: link || 'Ссылка пока недоступна' } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
     }
     if (action === 'advertiser') return ctx.reply('📣 РАЗМЕЩЕНИЕ РЕКЛАМЫ\n\nВ приложении можно создать рекламную кампанию, указать тип задания, вознаграждение и количество выполнений. Кампания отправляется администратору на проверку.', { reply_markup: { inline_keyboard: [[{ text: '📣 Открыть кабинет рекламодателя', web_app: { url: appLink('advertiser-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
