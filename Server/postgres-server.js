@@ -137,6 +137,10 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
       const member=data.result;const isMember=Boolean(member&&(['creator','administrator','member'].includes(member.status)||(member.status==='restricted'&&member.is_member===true)));
       if(!isMember)return res.status(400).json({error:'Подписка не найдена. Подпишись на канал и нажми «Проверить подписку» ещё раз.'});
       const result=await transaction(async tx=>{
+        // Serialize campaign completions on the task row so simultaneous
+        // subscription checks cannot exceed the advertiser-funded quantity.
+        const lockedTask=await tx.one('SELECT id FROM tasks WHERE id=$1 AND active=1 FOR UPDATE',[task.id]);
+        if(!lockedTask)throw Error('Задание больше недоступно.');
         const current=await tx.one('SELECT id,status FROM submissions WHERE user_id=$1 AND task_id=$2 FOR UPDATE',[req.user.id,task.id]);
         if(current?.status==='approved')return {already:true};
         if(task.campaign_id){const count=await tx.one("SELECT COUNT(*)::int AS n FROM submissions WHERE task_id=$1 AND status IN ('pending','approved')",[task.id]);if(count.n>=task.quantity&&(!current||current.status!=='pending'))throw Error('Все места в этом задании уже заняты.');}
