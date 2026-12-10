@@ -56,6 +56,10 @@ const adminLimiter = rateLimit({
 app.use('/api', apiLimiter);
 app.use('/api/admin', adminLimiter);
 
+if (process.env.DATABASE_DRIVER === 'postgres') {
+  const { startPostgresServer } = await import('./postgres-server.js');
+  await startPostgresServer({ app, port: PORT, webAppUrl, demoMode: DEMO_MODE });
+} else {
 const db = new Database(databasePath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
@@ -804,3 +808,4 @@ function shutdown(signal) {
 
 process.once('SIGTERM', () => shutdown('SIGTERM'));
 process.once('SIGINT', () => shutdown('SIGINT'));
+}
