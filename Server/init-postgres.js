@@ -16,14 +16,20 @@ const client = new Client({
   // Same policy as db-postgres.js: verify the server certificate unless plaintext is explicitly allowed for local CI.
   ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true },
   connectionTimeoutMillis: 10_000,
+  query_timeout: 35_000,
+  statement_timeout: 30_000,
   application_name: 'neon-earn-schema-bootstrap'
 });
 
 try {
   const schema = await readFile(path.join(here, 'postgres-schema.sql'), 'utf8');
+  console.log('PostgreSQL bootstrap: connecting to the configured database.');
   await client.connect();
+  console.log('PostgreSQL bootstrap: connection established; applying schema.');
   await client.query('BEGIN');
+  await client.query("SET LOCAL lock_timeout = '10s'");
   await client.query(schema);
+  console.log('PostgreSQL bootstrap: schema statements completed; verifying required tables.');
   const required = [
     'users', 'tasks', 'submissions', 'ledger', 'withdrawals',
     'support_tickets', 'crypto_deposits', 'advertiser_topups', 'crypto_tx_registry',
