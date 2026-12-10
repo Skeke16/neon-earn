@@ -6,9 +6,14 @@ if (!process.env.DATABASE_URL) {
   throw new Error('DATABASE_URL is required when DATABASE_DRIVER=postgres.');
 }
 
+export function postgresSslOptions(mode = process.env.PGSSLMODE) {
+  // Verify Neon/server certificates by default. Plaintext is allowed only for explicit local CI.
+  return mode === 'disable' ? false : { rejectUnauthorized: true };
+}
+
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false },
+  ssl: postgresSslOptions(),
   max: Number(process.env.PG_POOL_MAX || 5),
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 10_000,
