@@ -691,3 +691,12 @@ footer{color:#777e88!important}
 @media(prefers-reduced-motion:no-preference){
   .btn-primary:hover,.btn-secondary:hover{transform:translateY(-1px)}
 }
+
+
+/* FINAL BACKGROUND CLEANUP: no grid, no pale edges, no light side gutters */
+html,body{background-color:#08090d!important;color:#f4f2e9;min-height:100%;background-image:none!important}
+body{min-height:100vh;background:radial-gradient(ellipse at 50% 0%,rgba(0,229,255,.045),transparent 42rem),linear-gradient(180deg,#08090d 0%,#0a0c10 55%,#08090d 100%)!important;background-attachment:fixed!important}
+body:before{display:none!important;content:none!important}
+.ambient,.ambient-one,.ambient-two{display:none!important}
+.shell{background:transparent!important}
+#app-content,.tab-page,.section{background:transparent}
