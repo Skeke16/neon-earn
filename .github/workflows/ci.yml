@@ -32,6 +32,14 @@ jobs:
       - name: Install server dependencies
         working-directory: Server
         run: npm install --no-audit --no-fund
+      - name: Verify clean PostgreSQL bootstrap is repeatable
+        working-directory: Server
+        env:
+          DATABASE_URL: postgresql://neon:neon_ci_password@localhost:5432/neon_earn_ci
+          PGSSLMODE: disable
+        run: |
+          npm run db:init
+          npm run db:init
       - name: Validate PostgreSQL schema and triggers
         working-directory: Server
         env:
