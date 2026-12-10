@@ -707,3 +707,29 @@ body:before{display:none!important;content:none!important}
 .balance-brand-neon{color:#c8ff35;text-shadow:0 0 8px #baff00aa,0 0 22px #baff0066}
 .balance-brand-earn{color:#fcee0a;text-shadow:0 0 8px #fcee0aaa,0 0 22px #fcee0a66}
 .balance-brand-tagline{flex-basis:100%;font-size:8px;font-weight:800;letter-spacing:2.2px;color:#9aa6a0;margin-top:2px}
+
+
+/* Growth systems: XP, daily check-ins, achievements and analytics */
+.growth-panel{padding:16px}
+.growth-xp-line,.growth-daily,.growth-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.growth-xp-line strong{font-size:22px;color:var(--gold)}
+.growth-xp-line span,.growth-row>span{font-size:11px;color:var(--muted);text-align:right}
+.growth-progress{height:10px;margin:12px 0 16px;border-radius:99px;overflow:hidden;background:#252a31;border:1px solid rgba(0,229,255,.18)}
+.growth-progress span{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#fcee0a,#00e5ff);box-shadow:0 0 12px rgba(0,229,255,.35);transition:width .25s}
+.growth-daily{padding-top:13px;border-top:1px solid rgba(0,229,255,.14)}
+.growth-daily strong{font-size:13px}
+.growth-daily p{margin:5px 0 0}
+.growth-daily .btn{flex-shrink:0}
+.growth-list{padding:10px 14px}
+.growth-row{padding:11px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.growth-row:last-child{border-bottom:0}
+.growth-row>div{min-width:0}
+.growth-row strong{display:block;font-size:12px;overflow-wrap:anywhere}
+.growth-row small{display:block;margin-top:4px;color:var(--muted);font-size:10px}
+.achievement-card{padding:14px}
+.achievement-card.locked{opacity:.7}
+.achievement-card.unlocked{border-color:rgba(252,238,10,.38)}
+#growth-section .section-heading{margin-top:22px}
+#growth-section .section-heading:first-child{margin-top:0}
+#advertiser-analytics .stats-grid{margin:0 0 8px}
+@media(max-width:390px){.growth-daily{align-items:flex-start;flex-direction:column}.growth-daily .btn{width:100%}.growth-xp-line{align-items:flex-start;flex-direction:column}}
