@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import express from 'express';
+import { startPostgresServer } from './postgres-server.js';
+import { one, query, closeDatabase } from './db-postgres.js';
+
+process.env.DEMO_MODE = 'true';
+process.env.ADMIN_KEY = 'ci-postgres-runtime-admin-key-1234567890';
+const app = express();
+app.use(express.json({limit:'1mb'}));
+const server = await startPostgresServer({app,port:0,webAppUrl:'https://example.test',demoMode:true});
+const address = await new Promise((resolve,reject)=>{
+  if(server.listening) resolve(server.address());
+  else { server.once('listening',()=>resolve(server.address())); server.once('error',reject); }
+});
+const base = 'http://127.0.0.1:' + address.port;
+let userId;
+
+try {
+  const health = await fetch(base + '/api/health');
+  assert.equal(health.status,200);
+  assert.equal((await health.json()).database,'postgres');
+
+  const headers = {'x-demo-user':'local-preview'};
+  const me = await fetch(base + '/api/me',{headers});
+  assert.equal(me.status,200);
+  const profile = await me.json();
+  assert.equal(profile.id,'900000001');
+
+  const tasks = await fetch(base + '/api/tasks',{headers});
+  assert.equal(tasks.status,200);
+  assert.ok(Array.isArray(await tasks.json()));
+
+  const growth = await fetch(base + '/api/growth',{headers});
+  assert.equal(growth.status,200);
+
+  const support = await fetch(base + '/api/support',{headers});
+  assert.equal(support.status,200);
+  assert.ok(Array.isArray(await support.json()));
+
+  const withdrawals = await fetch(base + '/api/withdrawals',{headers});
+  assert.equal(withdrawals.status,200);
+  assert.ok(Array.isArray(await withdrawals.json()));
+
+  const user = await one('SELECT id FROM users WHERE telegram_id=$1',['900000001']);
+  userId = user?.id;
+  const adminHeaders = {'x-admin-key':process.env.ADMIN_KEY,'content-type':'application/json'};
+  const createdTask = await fetch(base + '/api/admin/tasks',{method:'POST',headers:adminHeaders,body:JSON.stringify({title:'CI transaction task',description:'Verify PostgreSQL approval',reward:2.5,taskType:'other'})});
+  assert.equal(createdTask.status,200);
+  const task = await createdTask.json();
+
+  const submitted = await fetch(base + '/api/tasks/'+task.id+'/submit',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({proof:'CI test proof'})});
+  assert.equal(submitted.status,200);
+  const pendingRows = await (await fetch(base + '/api/admin/submissions',{headers:adminHeaders})).json();
+  const pending = pendingRows.find(row=>String(row.telegramId)==='900000001'&&String(row.title)==='CI transaction task');
+  assert.ok(pending);
+  const approved = await fetch(base + '/api/admin/submissions/'+pending.id+'/review',{method:'POST',headers:adminHeaders,body:JSON.stringify({approved:true})});
+  assert.equal(approved.status,200);
+  let balance = await one('SELECT balance FROM users WHERE id=$1',[user.id]);
+  assert.equal(Number(balance.balance),2.5);
+
+  const txid='a'.repeat(64);
+  const depositBody={amount:10,txId:txid};
+  const deposit = await fetch(base+'/api/deposits/verify',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify(depositBody)});
+  assert.equal(deposit.status,200);
+  const duplicateDeposit = await fetch(base+'/api/deposits/verify',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify(depositBody)});
+  assert.equal(duplicateDeposit.status,409);
+  const depositRows = await (await fetch(base+'/api/admin/deposits',{headers:adminHeaders})).json();
+  const depositRow = depositRows.find(row=>row.txId===txid);
+  assert.ok(depositRow);
+  const depositApproval = await fetch(base+'/api/admin/deposits/'+depositRow.id+'/review',{method:'POST',headers:adminHeaders,body:JSON.stringify({approved:true})});
+  assert.equal(depositApproval.status,200);
+  balance = await one('SELECT balance FROM users WHERE id=$1',[user.id]);
+  assert.equal(Number(balance.balance),12.5);
+
+  const withdrawal = await fetch(base+'/api/withdrawals',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:5,method:'USDT TRC20',details:'TTestWalletAddress'})});
+  assert.equal(withdrawal.status,200);
+  const withdrawalRows = await (await fetch(base+'/api/admin/withdrawals',{headers:adminHeaders})).json();
+  const withdrawalRow = withdrawalRows.find(row=>String(row.telegramId)==='900000001'&&Number(row.amount)===5);
+  assert.ok(withdrawalRow);
+  const withdrawalApproval = await fetch(base+'/api/admin/withdrawals/'+withdrawalRow.id+'/review',{method:'POST',headers:adminHeaders,body:JSON.stringify({approved:true,note:'CI approved'})});
+  assert.equal(withdrawalApproval.status,200);
+  const paid = await fetch(base+'/api/admin/withdrawals/'+withdrawalRow.id+'/mark-paid',{method:'POST',headers:adminHeaders});
+  assert.equal(paid.status,200);
+  balance = await one('SELECT balance FROM users WHERE id=$1',[user.id]);
+  assert.equal(Number(balance.balance),7.5);
+
+  const ticket = await fetch(base+'/api/support',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({subject:'CI support',message:'Test PostgreSQL support flow'})});
+  assert.equal(ticket.status,200);
+  const ticketData = await ticket.json();
+  const reply = await fetch(base+'/api/admin/support/'+ticketData.id+'/reply',{method:'POST',headers:adminHeaders,body:JSON.stringify({reply:'CI response'})});
+  assert.equal(reply.status,200);
+
+  const poorCampaign = await fetch(base+'/api/advertiser/campaigns',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({title:'CI campaign',description:'Insufficient balance test',taskType:'other',reward:1,quantity:1})});
+  assert.equal(poorCampaign.status,400);
+  console.log('PostgreSQL application runtime and core API smoke tests passed.');
+} finally {
+  await new Promise(resolve=>server.close(resolve));
+  if(userId){
+    await query('DELETE FROM support_tickets WHERE user_id=$1',[userId]);
+    await query('DELETE FROM withdrawals WHERE user_id=$1',[userId]);
+    await query('DELETE FROM crypto_deposits WHERE user_id=$1',[userId]);
+    await query('DELETE FROM ledger WHERE user_id=$1',[userId]);
+    await query('DELETE FROM submissions WHERE user_id=$1',[userId]);
+    await query('DELETE FROM tasks WHERE title=$1',['CI transaction task']);
+    await query('DELETE FROM user_achievements WHERE user_id=$1',[userId]);
+    await query('DELETE FROM daily_claims WHERE user_id=$1',[userId]);
+    await query('DELETE FROM users WHERE id=$1',[userId]);
+  }
+  await closeDatabase();
+}

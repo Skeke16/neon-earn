@@ -8,6 +8,21 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: neon
+          POSTGRES_PASSWORD: neon_ci_password
+          POSTGRES_DB: neon_earn_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U neon -d neon_earn_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -18,10 +33,62 @@ jobs:
       - name: Install server dependencies
         working-directory: Server
         run: npm install --no-audit --no-fund
+      - name: Verify clean PostgreSQL bootstrap is repeatable
+        working-directory: Server
+        env:
+          DATABASE_URL: postgresql://neon:neon_ci_password@localhost:5432/neon_earn_ci
+          PGSSLMODE: disable
+        run: |
+          npm run db:init
+          npm run db:init
+      - name: Validate PostgreSQL schema and triggers
+        working-directory: Server
+        env:
+          TEST_DATABASE_URL: postgresql://neon:neon_ci_password@localhost:5432/neon_earn_ci
+        run: node test-postgres-schema.js
+      - name: Test PostgreSQL query and transaction adapter
+        working-directory: Server
+        env:
+          DATABASE_URL: postgresql://neon:neon_ci_password@localhost:5432/neon_earn_ci
+          PGSSLMODE: disable
+        run: node test-postgres-query.js
+      - name: Test PostgreSQL growth routes and daily reward concurrency
+        working-directory: Server
+        env:
+          DATABASE_URL: postgresql://neon:neon_ci_password@localhost:5432/neon_earn_ci
+          PGSSLMODE: disable
+        run: node test-growth-postgres.js
+      - name: Test PostgreSQL production runtime and core API
+        working-directory: Server
+        env:
+          DATABASE_URL: postgresql://neon:neon_ci_password@localhost:5432/neon_earn_ci
+          PGSSLMODE: disable
+          DEMO_MODE: 'true'
+        run: node test-postgres-runtime.js
+      - name: Test SQLite to PostgreSQL data migration
+        working-directory: Server
+        env:
+          PGPASSWORD: neon_ci_password
+          PGSSLMODE: disable
+          TEST_MIGRATION_DATABASE_URL: postgresql://neon:neon_ci_password@localhost:5432/neon_earn_migration_ci
+        run: |
+          createdb -h localhost -U neon neon_earn_migration_ci
+          node test-sqlite-migration.js
       - name: Check JavaScript syntax
         run: |
           node --check Server/index.js
+          node --check Server/db-postgres.js
+          node --check Server/test-postgres-query.js
+          node --check Server/growth-postgres.js
+          node --check Server/postgres-server.js
+          node --check Server/test-postgres-runtime.js
+          node --check Server/test-growth-postgres.js
+          node --check Server/init-postgres.js
+          node --check Server/migrate-sqlite-to-postgres.js
+          node --check Server/test-sqlite-migration.js
           node --check Server/bot.js
+          node --check Server/test-bot-db-compat.js
+          node Server/test-bot-db-compat.js
           node --check public/app.js
           node --check public/admin.js
       - name: Smoke test Express API and static frontend

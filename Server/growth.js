@@ -9,10 +9,12 @@ export function registerGrowthRoutes(app, db, auth) {
     const values = kyivDateParts(date);
     return values.year + '-' + values.month + '-' + values.day;
   };
-  // Calendar arithmetic avoids 23/25-hour DST days.
+  // Subtract a calendar day in the Kyiv timezone, not 24 elapsed hours:
+  // a DST transition can make the local day 23 or 25 hours long.
   const previousKyivDate = (date = new Date()) => {
     const today = kyivDateParts(date);
-    return new Date(Date.UTC(Number(today.year), Number(today.month) - 1, Number(today.day) - 1)).toISOString().slice(0, 10);
+    return new Date(Date.UTC(Number(today.year), Number(today.month) - 1, Number(today.day) - 1))
+      .toISOString().slice(0, 10);
   };
   const userColumns = db.prepare('PRAGMA table_info(users)').all().map(row => row.name);
   if (!userColumns.includes('xp')) db.exec('ALTER TABLE users ADD COLUMN xp INTEGER NOT NULL DEFAULT 0');
