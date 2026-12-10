@@ -82,6 +82,31 @@ export function startTelegramBot(app) {
   bot.command('stats', (ctx) => sendSection(ctx, '📊 Здесь отображаются выполненные задания, заявки и история операций.', 'history-section'));
   bot.command('id', (ctx) => ctx.reply('Твой Telegram ID: ' + ctx.from.id));
 
+  bot.command('channelpost', async (ctx) => {
+    if (!adminTelegramId || String(ctx.from.id) !== adminTelegramId) {
+      return ctx.reply('Эта команда доступна только администратору.');
+    }
+    const channelId = process.env.PROMO_CHANNEL_ID || '@NEON_EARN';
+    const message = [
+      '⚡ NEON EARN — Telegram-площадка с заданиями',
+      '',
+      '🎯 Пользователи могут просматривать доступные задания и отправлять подтверждения выполнения.',
+      '📣 Рекламодатели могут создавать кампании и размещать задания после проверки.',
+      '',
+      'Начать: https://t.me/NeonEarnOfficialBot',
+      'Канал: https://t.me/NEON_EARN',
+      '',
+      'Важно: проект находится в тестовом режиме. Данные и балансы на текущем бесплатном сервере могут сбрасываться. Не отправляйте депозиты и не рассчитывайте на выплаты, пока работа постоянного хранения данных и выплат отдельно не подтверждена.'
+    ].join('\\n');
+    try {
+      await bot.api.sendMessage(channelId, message, { disable_web_page_preview: true });
+      await ctx.reply('Публикация отправлена в ' + channelId + '.');
+    } catch (error) {
+      console.error('Could not publish NEON EARN channel post:', safeTelegramError(error));
+      await ctx.reply('Не удалось опубликовать пост. Проверь, что бот — администратор канала и PROMO_CHANNEL_ID указан верно.');
+    }
+  });
+
   bot.command('help', (ctx) => ctx.reply(
     'Команды NEON EARN:\n/start — главное меню\n/balance — мой баланс\n/tasks — задания и выполнение\n/stats — статистика\n/id — мой Telegram ID\n/help — помощь' +
     (adminTelegramId && String(ctx.from.id) === adminTelegramId ? '\n/admin — панель администратора' : ''),
@@ -99,7 +124,8 @@ export function startTelegramBot(app) {
     { command: 'tasks', description: 'Задания и выполнение' },
     { command: 'stats', description: 'Моя статистика' },
     { command: 'help', description: 'Помощь' },
-    { command: 'id', description: 'Показать мой Telegram ID' }
+    { command: 'id', description: 'Показать мой Telegram ID' },
+    { command: 'channelpost', description: 'Опубликовать объявление в канале (админ)' }
   ]).catch((error) => console.error('Could not configure Telegram bot commands:', safeTelegramError(error)));
 
   bot.api.setChatMenuButton({
