@@ -36,47 +36,8 @@ export function postgresPlaceholders(text) {
       quote = char;
       output += char;
     } else if (char === '?') {
-      output += '
-
-export async function one(text, values = []) {
-  const result = await query(text, values);
-  return result.rows[0] || null;
-}
-
-export async function many(text, values = []) {
-  const result = await query(text, values);
-  return result.rows;
-}
-
-export async function transaction(work) {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const result = await work({
-      query: (text, values = []) => client.query(postgresPlaceholders(text), values),
-      one: async (text, values = []) => {
-        const response = await client.query(postgresPlaceholders(text), values);
-        return response.rows[0] || null;
-      },
-      many: async (text, values = []) => {
-        const response = await client.query(text, values);
-        return response.rows;
-      }
-    });
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    try { await client.query('ROLLBACK'); } catch {}
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-export async function closeDatabase() {
-  await pool.end();
-}
- + (++index);
+      index += 1;
+      output += '$' + index;
     } else {
       output += char;
     }
@@ -100,19 +61,20 @@ export async function many(text, values = []) {
 
 export async function transaction(work) {
   const client = await pool.connect();
+  const tx = {
+    query: (text, values = []) => client.query(postgresPlaceholders(text), values),
+    one: async (text, values = []) => {
+      const result = await client.query(postgresPlaceholders(text), values);
+      return result.rows[0] || null;
+    },
+    many: async (text, values = []) => {
+      const result = await client.query(postgresPlaceholders(text), values);
+      return result.rows;
+    }
+  };
   try {
     await client.query('BEGIN');
-    const result = await work({
-      query: (text, values = []) => client.query(text, values),
-      one: async (text, values = []) => {
-        const response = await client.query(text, values);
-        return response.rows[0] || null;
-      },
-      many: async (text, values = []) => {
-        const response = await client.query(text, values);
-        return response.rows;
-      }
-    });
+    const result = await work(tx);
     await client.query('COMMIT');
     return result;
   } catch (error) {
