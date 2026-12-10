@@ -64,10 +64,10 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   };
   const growthLimiter=registerPostgresGrowthRoutes(app,auth);
   const actionLimiter=rateLimit({windowMs:10*60*1000,limit:15,standardHeaders:'draft-7',legacyHeaders:false,message:{error:'Слишком много попыток. Подожди 10 минут и попробуй снова.'}});
-  const depositAddress=process.env.DEPOSIT_ADDRESS||'TR2HurMCrVHwvHVwVSYSEQ94oA76ojrnU5';
+  const depositAddress=String(process.env.DEPOSIT_ADDRESS||'').trim();
 
   app.get('/api/health',async(_req,res)=>{
-    try { await one('SELECT 1 AS ok'); res.json({ok:true,database:'postgres',demoMode,telegramBotEnabled:Boolean(process.env.BOT_TOKEN),miniAppUrlConfigured:Boolean(webAppUrl)}); }
+    try { await one('SELECT 1 AS ok'); res.json({ok:true,database:'postgres',demoMode,telegramBotEnabled:Boolean(process.env.BOT_TOKEN),miniAppUrlConfigured:Boolean(webAppUrl),depositsEnabled:Boolean(depositAddress)}); }
     catch { res.status(503).json({ok:false,database:'unavailable'}); }
   });
   app.get('/health',async(_req,res)=>{try{await one('SELECT 1');res.json({ok:true});}catch{res.status(503).json({ok:false});}});
@@ -189,6 +189,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     }catch(error){res.status(400).json({error:error.message});}
   });
   app.post('/api/deposits/verify',auth,actionLimiter,async(req,res)=>{
+    if(!depositAddress)return res.status(503).json({error:'Пополнение временно недоступно: адрес кошелька не настроен администратором.'});
     const amount=Number(req.body?.amount),txId=String(req.body?.txId||'').trim().toLowerCase();
     if(!Number.isFinite(amount)||amount<=0||amount>100000||Math.round(amount*100)!==amount*100)return res.status(400).json({error:'Укажи корректную сумму USDT с точностью до двух знаков.'});
     if(!/^[a-f0-9]{64}$/.test(txId))return res.status(400).json({error:'TXID должен содержать 64 шестнадцатеричных символа.'});
