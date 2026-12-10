@@ -657,6 +657,8 @@ app.get('/api/admin/deposits', admin, (_req,res) => {
 app.post('/api/admin/deposits/:id/review', admin, (req,res) => {
   const approved=req.body?.approved===true;
   let telegramId;
+  let referrerTelegramId = null;
+  let referralBonus = 0;
   try {
     db.transaction(() => {
       const item=db.prepare("SELECT * FROM crypto_deposits WHERE id=? AND status='pending'").get(req.params.id);
