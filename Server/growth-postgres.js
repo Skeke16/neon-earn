@@ -64,9 +64,12 @@ export function registerPostgresGrowthRoutes(app, auth) {
       const xp = Number(user?.xp || 0);
       const level = levelFor(xp);
       const today = kyivDate();
+      const lastClaimDate = last?.claim_date instanceof Date
+        ? last.claim_date.toISOString().slice(0, 10)
+        : String(last?.claim_date || '').slice(0, 10);
       res.json({
         xp, level, levelName: levelName(level), levelProgress: xp % 100, xpToNext: 100 - (xp % 100),
-        daily: { claimedToday: last?.claim_date === today, streak: last?.streak || 0, lastClaim: last?.claim_date || null },
+        daily: { claimedToday: lastClaimDate === today, streak: last?.streak || 0, lastClaim: lastClaimDate || null },
         achievements: achievements.map(a => {
           const row = achievementRows.find(x => x.achievement_key === a.key);
           return { key:a.key,title:a.title,description:a.description,xp:a.xp,unlocked:Boolean(row),unlockedAt:row?.unlocked_at || null };
