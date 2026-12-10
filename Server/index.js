@@ -297,6 +297,9 @@ app.get('/api/me', auth, (req, res) => {
     balance: availableBalance,
     advertiserBalance: Number(user.advertiser_balance || 0),
     completed,
+    earned: Number(db.prepare('SELECT COALESCE(SUM(amount),0) AS n FROM ledger WHERE user_id=? AND amount>0').get(user.id).n.toFixed(2)),
+    joinedAt: user.created_at,
+    xp: Number(user.xp || 0),
     isAdmin: Boolean(process.env.ADMIN_TELEGRAM_ID && String(user.telegram_id) === String(process.env.ADMIN_TELEGRAM_ID))
   });
 });
