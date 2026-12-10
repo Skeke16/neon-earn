@@ -43,14 +43,14 @@ function dashboardKeyboard(referralCode = '') {
   };
 }
 
-async function dbOne(db, sql, ...values) {
+export async function dbOne(db, sql, ...values) {
   if (typeof db.query === 'function') {
     const result = await db.query(sql.replace(/\?/g, (_, offset) => '$' + (sql.slice(0, offset).match(/\?/g) || []).length + 1), values);
     return result.rows[0] || null;
   }
   return db.prepare(sql).get(...values) || null;
 }
-async function dbMany(db, sql, ...values) {
+export async function dbMany(db, sql, ...values) {
   if (typeof db.query === 'function') {
     const result = await db.query(sql.replace(/\?/g, (_, offset) => '$' + (sql.slice(0, offset).match(/\?/g) || []).length + 1), values);
     return result.rows;
