@@ -20,6 +20,10 @@
 | `DATABASE_URL` | Yes | Neon PostgreSQL connection string; keep secret |
 | `DEMO_MODE` | Yes | Must be `false` |
 | `DEPOSIT_ADDRESS` | Only if accepting deposits | Your verified USDT TRC20 receiving address |
+| `ADVERTISER_DEPOSIT_ADDRESS` | Only if accepting advertiser top-ups | Your verified USDT TRC20 receiving address for advertiser payments |
+| `BOT_USERNAME` | Recommended | Bot username without `@` (for example `NeonEarnOfficialBot`); keeps referral links working even if Telegram is unreachable at startup |
+| `API_RATE_LIMIT` | Optional | API requests allowed per IP per 15 minutes (default `600`) |
+| `TELEGRAM_AUTH_MAX_AGE_SECONDS` | Optional | How long Telegram login data stays valid (default `86400`, i.e. 24 hours) |
 
 Never paste tokens, connection strings or private keys into GitHub, source files, screenshots or chat messages.
 

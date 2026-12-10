@@ -89,6 +89,9 @@ jobs:
           node --check Server/bot.js
           node --check Server/test-bot-db-compat.js
           node Server/test-bot-db-compat.js
+          node --check Server/retry.js
+          node --check Server/test-retry.js
+          node Server/test-retry.js
           node --check public/app.js
           node --check public/admin.js
       - name: Smoke test Express API and static frontend

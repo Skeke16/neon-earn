@@ -13,7 +13,8 @@ if (!process.env.DATABASE_URL) {
 
 const client = new Client({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false },
+  // Same policy as db-postgres.js: verify the server certificate unless plaintext is explicitly allowed for local CI.
+  ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true },
   connectionTimeoutMillis: 10_000,
   application_name: 'neon-earn-schema-bootstrap'
 });

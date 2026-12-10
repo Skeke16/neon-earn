@@ -22,5 +22,9 @@ services:
         sync: false
       - key: DEPOSIT_ADDRESS
         sync: false
+      - key: ADVERTISER_DEPOSIT_ADDRESS
+        sync: false
+      - key: BOT_USERNAME
+        sync: false
       - key: DEMO_MODE
         value: "false"
