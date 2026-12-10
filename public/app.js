@@ -295,11 +295,13 @@ function tabFromHash() {
 function routeFromHash() {
   const hash = location.hash;
   const menuRoutes = {
-    '#tasks-section':'tasks-page', '#tasks-page':'tasks-page',
-    '#withdraw-section':'balance-page', '#balance-page':'balance-page', '#balance-section':'balance-page',
-    '#advertiser-section':'advertiser-page', '#advertiser-page':'advertiser-page',
-    '#history-section':'history-page', '#history-page':'history-page',
-    '#referral-section':'referral-section', '#growth-section':'growth-section', '#games-section':'games-section'
+    '#tasks-section':'tasks-page', '#tasks-page':'tasks-page', '#menu-tasks-page':'tasks-page',
+    '#withdraw-section':'balance-page', '#balance-page':'balance-page', '#balance-section':'balance-page', '#menu-balance-page':'balance-page',
+    '#advertiser-section':'advertiser-page', '#advertiser-page':'advertiser-page', '#menu-advertiser-page':'advertiser-page',
+    '#history-section':'history-page', '#history-page':'history-page', '#menu-history-page':'history-page',
+    '#referral-section':'referral-section', '#menu-referral-section':'referral-section',
+    '#growth-section':'growth-section', '#menu-growth-section':'growth-section',
+    '#games-section':'games-section', '#menu-games-section':'games-section'
   };
   if (menuRoutes[hash]) {
     activateTab('menu', false);
