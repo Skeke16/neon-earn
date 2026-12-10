@@ -22,7 +22,7 @@ if (!DEMO_MODE) {
   if (!process.env.BOT_TOKEN) throw new Error('Для работы в рабочем режиме требуется токен Telegram-бота.');
   if (!process.env.ADMIN_KEY || process.env.ADMIN_KEY.length < 32) throw new Error('Секретный ключ администратора должен содержать не менее 32 символов.');
   if (!webAppUrl) throw new Error('Не указан адрес мини-приложения.');
-  if (!process.env.DATABASE_PATH) throw new Error('Не указан путь к базе данных.');
+  if (process.env.DATABASE_DRIVER !== 'postgres' && !process.env.DATABASE_PATH) throw new Error('Не указан путь к базе данных.');
 }
 
 app.set('trust proxy', 1);
