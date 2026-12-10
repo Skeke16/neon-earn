@@ -70,6 +70,28 @@ try {
   assert.equal(withdrawals.status,200);
   assert.ok(Array.isArray(await withdrawals.json()));
 
+  // Every endpoint loaded by the Mini App's initial Promise.all must be healthy.
+  const [ledger, advertiser, referrals, leaderboard, advertiserAnalytics] = await Promise.all([
+    fetch(base + '/api/ledger',{headers}),
+    fetch(base + '/api/advertiser',{headers}),
+    fetch(base + '/api/referrals',{headers}),
+    fetch(base + '/api/leaderboard',{headers}),
+    fetch(base + '/api/advertiser/analytics',{headers})
+  ]);
+  for (const response of [ledger, advertiser, referrals, leaderboard, advertiserAnalytics]) {
+    assert.equal(response.status,200,'all Mini App bootstrap endpoints must return HTTP 200');
+  }
+  assert.ok(Array.isArray(await ledger.json()));
+  const advertiserData = await advertiser.json();
+  assert.equal(typeof advertiserData.balance,'number');
+  assert.ok(Array.isArray(advertiserData.topups));
+  assert.ok(Array.isArray(advertiserData.campaigns));
+  const referralData = await referrals.json();
+  assert.equal(typeof referralData.code,'string');
+  assert.ok(Array.isArray(await leaderboard.json()));
+  const analyticsData = await advertiserAnalytics.json();
+  assert.equal(typeof analyticsData.totals.campaigns,'number');
+
   const user = await one('SELECT id FROM users WHERE telegram_id=$1',['900000001']);
   userId = user?.id;
   const adminHeaders = {'x-admin-key':process.env.ADMIN_KEY,'content-type':'application/json'};
@@ -118,6 +140,17 @@ try {
   const crossWalletDuplicate=await fetch(base+'/api/deposits/verify',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:15.75,txId:advertiserTxId})});
   assert.equal(crossWalletDuplicate.status,409,'advertiser TXID must not also fund the user balance');
 
+  const campaignResponse=await fetch(base+'/api/advertiser/campaigns',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({title:'CI campaign approval',description:'Campaign approval integration test',taskType:'other',reward:1,quantity:2})});
+  assert.equal(campaignResponse.status,200,'funded advertiser campaign creation must work');
+  const campaignData=await campaignResponse.json();
+  const campaignPending=(await (await fetch(base+'/api/admin/advertisers',{headers:adminHeaders})).json()).campaigns.find(row=>String(row.id)===String(campaignData.id));
+  assert.ok(campaignPending,'new campaign must appear in admin moderation');
+  const campaignApproval=await fetch(base+'/api/admin/advertisers/campaigns/'+campaignData.id+'/review',{method:'POST',headers:adminHeaders,body:JSON.stringify({approved:true})});
+  assert.equal(campaignApproval.status,200,'admin campaign approval must work');
+  const publishedCampaign=await one('SELECT task_id,status FROM advertiser_campaigns WHERE id=$1',[campaignData.id]);
+  assert.equal(publishedCampaign.status,'approved');
+  assert.ok(publishedCampaign.task_id,'approved campaign must publish a task');
+
   const withdrawal = await fetch(base+'/api/withdrawals',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:5,method:'USDT TRC20',details:'TTestWalletAddress'})});
   assert.equal(withdrawal.status,200);
   const withdrawalRows = await (await fetch(base+'/api/admin/withdrawals',{headers:adminHeaders})).json();
@@ -156,6 +189,7 @@ try {
     await query('DELETE FROM withdrawals WHERE user_id=$1',[userId]);
     await query("DELETE FROM crypto_tx_registry WHERE (payment_type='advertiser_topup' AND payment_id IN (SELECT id FROM advertiser_topups WHERE user_id=$1)) OR (payment_type='user_deposit' AND payment_id IN (SELECT id FROM crypto_deposits WHERE user_id=$1))",[userId]);
     await query('DELETE FROM advertiser_topups WHERE user_id=$1',[userId]);
+    await query('DELETE FROM tasks WHERE title=$1',['CI campaign approval']);
     await query('DELETE FROM tasks WHERE title=$1',['CI own campaign task']);
     await query('DELETE FROM advertiser_campaigns WHERE user_id=$1',[userId]);
     await query('DELETE FROM crypto_deposits WHERE user_id=$1',[userId]);
