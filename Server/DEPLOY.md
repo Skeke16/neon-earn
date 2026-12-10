@@ -1,65 +1,55 @@
-# NEON EARN — free Render test deployment
+# NEON EARN — production deployment
 
-## One-time setup
+## Current production architecture
 
-The repository's `render.yaml` is configured for Render's **Free** web-service plan. It has no paid disk, no paid compute, and uses Telegram webhooks instead of a constantly running polling process.
+- Render hosts the Express API, Telegram webhook and static Mini App.
+- Neon PostgreSQL stores users, balances, ledger entries, tasks, submissions, deposits, withdrawals, advertiser campaigns, support tickets and growth progress.
+- The production runtime is selected with `DATABASE_DRIVER=postgres`; it initializes and verifies the PostgreSQL schema before accepting traffic.
+- Render's filesystem is not used for production business data. A Render restart or redeploy does not erase the Neon database.
+- The current Render service is on the Free plan: expect cold starts and platform usage limits. Check Neon plan limits and configure a suitable backup/restore plan before holding real customer funds.
 
-1. Open [Render Blueprint](https://render.com/deploy) and connect `Skeke16/neon-earn`.
-2. Confirm the service plan is **Free**.
-3. Enter only `BOT_TOKEN` from @BotFather when prompted.
-4. Render generates `ADMIN_KEY` and `TELEGRAM_WEBHOOK_SECRET` automatically.
-5. Create the Blueprint and wait for the first deploy to finish.
-6. Open your bot in Telegram, send `/start`, and tap **Открыть NEON EARN**.
+## Required Render environment
 
-No other secret or file needs to be entered manually. The Mini App URL is detected automatically from Render's assigned hostname.
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `BOT_TOKEN` | Yes | Telegram bot token from @BotFather |
+| `ADMIN_KEY` | Yes | Long random fallback key (at least 32 characters) |
+| `ADMIN_TELEGRAM_ID` | Recommended | Numeric Telegram ID for admin access and notifications |
+| `TELEGRAM_WEBHOOK_SECRET` | Yes | Telegram webhook request secret |
+| `DATABASE_DRIVER` | Yes | Must be `postgres` |
+| `DATABASE_URL` | Yes | Neon PostgreSQL connection string; keep secret |
+| `DEMO_MODE` | Yes | Must be `false` |
+| `DEPOSIT_ADDRESS` | Only if accepting deposits | Your verified USDT TRC20 receiving address |
 
-## Free-plan behavior and limits
+Never paste tokens, connection strings or private keys into GitHub, source files, screenshots or chat messages.
 
-- The service sleeps after 15 minutes without inbound HTTP traffic. The first request after sleep may take about a minute while the service wakes.
-- Telegram is configured to deliver bot updates to a webhook endpoint. An incoming Telegram webhook request can wake the service; if Telegram cannot reach it during startup, Telegram retries webhook delivery. This avoids relying on an always-running polling loop, but the first response after idle can still be delayed.
-- The filesystem is temporary. SQLite data (test users, tasks, balances, submissions and withdrawal requests) may disappear on restart, sleep or redeploy. This is intentional for the requested test setup.
-- This setup is for testing only. Do not accept real deposits, promise real earnings, or rely on balances or withdrawal requests being retained.
-- Free services have usage limits and may be suspended if the account exceeds Render's free-instance limits.
-- Before a real launch, move to paid compute with persistent storage or migrate to a suitable persistent database.
+## Deploy using Render Blueprint
+
+The repository's `render.yaml` describes the PostgreSQL production runtime and the existing Free Render web service. Connect `Skeke16/neon-earn`, keep the plan on Free, and supply the required secret values in Render. For an already-created service, verify the existing environment values in the Render dashboard rather than creating a duplicate service.
+
+## First launch checklist
+
+1. Confirm `/api/health` returns `ok: true`, `database: postgres`, and `depositsEnabled: false` unless a verified `DEPOSIT_ADDRESS` has been configured.
+2. Open the bot in Telegram and launch the Mini App. A normal browser visit is not an authenticated user session.
+3. Sign in with the configured admin Telegram account and create funded, accurately described tasks before inviting users.
+4. Test task submission, admin approval, ledger credit, referral attribution, advertiser campaign moderation, support replies and withdrawal review with test accounts.
+5. Keep real deposits disabled until the receiving wallet is verified and the manual blockchain verification process is documented. The current endpoint accepts a TXID for admin review; it does not independently verify on-chain transfer amount, token contract, network, recipient or confirmations.
+6. Withdrawals are manual. Admin approval debits the wallet and marks the request as awaiting manual payout; the admin must actually send the payout before selecting "Mark as paid".
+7. Rotate any Telegram bot token that may have appeared in historical logs. Revoke the old token in @BotFather and replace `BOT_TOKEN` in Render; never send the new token in chat.
 
 ## Admin panel
 
-Open `/admin` from the NEON EARN Mini App or use the bot's `/admin` Web App button while signed in with the Telegram account configured as `ADMIN_TELEGRAM_ID`. Telegram's signed WebApp session is verified automatically. The generated `ADMIN_KEY` remains a manual fallback; do not share it.
+Open `/admin` from the NEON EARN Mini App or use the bot's `/admin` Web App button while signed in with the Telegram account configured as `ADMIN_TELEGRAM_ID`. Telegram's signed WebApp session is verified automatically. `ADMIN_KEY` is a manual fallback; do not share it.
 
-Optional admin notifications:
-1. Send `/id` to your bot and copy the numeric Telegram ID.
-2. Add `ADMIN_TELEGRAM_ID` in Render → service → Environment.
-3. Save and wait for redeployment, then send `/start` to the bot from your admin account.
+## Free-plan limitations
 
-Without `ADMIN_TELEGRAM_ID`, the Mini App and admin panel still run, but admin notifications and the bot's `/admin` shortcut are disabled.
+- Render Free can sleep after inactivity; the first request after idle may be delayed.
+- Neon Free has usage and compute limits. Monitor usage and database availability.
+- This setup is suitable for development and controlled testing. Do not promise guaranteed earnings or accept customer funds until the wallet, on-chain verification, manual payout controls, support process and operational backup plan have been independently tested.
+- This project has not undergone an independent security, legal, tax or financial audit.
 
-## Manual Render setup (only if not using Blueprint)
+## Local development
 
-- Runtime: Node
-- Root Directory: leave blank (repository root)
-- Build Command: `cd Server && npm install --no-audit --no-fund`
-- Start Command: `cd Server && npm start`
-- Health Check Path: `/api/health`
-- Plan: **Free**
-- Environment variables:
-  - `BOT_TOKEN` — from @BotFather
-  - `ADMIN_KEY` — random secret, at least 32 characters
-  - `TELEGRAM_WEBHOOK_SECRET` — random secret (letters, digits, underscore or hyphen)
-  - `DATABASE_PATH=/tmp/neon-earn.sqlite`
-  - `DEMO_MODE=false`
+Copy `.env.example` to `.env`. For a local SQLite preview, leave `DATABASE_DRIVER` unset and set `DEMO_MODE=true`. For PostgreSQL integration testing, set `DATABASE_DRIVER=postgres`, `DATABASE_URL` and `PGSSLMODE=disable` only for a local test database.
 
-Do not set Root Directory to `Server`: Express serves the sibling repository-root `public/` directory.
-
-## URLs
-
-- Mini App: `https://YOUR-SERVICE.onrender.com/`
-- Admin: `https://YOUR-SERVICE.onrender.com/admin`
-- Health: `https://YOUR-SERVICE.onrender.com/api/health`
-
-## Notes
-
-- Keep `DEMO_MODE=false`; the Telegram Mini App verifies Telegram's signed `initData` using the bot token.
-- The bot sets its commands and Mini App menu button automatically.
-- Task rewards are credited only after admin approval.
-- Withdrawal approval records the debit but **does not send money**. Actual payout remains manual.
-- This starter project has not undergone an independent security or financial audit.
+Run `cd Server && npm install && npm start`, then open `http://localhost:3001/`.
