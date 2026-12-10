@@ -757,3 +757,17 @@ body:before{display:none!important;content:none!important}
 .menu-intro p{margin:0;color:var(--muted)}
 .menu-group{margin:0 0 22px}
 @media(min-width:900px){.bottom-nav{bottom:14px!important;width:min(560px,calc(100% - 48px))!important}.nav-item{min-height:52px!important}}
+
+/* Menu directory and independent feature pages */
+.menu-index{display:grid;grid-template-columns:1fr;gap:10px;margin:14px 0 24px}
+.menu-tile{display:flex;align-items:center;gap:13px;width:100%;min-height:76px;padding:13px 15px;text-align:left;color:#f4f2e9;background:linear-gradient(135deg,rgba(15,24,30,.98),rgba(10,13,19,.98));border:1px solid rgba(0,229,255,.2);border-radius:16px;cursor:pointer}
+.menu-tile:active{transform:scale(.99);border-color:rgba(252,238,10,.55)}
+.menu-tile-icon{display:grid;place-items:center;flex:0 0 43px;height:43px;border-radius:13px;background:rgba(0,229,255,.09);font-size:21px}
+.menu-tile>span:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.menu-tile strong{font-size:13px}
+.menu-tile small{font-size:10px;line-height:1.4;color:var(--muted,#a2a4aa)}
+.menu-tile>b{font-size:24px;color:#00e5ff;font-weight:500}
+.menu-subpage-toolbar{display:flex;align-items:center;gap:12px;margin:10px 0 18px}
+.menu-subpage-toolbar>span{font-size:15px;font-weight:800}
+.menu-subpage{margin-top:0}
+.menu-subpage.hidden{display:none!important}
