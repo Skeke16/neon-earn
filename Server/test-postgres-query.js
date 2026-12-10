@@ -3,7 +3,10 @@ import { postgresPlaceholders, postgresSslOptions, query, transaction, closeData
 
 assert.deepEqual(postgresSslOptions('disable'), false);
 assert.deepEqual(postgresSslOptions('verify-full'), { rejectUnauthorized: true });
-assert.deepEqual(postgresSslOptions(undefined), { rejectUnauthorized: true });
+const originalSslMode = process.env.PGSSLMODE;
+delete process.env.PGSSLMODE;
+assert.deepEqual(postgresSslOptions(), { rejectUnauthorized: true });
+if (originalSslMode !== undefined) process.env.PGSSLMODE = originalSslMode;
 
 assert.equal(
   postgresPlaceholders("SELECT ?, '?' AS literal, ? AS second, \"?\" AS identifier"),
