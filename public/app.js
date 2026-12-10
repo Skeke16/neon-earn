@@ -151,12 +151,6 @@ async function loadApp() {
     state.user = me; $('balance').textContent = money(me.balance); $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
     $('user-name').textContent = me.firstName || me.username || 'Пользователь';
     $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
-    $('profile-avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
-    $('profile-name').textContent = me.firstName || 'Пользователь';
-    $('profile-username').textContent = me.username ? '@' + me.username : 'Пользователь Telegram';
-    $('profile-completed').textContent = me.completed;
-    $('profile-earned').textContent = '$' + money(me.earned);
-    $('profile-joined').textContent = me.joinedAt ? new Date(me.joinedAt).toLocaleDateString('ru-RU') : '—';
     $('completed-count').textContent = me.completed;
     $('pending-count').textContent = withdrawals.filter(w => w.status === 'pending').length + tasks.filter(t => t.user_status === 'pending').length;
     renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport(); renderGrowth(); renderAdvertiserAnalytics();
