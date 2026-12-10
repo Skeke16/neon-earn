@@ -9,7 +9,9 @@
 (()=>{'use strict';
 const c=document.getElementById('game'),ctx=c.getContext('2d'),$=id=>document.getElementById(id);
 let W=0,H=0,dpr=1,run=false,last=0,cleared=false,player={x:0,y:0,hp:100,ammo:30,reserve:120,loot:0},stash=readStash(),enemies=[],items=[],bullets=[],particles=[],walls=[],extract={x:0,y:0,r:48},joy={x:0,y:0},firing=false,keys={},reloadAt=0,toastTimer=0;
-function readStash(){try{return +(localStorage.getItem('ifstash')||0)}catch(_){return 0}}\nfunction writeStash(v){try{localStorage.setItem('ifstash',String(v))}catch(_){say('СХРОН НЕ СОХРАНЁН: ХРАНИЛИЩЕ БРАУЗЕРА НЕДОСТУПНО')}}\nconst rand=(a,b)=>a+Math.random()*(b-a),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function readStash(){try{return +(localStorage.getItem('ifstash')||0)}catch(_){return 0}}
+function writeStash(v){try{localStorage.setItem('ifstash',String(v))}catch(_){say('СХРОН НЕ СОХРАНЁН: ХРАНИЛИЩЕ БРАУЗЕРА НЕДОСТУПНО')}}
+const rand=(a,b)=>a+Math.random()*(b-a),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);if(!player.x){player.x=0;player.y=0;layout()}}
 function layout(){cleared=false;walls=[];for(let i=0;i<16;i++)walls.push({x:rand(-600,600),y:rand(-500,500),w:rand(55,130),h:rand(45,105)});extract={x:470,y:-340,r:52};enemies=[];for(let i=0;i<7;i++)enemies.push({x:rand(-500,550),y:rand(-420,430),hp:60,max:60,speed:rand(35,55),cool:rand(0,1)});items=[];for(let i=0;i<13;i++)items.push({x:rand(-570,570),y:rand(-460,460),v:rand(8,24),taken:false})}
 function say(t){$('toast').textContent=t;$('toast').hidden=false;toastTimer=2.2}
@@ -33,9 +35,10 @@ for(const e of enemies){let dx=player.x-e.x,dy=player.y-e.y,d=Math.hypot(dx,dy)|
 for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(const e of enemies)if(e.hp>0&&Math.hypot(e.x-b.x,e.y-b.y)<22){e.hp-=28;b.life=0;if(e.hp<=0){say('МАШИНА УНИЧТОЖЕНА');for(let i=0;i<4;i++)particles.push({x:e.x,y:e.y,life:.5})}}}
 bullets=bullets.filter(b=>b.life>0);enemies=enemies.filter(e=>e.hp>0);if(firing&&Math.random()<dt*5)shoot();if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').hidden=true}if(!enemies.length&&!cleared){cleared=true;say('ЗОНА ОЧИЩЕНА — НАЙДИ EXTRACT')}}
 function frame(t){let dt=Math.min((t-last)/1000||0,.04);last=t;update(dt);world();requestAnimationFrame(frame)}
-$('start').onclick=()=>{$('menu').style.display='none';run=true;cleared=false;player.hp=100;player.ammo=30;player.reserve=120;player.loot=0;player.x=0;player.y=0;layout();hud();say('РЕЙД НАЧАЛСЯ')};
-$('fire').addEventListener('pointerdown',e=>{e.preventDefault();firing=true;shoot()});['pointerup','pointercancel','pointerleave'].forEach(ev=>$('fire').addEventListener(ev,()=>firing=false));
-$('reload').onclick=reload;$('interact').onclick=interact;
+function bindPress(id,fn){const el=$(id);el.addEventListener('pointerup',e=>{e.preventDefault();fn()});el.addEventListener('click',e=>e.preventDefault());el.addEventListener('contextmenu',e=>e.preventDefault())}
+bindPress('start',()=>{$('menu').style.display='none';run=true;cleared=false;player.hp=100;player.ammo=30;player.reserve=120;player.loot=0;player.x=0;player.y=0;layout();hud();say('РЕЙД НАЧАЛСЯ')});
+$('fire').addEventListener('pointerdown',e=>{e.preventDefault();firing=true;shoot();$('fire').setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>$('fire').addEventListener(ev,e=>{e.preventDefault();firing=false}));
+bindPress('reload',reload);bindPress('interact',interact);
 const stick=$('stick'),nub=$('nub');let sid=null;function stickMove(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,m=Math.min(38,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);joy={x:Math.cos(a)*m/38,y:Math.sin(a)*m/38};nub.style.transform='translate('+joy.x*38+'px,'+joy.y*38+'px)'}
 stick.addEventListener('pointerdown',e=>{sid=e.pointerId;stick.setPointerCapture(sid);stickMove(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===sid)stickMove(e)});function resetStick(){sid=null;joy={x:0,y:0};nub.style.transform='translate(0,0)'}stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
 addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.toLowerCase()==='e')interact();if(e.key.toLowerCase()==='r')reload();if(e.key===' ')shoot()});addEventListener('keyup',e=>keys[e.key]=false);addEventListener('resize',resize);document.addEventListener('contextmenu',e=>e.preventDefault());
