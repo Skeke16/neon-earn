@@ -382,7 +382,7 @@ app.post('/api/tasks/:id/check', auth, growthActionLimiter, async (req, res) => 
     notifyUser(req.user.telegram_id, 'Подписка подтверждена автоматически! На баланс NEON EARN начислено $' + Number(task.reward).toFixed(2) + '.');
     return res.json({ ok: true, message: 'Подписка подтверждена! Награда начислена на баланс.' });
   } catch (error) {
-    console.error('Telegram task auto-check failed:', error);
+    console.error('Telegram task auto-check failed:', error instanceof Error ? error.message.replaceAll(process.env.BOT_TOKEN || '', '[REDACTED]') : 'Unknown error');
     return res.status(400).json({ error: error.message || 'Не удалось подтвердить задание.' });
   }
 });
