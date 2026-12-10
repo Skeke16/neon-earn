@@ -23,6 +23,7 @@ try {
 process.env.DEPOSIT_ADDRESS = 'TTestDepositAddressConfiguredForCI';
 const app = express();
 app.use(express.json({limit:'1mb'}));
+app.get('/__test/async-error', async () => { throw new Error('intentional CI-only async error'); });
 const server = await startPostgresServer({app,port:0,webAppUrl:'https://example.test',demoMode:true});
 const address = await new Promise((resolve,reject)=>{
   if(server.listening) resolve(server.address());
@@ -32,6 +33,10 @@ const base = 'http://127.0.0.1:' + address.port;
 let userId;
 
 try {
+  const asyncError = await fetch(base + '/__test/async-error');
+  assert.equal(asyncError.status,500,'Express must forward rejected async handlers to the central error handler');
+  assert.equal((await asyncError.json()).error,'Внутренняя ошибка сервера. Попробуй позже.');
+
   const health = await fetch(base + '/api/health');
   assert.equal(health.status,200);
   const healthData = await health.json();
