@@ -45,7 +45,12 @@ try {
     "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'"
   );
   const targetSet = new Set(targetTables.rows.map(row => row.table_name));
-  const sourceTables = new Set(sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row => row.name));
+  const sourceTables = new Set(sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map(row => row.name));
+  const unhandledTables = [...sourceTables].filter(table => !tableOrder.includes(table));
+  if (unhandledTables.length) {
+    throw new Error('SQLite backup contains tables not covered by this migration: ' +
+      unhandledTables.join(', ') + '. Migration stopped to prevent silent data loss.');
+  }
   const before = {};
 
   for (const table of tableOrder) {
@@ -77,6 +82,11 @@ try {
     if (missingRequired.length) {
       throw new Error('SQLite table ' + table + ' is missing required PostgreSQL columns: ' +
         missingRequired.join(', ') + '. Migration stopped before copying this table.');
+    }
+    const unhandledColumns = sourceColumns.filter(column => !targetColumns.has(column));
+    if (unhandledColumns.length) {
+      throw new Error('SQLite table ' + table + ' contains columns absent from PostgreSQL: ' +
+        unhandledColumns.join(', ') + '. Migration stopped to prevent silent data loss.');
     }
     const columns = sourceColumns.filter(column => targetColumns.has(column));
     if (!columns.length) throw new Error('No compatible columns found for table: ' + table);
