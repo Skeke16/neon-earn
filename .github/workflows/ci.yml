@@ -37,10 +37,19 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://neon:neon_ci_password@localhost:5432/neon_earn_ci
         run: node test-postgres-schema.js
+      - name: Test SQLite to PostgreSQL data migration
+        working-directory: Server
+        env:
+          PGPASSWORD: neon_ci_password
+          TEST_MIGRATION_DATABASE_URL: postgresql://neon:neon_ci_password@localhost:5432/neon_earn_migration_ci
+        run: |
+          createdb -h localhost -U neon neon_earn_migration_ci
+          node test-sqlite-migration.js
       - name: Check JavaScript syntax
         run: |
           node --check Server/index.js
           node --check Server/migrate-sqlite-to-postgres.js
+          node --check Server/test-sqlite-migration.js
           node --check Server/bot.js
           node --check public/app.js
           node --check public/admin.js
