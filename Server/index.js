@@ -406,22 +406,31 @@ app.post('/api/tasks/:id/submit', auth, growthActionLimiter, (req, res) => {
   }
 
   try {
-    const existing = db.prepare('SELECT id,status FROM submissions WHERE user_id=? AND task_id=?').get(req.user.id, task.id);
-    const count = db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE task_id=? AND status IN ('pending','approved')").get(task.id).n;
-    if (task.campaign_id && count >= task.quantity) throw new Error('Все места в этом задании уже заняты');
-    if (existing && existing.status !== 'rejected') {
-      return res.status(409).json({ error: 'Ты уже отправил это задание на проверку' });
-    }
-    if (existing) {
-      db.prepare("UPDATE submissions SET proof=?,status='pending',created_at=CURRENT_TIMESTAMP,reviewed_at=NULL WHERE id=?").run(proof, existing.id);
-    } else {
-      db.prepare('INSERT INTO submissions (user_id,task_id,proof) VALUES (?,?,?)').run(req.user.id, task.id, proof);
-    }
+    // Check campaign capacity and create the submission in one transaction.
+    // This prevents simultaneous requests from reserving the same last slot.
+    const result = db.transaction(() => {
+      const existing = db.prepare('SELECT id,status FROM submissions WHERE user_id=? AND task_id=?').get(req.user.id, task.id);
+      if (existing && existing.status !== 'rejected') {
+        return { conflict: true };
+      }
+      const count = db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE task_id=? AND status IN ('pending','approved')").get(task.id).n;
+      if (task.campaign_id && count >= task.quantity) {
+        return { full: true };
+      }
+      if (existing) {
+        db.prepare("UPDATE submissions SET proof=?,status='pending',created_at=CURRENT_TIMESTAMP,reviewed_at=NULL WHERE id=?").run(proof, existing.id);
+      } else {
+        db.prepare('INSERT INTO submissions (user_id,task_id,proof) VALUES (?,?,?)').run(req.user.id, task.id, proof);
+      }
+      return { created: true };
+    })();
 
+    if (result.conflict) return res.status(409).json({ error: 'Ты уже отправил это задание на проверку' });
+    if (result.full) return res.status(409).json({ error: 'Все места в этом задании уже заняты' });
     notifyAdmin('NEON EARN: новое подтверждение задания. Telegram ID: ' + req.user.telegram_id + '. Задание: ' + task.title + '. Проверь его в панели администратора.');
     res.json({ ok: true, message: 'Подтверждение отправлено на проверку' });
   } catch (error) {
-    console.error('Не удалось отправить задание на проверку:', error);
+    console.error('Не удалось отправить задание на проверку:', error instanceof Error ? error.message : 'Unknown error');
     res.status(500).json({ error: 'Не удалось отправить подтверждение. Попробуй ещё раз.' });
   }
 });
