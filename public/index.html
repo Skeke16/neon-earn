@@ -3,74 +3,48 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#08090d" />
-  <meta name="description" content="NEON EARN — задания и вознаграждения" />
-  <link rel="icon" type="image/svg+xml" href="/neon-earn-avatar.svg" />
-  <link rel="apple-touch-icon" href="/neon-earn-avatar.svg" />
-  <title>NEON EARN</title>
+  <meta name="theme-color" content="#0e0e13" />
+  <meta name="description" content="Cashbee — задания в Telegram и вывод заработанных денег" />
+  <link rel="icon" type="image/svg+xml" href="/cashbee-icon.svg" />
+  <link rel="apple-touch-icon" href="/cashbee-icon.svg" />
+  <title>Cashbee</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/app.js?v=2"></script>
+  <script defer src="/app.js?v=3"></script>
   <script defer src="/games.js?v=1"></script>
 </head>
 <body>
-  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
   <main class="shell">
     <header class="topbar">
-      <a class="brand" href="#home" aria-label="NEON EARN"><span class="brand-mark">N</span><span>NEON<span class="brand-light">EARN</span></span></a>
-      <div class="profile-chip"><span class="avatar" id="avatar">N</span><span id="user-name">Гость</span></div><a id="admin-entry" class="btn btn-secondary hidden" href="/admin">Администратор</a>
+      <a class="brand" href="#tasks" aria-label="Cashbee"><img src="/cashbee-icon.svg" alt="" width="32" height="32" /><span>Cash<b>bee</b></span></a>
+      <div class="top-right"><a id="admin-entry" class="chip hidden" href="/admin">Админ</a><button class="balance-chip" id="open-wallet" type="button" aria-label="Открыть кошелёк">$<span id="balance">0.00</span></button></div>
     </header>
 
-    <section id="loading" class="state-card"><div class="spinner"></div><p>Подключаем NEON EARN…</p></section>
-    <section id="browser-notice" class="state-card hidden"><div class="notice-icon">↗</div><h2>Открой приложение в Telegram</h2><p>Для безопасного входа NEON EARN использует подтверждение Telegram. Перейди в бота и нажми кнопку запуска приложения.</p></section>
+    <section id="loading" class="state-card"><div class="spinner"></div><p>Загружаем Cashbee…</p></section>
+    <section id="browser-notice" class="state-card hidden"><div class="notice-icon">↗</div><h2>Открой Cashbee в Telegram</h2><p>Для безопасного входа приложение использует подтверждение Telegram. Перейди в бота и нажми кнопку запуска.</p></section>
     <section id="error-state" class="state-card hidden"><div class="notice-icon">!</div><h2>Не удалось загрузить данные</h2><p id="error-message">Проверь подключение и попробуй ещё раз.</p><button class="btn btn-primary" id="retry-btn">Повторить</button></section>
 
     <div id="app-content" class="hidden">
-      <section class="tab-page" id="home-page">
-        <div class="welcome-panel"><span class="eyebrow"><span class="live-dot"></span> ЛИЧНЫЙ КАБИНЕТ</span><h1>Добро пожаловать в NEON EARN</h1><p>Выполняй задания, отслеживай прогресс и получай вознаграждения.</p></div>
-
-<section class="hero" id="balance-summary">
-                <div class="balance-brand" aria-label="NEON EARN"><span class="balance-brand-neon">NEON</span><span class="balance-brand-earn">EARN</span><span class="balance-brand-tagline">ЗАРАБАТЫВАЙ В ЦИФРОВОМ МИРЕ</span></div>
-                <div class="hero-orbit"></div><div class="eyebrow"><span class="live-dot"></span> ЛИЧНЫЙ КАБИНЕТ</div>
-                <p class="muted hero-label">Доступный баланс</p>
-                <div class="balance-line"><span class="currency">$</span><strong id="balance">0.00</strong></div>
-                <div class="hero-bottom"><span class="balance-caption">Твой прогресс начинается здесь</span><button class="icon-button" id="refresh-btn" aria-label="Обновить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"/></svg></button></div>
-              </section>
-
-
-
-<section class="stats-grid" id="stats-section">
-        <article class="stat-card"><span class="stat-icon purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.2 6.1L20 10l-5.8 2.1L12 18l-2.2-5.9L4 10l5.8-1.9L12 2Z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg></span><span class="stat-value" id="completed-count">0</span><span class="stat-label">Выполнено заданий</span></article>
-        <article class="stat-card"><span class="stat-icon green"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></span><span class="stat-value" id="pending-count">0</span><span class="stat-label">Заявки на проверке</span></article>
-      </section>
+      <!-- ЗАДАНИЯ -->
+      <section class="tab-page" id="tasks-tab">
+        <div class="greeting"><div><h1 id="greeting-title">Привет!</h1><p id="greeting-sub">Выбирай задание и получай деньги.</p></div><button class="icon-button" id="refresh-btn" aria-label="Обновить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"/></svg></button></div>
+        <section class="stats-grid" id="stats-section">
+          <article class="stat-card"><span class="stat-value" id="completed-count">0</span><span class="stat-label">Выполнено</span></article>
+          <article class="stat-card"><span class="stat-value" id="pending-count">0</span><span class="stat-label">На проверке</span></article>
+        </section>
+        <button class="daily-banner hidden" id="daily-banner" type="button"><span>🎁</span><span><strong>Ежедневный бонус ждёт</strong><small>Забери XP и продли серию</small></span><b>›</b></button>
+        <div class="section-heading"><h2>Доступные задания</h2><span class="count-pill" id="task-count">0</span></div>
+        <div class="filters" id="task-filters" role="tablist" aria-label="Фильтр заданий"></div>
+        <div id="tasks-list" class="task-list"></div>
       </section>
 
-      <section class="tab-page hidden" id="menu-page">
-<div class="menu-intro"><span class="eyebrow">NEON EARN</span><h1>Меню</h1><p>Все возможности платформы в одном месте.</p></div>
-<div id="menu-index" class="menu-index">
-  <button class="menu-tile" data-open-menu="tasks-page"><span class="menu-tile-icon">⚡</span><span><strong>Задания</strong><small>Выполняй задания и получай награды</small></span><b>›</b></button>
-  <button class="menu-tile" data-open-menu="balance-page"><span class="menu-tile-icon">💳</span><span><strong>Вывод средств</strong><small>Создать заявку на выплату</small></span><b>›</b></button>
-  <button class="menu-tile" data-open-menu="advertiser-page"><span class="menu-tile-icon">📢</span><span><strong>Рекламодателям</strong><small>Пополнение, кампании и аналитика</small></span><b>›</b></button>
-  <button class="menu-tile" data-open-menu="history-page"><span class="menu-tile-icon">📊</span><span><strong>История операций</strong><small>Баланс, выплаты и заявки</small></span><b>›</b></button>
-  <button class="menu-tile" data-open-menu="referral-section"><span class="menu-tile-icon">🤝</span><span><strong>Реферальная программа</strong><small>Приглашай друзей и следи за бонусами</small></span><b>›</b></button>
-  <button class="menu-tile" data-open-menu="growth-section"><span class="menu-tile-icon">🏆</span><span><strong>Уровень и достижения</strong><small>Опыт, ежедневный бонус и рейтинг</small></span><b>›</b></button>
-  <button class="menu-tile" data-open-menu="games-section"><span class="menu-tile-icon">🎮</span><span><strong>Мини-игры</strong><small>Викторина, память и угадай число</small></span><b>›</b></button>
-</div>
-<div id="menu-subpage-toolbar" class="menu-subpage-toolbar hidden"><button type="button" id="menu-back" class="btn btn-secondary">← Назад в меню</button><span id="menu-subpage-title">Раздел</span></div>
-<section class="section menu-subpage" id="referral-section">
-        <div class="section-heading"><div><span class="eyebrow">ПРИГЛАШАЙ ДРУЗЕЙ</span><h2>Реферальная программа</h2></div><span class="min-pill">3%</span></div>
-        <div class="panel form-panel">
-          <p>🤝 Приглашай друзей в NEON EARN и получай ещё больше бонусов за их активность!</p>
-          <label for="referral-link">Твоя ссылка-приглашение</label>
-          <div class="copy-row"><input id="referral-link" type="text" readonly value="Загрузка ссылки…"><button class="btn btn-secondary" id="copy-referral-link" type="button">Копировать</button></div>
-          <div class="stats-grid"><article class="stat-card"><span class="stat-value" id="referral-count">0</span><span class="stat-label">Приглашено</span></article><article class="stat-card"><span class="stat-value" id="referral-earned">$0.00</span><span class="stat-label">Заработано с рефералов</span></article></div>
-          <p class="form-hint">Бонус начисляется автоматически только после ручной проверки депозита администратором. За ожидающие и отклонённые заявки начислений нет.</p>
-        </div>
-      </section>
-<section class="section menu-subpage" id="growth-section">
+      <!-- БОНУСЫ -->
+      <section class="tab-page hidden" id="bonus-tab">
+        <h1 class="page-title">Бонусы</h1>
+        <section class="section" id="growth-section">
           <div class="section-heading"><div><span class="eyebrow">ТВОЙ ПРОГРЕСС</span><h2>Уровень и опыт</h2></div><span class="min-pill" id="growth-level">Новичок · ур. 1</span></div>
           <div class="panel form-panel growth-panel">
             <div class="growth-xp-line"><strong id="growth-xp">0 XP</strong><span id="growth-next">Ещё 100 XP до уровня 2</span></div>
@@ -79,36 +53,93 @@
           </div>
           <div class="section-heading"><div><span class="eyebrow">ЦЕЛИ</span><h2>Достижения</h2></div></div>
           <div id="achievement-list" class="task-list"></div>
-          <div class="section-heading"><div><span class="eyebrow">СООБЩЕСТВО</span><h2>Топ игроков</h2></div></div>
-          <div id="leaderboard-list" class="panel growth-list"></div>
-          <div class="section-heading"><div><span class="eyebrow">ТВОЯ КОМАНДА</span><h2>Активность приглашённых</h2></div></div>
-          <div id="referral-activity" class="panel growth-list"></div>
-        </section>
-<section class="menu-group menu-subpage" id="tasks-page">
-      <section class="section" id="tasks-section">
-        <div class="section-heading"><div><span class="eyebrow">ЗАРАБАТЫВАЙ</span><h2>Доступные задания</h2></div><span class="count-pill" id="task-count">0</span></div>
-        <div id="tasks-list" class="task-list"></div>
+                  </section>
+        <section class="" id="games-section">
+  <div class="section-heading"><div><span class="eyebrow">ИГРАЙ И ОТДЫХАЙ</span><h2>Мини-игры</h2></div><span class="min-pill">3 игры</span></div>
+  <p class="games-note">Выбирай игру и проверяй себя. Игры развлекательные: они не списывают деньги и не меняют баланс или XP.</p>
+  <div class="games-grid">
+    <article class="panel game-card"><div class="game-emoji">🧠</div><h3>Викторина</h3><p>5 вопросов на логику и общие знания.</p><button class="btn btn-primary full" type="button" data-game-start="quiz">Играть</button></article>
+    <article class="panel game-card"><div class="game-emoji">🃏</div><h3>Найди пару</h3><p>Открывай карточки и находи одинаковые символы.</p><button class="btn btn-primary full" type="button" data-game-start="memory">Играть</button></article>
+    <article class="panel game-card"><div class="game-emoji">🔢</div><h3>Угадай число</h3><p>Найди число от 1 до 100 за 7 попыток.</p><button class="btn btn-primary full" type="button" data-game-start="guess">Играть</button></article>
+  </div>
+  <div id="game-stage" class="panel form-panel game-stage hidden" aria-live="polite"></div>
+</section>
       </section>
 
+      <!-- ДРУЗЬЯ -->
+      <section class="tab-page hidden" id="friends-tab">
+        <h1 class="page-title">Друзья</h1>
+        <section class="section" id="referral-section">
+        <div class="section-heading"><div><span class="eyebrow">ПРИГЛАШАЙ ДРУЗЕЙ</span><h2>Реферальная программа</h2></div><span class="min-pill">3%</span></div>
+        <div class="panel form-panel">
+          <p>🤝 Приглашай друзей в Cashbee и получай ещё больше бонусов за их активность!</p>
+          <label for="referral-link">Твоя ссылка-приглашение</label>
+          <div class="copy-row"><input id="referral-link" type="text" readonly value="Загрузка ссылки…"><button class="btn btn-secondary" id="copy-referral-link" type="button">Копировать</button></div>
+          <div class="stats-grid"><article class="stat-card"><span class="stat-value" id="referral-count">0</span><span class="stat-label">Приглашено</span></article><article class="stat-card"><span class="stat-value" id="referral-earned">$0.00</span><span class="stat-label">Заработано с рефералов</span></article></div>
+          <p class="form-hint">Бонус начисляется автоматически только после ручной проверки депозита администратором. За ожидающие и отклонённые заявки начислений нет.</p>
+        </div>
+      </section>
+        <section class="section"><div class="section-heading"><h2>Топ игроков</h2></div><div id="leaderboard-list" class="panel growth-list"></div></section>
+        <section class="section"><div class="section-heading"><h2>Активность приглашённых</h2></div><div id="referral-activity" class="panel growth-list"></div></section>
       </section>
 
-      <section class="menu-group menu-subpage" id="balance-page">
-      
-
-      <section class="section" id="withdraw-section">
+      <!-- КОШЕЛЁК -->
+      <section class="tab-page hidden" id="wallet-tab">
+        <section class="wallet-card"><span class="muted">Доступный баланс</span><div class="wallet-amount">$<strong id="wallet-balance">0.00</strong></div>
+          <div class="goal"><div class="goal-line"><span id="goal-text">До минимального вывода $5.00</span><span id="goal-pct">0%</span></div><div class="growth-progress"><span id="goal-fill"></span></div></div></section>
+        <section class="section" id="withdraw-section">
         <div class="section-heading"><div><span class="eyebrow">ВЫВОД СРЕДСТВ</span><h2>Получить выплату</h2></div><span class="min-pill">от $5</span></div>
         <form id="withdraw-form" class="panel form-panel">
           <label for="withdraw-amount">Сумма, USD</label><input id="withdraw-amount" name="amount" type="number" min="5" max="10000" step="0.01" placeholder="Например, 5.00" required />
           <label for="withdraw-method">Способ выплаты</label><select id="withdraw-method" name="method" required><option value="">Выбери способ</option><option>USDT (TRC20)</option><option>Криптокошелёк</option><option>Банковская карта</option><option>Другой способ</option></select>
           <label for="withdraw-details">Реквизиты</label><textarea id="withdraw-details" name="details" rows="3" maxlength="500" placeholder="Укажи адрес кошелька или необходимые реквизиты" required></textarea>
-          <p class="form-hint">Комиссия NEON EARN — 10%. Например, при запросе $50 комиссия составит $5, к выплате — $45 (до возможной комиссии платёжной сети). Заявка проверяется администратором вручную.</p>
+          <p class="form-hint">Комиссия Cashbee — 10%. Например, при запросе $50 комиссия составит $5, к выплате — $45 (до возможной комиссии платёжной сети). Заявка проверяется администратором вручную.</p>
           <button class="btn btn-primary full" type="submit">Отправить заявку <span>→</span></button>
         </form>
       </section>
-
+        <section class="section" id="history-section">
+        <div class="section-heading"><div><span class="eyebrow">АКТИВНОСТЬ</span><h2>История</h2></div></div>
+        <div class="panel history-panel"><div class="history-title">Операции</div><div id="ledger-list" class="history-list"><p class="empty">Пока операций нет</p></div><div class="history-title second-title">Заявки на вывод</div><div id="withdrawals-list" class="history-list"><p class="empty">Заявок пока нет</p></div></div>
+      </section>
       </section>
 
-      <section class="menu-group menu-subpage" id="advertiser-page" data-anchor="advertiser-section">
+      <!-- ПРОФИЛЬ -->
+      <section class="tab-page hidden" id="profile-tab">
+        <div class="profile-head"><span class="avatar" id="avatar">C</span><div><h1 id="user-name">Гость</h1><p class="muted" id="profile-level">Новичок · ур. 1</p></div></div>
+        <div id="profile-index" class="menu-index">
+          <button class="menu-tile" data-open-sub="support-page"><span class="menu-tile-icon">💬</span><span><strong>Поддержка</strong><small>Напиши нам, если что-то пошло не так</small></span><b>›</b></button>
+          <button class="menu-tile" data-open-sub="rules-page"><span class="menu-tile-icon">📜</span><span><strong>Правила и выплаты</strong><small>Минимальный вывод, комиссия, сроки проверки</small></span><b>›</b></button>
+          <button class="menu-tile" data-open-sub="advertiser-page"><span class="menu-tile-icon">📢</span><span><strong>Для рекламодателей</strong><small>Размести своё задание и получи аудиторию</small></span><b>›</b></button>
+        </div>
+        <div id="sub-toolbar" class="menu-subpage-toolbar hidden"><button type="button" id="sub-back" class="btn btn-secondary">← Назад</button><span id="sub-title">Раздел</span></div>
+        <section class="sub-page hidden" id="support-page">
+          <section class="section">
+          <div class="section-heading"><div><span class="eyebrow">МЫ ПОМОЖЕМ</span><h2>Помощь и поддержка</h2></div></div>
+          <form id="support-form" class="panel form-panel">
+            <label for="support-subject">Тема вопроса</label><input id="support-subject" minlength="3" maxlength="120" required placeholder="Например, не начислили награду">
+            <label for="support-message">Опиши вопрос</label><textarea id="support-message" rows="4" minlength="5" maxlength="2000" required placeholder="Расскажи, что произошло и в чём нужна помощь"></textarea>
+            <button class="btn btn-primary full" type="submit">Отправить обращение</button>
+            <p class="form-hint">Не отправляй пароли, коды входа и приватные ключи.</p>
+          </form>
+          <div class="section-heading"><div><span class="eyebrow">ОБРАТНАЯ СВЯЗЬ</span><h2>Мои обращения</h2></div></div>
+          <div id="support-history" class="task-list"><p class="empty">Загрузка обращений…</p></div>
+        </section>
+        </section>
+        <section class="sub-page hidden" id="rules-page">
+          <div class="panel form-panel rules">
+            <h2>Как это работает</h2>
+            <p>1. Выбери задание во вкладке «Задания» и выполни его.</p>
+            <p>2. Отправь подтверждение. Администратор проверяет заявки вручную.</p>
+            <p>3. После одобрения награда сразу попадает на баланс.</p>
+            <h2>Вывод</h2>
+            <p>Минимальная сумма — $5.00. Комиссия сервиса — 10%. Заявки на вывод проверяются вручную, статус виден в «Кошельке».</p>
+            <h2>Ежедневный бонус и уровни</h2>
+            <p>XP начисляются за активность и не являются деньгами. Они открывают достижения и место в рейтинге.</p>
+            <h2>Важно</h2>
+            <p>Не отправляй пароли и коды входа. Мы никогда их не запрашиваем.</p>
+          </div>
+        </section>
+        <section class="sub-page hidden" id="advertiser-page" data-anchor="advertiser-section">
         <div class="welcome-panel"><span class="eyebrow">ДЛЯ БИЗНЕСА</span><h1>Рекламодателям</h1><p>Создавай задания, привлекай аудиторию и оплачивай только подтверждённые выполнения. Бюджет резервируется перед модерацией.</p><div class="balance-line"><span class="currency">$</span><strong id="advertiser-balance">0.00</strong></div><p>Доступный рекламный баланс</p></div>
         <section class="section"><div class="section-heading"><div><span class="eyebrow">ОПЛАТА USDT TRC20</span><h2>Пополнить рекламный баланс</h2></div></div>
           <div class="panel form-panel">
@@ -122,51 +153,22 @@
           <div id="topup-history" class="task-list"></div>
         </section>
         <section class="section"><div class="section-heading"><div><span class="eyebrow">НОВАЯ РЕКЛАМА</span><h2>Создать задание</h2></div></div>
-          <form id="campaign-form" class="panel form-panel"><label for="campaign-title">Название</label><input id="campaign-title" required minlength="3" placeholder="Например, Подпишись на канал"><label for="campaign-type">Тип задания</label><select id="campaign-type"><option value="subscribe">Подписаться</option><option value="like">Поставить лайк</option><option value="repost">Сделать репост</option><option value="comment">Оставить комментарий</option><option value="other">Другое действие</option></select><label for="campaign-description">Что должен сделать исполнитель</label><textarea id="campaign-description" rows="3" required minlength="5" placeholder="Подробные условия выполнения"></textarea><label for="campaign-url">Ссылка на канал или публикацию</label><input id="campaign-url" type="url" placeholder="https://..."><label for="campaign-reward">Оплата за одно выполнение, USD</label><input id="campaign-reward" type="number" min="0.01" max="1000" step="0.01" required value="0.10"><label for="campaign-quantity">Количество выполнений</label><input id="campaign-quantity" type="number" min="1" max="100000" step="1" required value="100"><p class="form-hint" id="campaign-total">Бюджет заданий: $10.00 · комиссия 15%: $1.50 · всего: $11.50</p><p class="form-hint">Комиссия NEON EARN — 15% сверху бюджета заданий. Средства резервируются сразу. Кампания публикуется только после модерации. Оплата исполнителям — после проверки подтверждений.</p><button class="btn btn-primary full">Отправить на модерацию</button></form>
+          <form id="campaign-form" class="panel form-panel"><label for="campaign-title">Название</label><input id="campaign-title" required minlength="3" placeholder="Например, Подпишись на канал"><label for="campaign-type">Тип задания</label><select id="campaign-type"><option value="subscribe">Подписаться</option><option value="like">Поставить лайк</option><option value="repost">Сделать репост</option><option value="comment">Оставить комментарий</option><option value="other">Другое действие</option></select><label for="campaign-description">Что должен сделать исполнитель</label><textarea id="campaign-description" rows="3" required minlength="5" placeholder="Подробные условия выполнения"></textarea><label for="campaign-url">Ссылка на канал или публикацию</label><input id="campaign-url" type="url" placeholder="https://..."><label for="campaign-reward">Оплата за одно выполнение, USD</label><input id="campaign-reward" type="number" min="0.01" max="1000" step="0.01" required value="0.10"><label for="campaign-quantity">Количество выполнений</label><input id="campaign-quantity" type="number" min="1" max="100000" step="1" required value="100"><p class="form-hint" id="campaign-total">Бюджет заданий: $10.00 · комиссия 15%: $1.50 · всего: $11.50</p><p class="form-hint">Комиссия Cashbee — 15% сверху бюджета заданий. Средства резервируются сразу. Кампания публикуется только после модерации. Оплата исполнителям — после проверки подтверждений.</p><button class="btn btn-primary full">Отправить на модерацию</button></form>
           <div id="campaign-history" class="task-list"></div>
           <section class="section"><div class="section-heading"><div><span class="eyebrow">АНАЛИТИКА</span><h2>Эффективность рекламы</h2></div></div><div id="advertiser-analytics" class="panel growth-list"><p class="empty">Загрузка статистики…</p></div></section>
         </section>
       </section>
-      <section class="menu-group menu-subpage" id="history-page">
-      <section class="section" id="history-section">
-        <div class="section-heading"><div><span class="eyebrow">АКТИВНОСТЬ</span><h2>История</h2></div></div>
-        <div class="panel history-panel"><div class="history-title">Операции</div><div id="ledger-list" class="history-list"><p class="empty">Пока операций нет</p></div><div class="history-title second-title">Заявки на вывод</div><div id="withdrawals-list" class="history-list"><p class="empty">Заявок пока нет</p></div></div>
       </section>
-      </section>
-      
-<section class="menu-group menu-subpage" id="games-section">
-  <div class="section-heading"><div><span class="eyebrow">ИГРАЙ И ОТДЫХАЙ</span><h2>Мини-игры</h2></div><span class="min-pill">3 игры</span></div>
-  <p class="games-note">Выбирай игру и проверяй себя. Игры развлекательные: они не списывают деньги и не меняют баланс или XP.</p>
-  <div class="games-grid">
-    <article class="panel game-card"><div class="game-emoji">🧠</div><h3>Викторина</h3><p>5 вопросов на логику и общие знания.</p><button class="btn btn-primary full" type="button" data-game-start="quiz">Играть</button></article>
-    <article class="panel game-card"><div class="game-emoji">🃏</div><h3>Найди пару</h3><p>Открывай карточки и находи одинаковые символы.</p><button class="btn btn-primary full" type="button" data-game-start="memory">Играть</button></article>
-    <article class="panel game-card"><div class="game-emoji">🔢</div><h3>Угадай число</h3><p>Найди число от 1 до 100 за 7 попыток.</p><button class="btn btn-primary full" type="button" data-game-start="guess">Играть</button></article>
-  </div>
-  <div id="game-stage" class="panel form-panel game-stage hidden" aria-live="polite"></div>
-</section>
-</section>
-
-      <section class="tab-page hidden" id="support-page">
-        <section class="section">
-          <div class="section-heading"><div><span class="eyebrow">МЫ ПОМОЖЕМ</span><h2>Помощь и поддержка</h2></div></div>
-          <form id="support-form" class="panel form-panel">
-            <label for="support-subject">Тема вопроса</label><input id="support-subject" minlength="3" maxlength="120" required placeholder="Например, не начислили награду">
-            <label for="support-message">Опиши вопрос</label><textarea id="support-message" rows="4" minlength="5" maxlength="2000" required placeholder="Расскажи, что произошло и в чём нужна помощь"></textarea>
-            <button class="btn btn-primary full" type="submit">Отправить обращение</button>
-            <p class="form-hint">Не отправляй пароли, коды входа и приватные ключи.</p>
-          </form>
-          <div class="section-heading"><div><span class="eyebrow">ОБРАТНАЯ СВЯЗЬ</span><h2>Мои обращения</h2></div></div>
-          <div id="support-history" class="task-list"><p class="empty">Загрузка обращений…</p></div>
-        </section>
-      </section>
-      <footer>NEON EARN <span>•</span> Работает внутри Telegram</footer>
+      <footer>Cashbee <span>•</span> Работает внутри Telegram</footer>
     </div>
   </main>
 
   <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Основная навигация">
-    <a href="#home" class="nav-item active" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z"/></svg><span>Главная</span></a>
-    <a href="#menu" class="nav-item" data-tab="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Меню</span></a>
-    <a href="#support" class="nav-item" data-tab="support"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2"/><path d="M4 13h3v6H6a2 2 0 0 1-2-2v-4ZM20 13h-3v6h1a2 2 0 0 0 2-2v-4ZM17 19c-1 2-3 2-5 2"/></svg><span>Поддержка</span></a>
+    <a href="#tasks" class="nav-item active" data-tab="tasks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="4"/></svg><span>Задания</span></a>
+    <a href="#bonus" class="nav-item" data-tab="bonus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13"/><path d="M12 7c-1-3-5-3-5-1s3 1 5 1c2 0 5 1 5-1s-4-2-5 1Z"/></svg><span>Бонусы</span></a>
+    <a href="#friends" class="nav-item" data-tab="friends"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5a3 3 0 0 1 0 6M18 14c2 .7 3 2.6 3 6"/></svg><span>Друзья</span></a>
+    <a href="#wallet" class="nav-item" data-tab="wallet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/></svg><span>Кошелёк</span></a>
+    <a href="#profile" class="nav-item" data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg><span>Профиль</span></a>
   </nav>
 
   <dialog id="proof-dialog" class="dialog"><form id="proof-form" method="dialog"><button type="button" class="dialog-close" id="close-dialog">×</button><span class="eyebrow">ПОДТВЕРЖДЕНИЕ</span><h2 id="proof-title">Выполнение задания</h2><p id="proof-description" class="muted"></p><label for="proof-text">Что ты сделал?</label><textarea id="proof-text" rows="4" minlength="4" maxlength="1000" placeholder="Опиши выполнение задания или добавь ссылку на подтверждение" required></textarea><p class="form-hint">Подтверждение проверит администратор. Не отправляй пароли и секретные данные.</p><button class="btn btn-primary full" type="submit">Отправить на проверку</button></form></dialog>
