@@ -172,11 +172,8 @@ function sendSection(ctx, title, section) {
 
 export function startTelegramBot(app, db) {
   if (!token) {
-    if (process.env.DEMO_MODE === 'true') {
-      console.warn('Telegram bot is disabled in demo mode: BOT_TOKEN is empty.');
-      return null;
-    }
-    throw new Error('BOT_TOKEN is required to start the Telegram bot.');
+    console.warn('Telegram bot is disabled: BOT_TOKEN is not configured. The API will continue running.');
+    return null;
   }
 
   if (!appUrl) throw new Error('WEB_APP_URL is required (the public HTTPS URL of the Mini App).');
