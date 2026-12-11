@@ -15,6 +15,11 @@ const publicDir = path.resolve(__dirname, '..', 'public');
 const databasePath = process.env.DATABASE_PATH || (process.env.RENDER ? '/tmp/neon-earn.sqlite' : path.join(__dirname, 'neon-earn.sqlite'));
 const PORT = Number(process.env.PORT || 3001);
 const DEMO_MODE = process.env.DEMO_MODE === 'true';
+// Render production must never silently fall back to its ephemeral SQLite filesystem.
+// Require the persistent Neon database explicitly; local development may still use SQLite.
+if (process.env.RENDER && process.env.DATABASE_DRIVER !== 'postgres') {
+  throw new Error('Production configuration error: set DATABASE_DRIVER=postgres and configure DATABASE_URL in Render. SQLite is disabled on Render to protect user data.');
+}
 const allowedOrigins = (process.env.WEB_ORIGIN || '').split(',').map((value) => value.trim()).filter(Boolean);
 const webAppUrl = process.env.WEB_APP_URL || (process.env.RENDER_EXTERNAL_HOSTNAME ? `https://${process.env.RENDER_EXTERNAL_HOSTNAME}` : '');
 
