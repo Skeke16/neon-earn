@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { withoutSslMode } from './pg-ssl.js';
 
 const { Pool } = pg;
 
@@ -12,7 +13,8 @@ export function postgresSslOptions(mode = process.env.PGSSLMODE) {
 }
 
 export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  // sslmode is dropped from the URL: the explicit `ssl` option below is the single TLS policy.
+  connectionString: withoutSslMode(process.env.DATABASE_URL),
   ssl: postgresSslOptions(),
   max: Number(process.env.PG_POOL_MAX || 5),
   idleTimeoutMillis: 30_000,
