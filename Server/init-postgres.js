@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { withoutSslMode } from './pg-ssl.js';
 
 const { Client } = pg;
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -12,7 +13,7 @@ if (!process.env.DATABASE_URL) {
 }
 
 const client = new Client({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: withoutSslMode(process.env.DATABASE_URL),
   // Same policy as db-postgres.js: verify the server certificate unless plaintext is explicitly allowed for local CI.
   ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true },
   connectionTimeoutMillis: 10_000,
