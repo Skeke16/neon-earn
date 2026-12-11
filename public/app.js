@@ -88,7 +88,7 @@ function renderAdvertiserAnalytics() {
 function renderAdvertiser() {
   const a = state.advertiser || {};
   $('advertiser-balance').textContent = money(a.balance);
-  const labels = { pending:'На модерации', approved:'Одобрена', rejected:'Отклонена', subscribe:'Подписка', like:'Лайк', repost:'Репост', other:'Другое действие' };
+  const labels = { pending:'На модерации', approved:'Одобрена', rejected:'Отклонена', closed:'Завершена', subscribe:'Подписка', like:'Лайк', repost:'Репост', other:'Другое действие' };
   $('advertiser-wallet').value = a.depositAddress || 'Пополнение временно недоступно';
   $('copy-advertiser-wallet').disabled = !a.depositAddress;
   $('topup-form').querySelector('button[type="submit"],button:not([type])').disabled = !a.depositAddress;

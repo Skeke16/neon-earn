@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { one, many, transaction, closeDatabase } from './db-postgres.js';
 import { registerPostgresGrowthRoutes } from './growth-postgres.js';
 import { startTelegramBot, notifyAdmin, notifyUser, stopTelegramBot, getBotUsername } from './bot.js';
+import { isCentAmount } from './amounts.js';
 
 function safeEqual(a,b) {
   const aa=Buffer.from(String(a)); const bb=Buffer.from(String(b));
@@ -29,6 +30,11 @@ export function validateTelegramInitData(initData) {
 }
 function money(value) { return Number(Number(value||0).toFixed(2)); }
 function validId(value) { return /^\d{1,18}$/.test(String(value||'')); }
+// Share of the advertiser's total charge that belongs to one reward unit (reward + platform fee).
+function campaignChargeRatio(campaign) {
+  const budget=Number(campaign.total_budget);
+  return budget>0?Number(campaign.charged_total||campaign.total_budget)/budget:1;
+}
 
 export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   const auth=async(req,res,next)=>{
@@ -65,6 +71,9 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     if(process.env.ADMIN_KEY&&safeEqual(req.get('x-admin-key')||'',process.env.ADMIN_KEY)) return next();
     return res.status(401).json({error:'Открой админ-панель из Telegram под аккаунтом администратора.'});
   };
+  // Every route with an :id parameter expects a numeric database id; reject anything else up front
+  // instead of letting PostgreSQL fail with an "invalid input syntax" error.
+  app.param('id',(_req,res,next,value)=>validId(value)?next():res.status(400).json({error:'Некорректный ID.'}));
   const growthLimiter=registerPostgresGrowthRoutes(app,auth);
   const actionLimiter=rateLimit({windowMs:10*60*1000,limit:15,standardHeaders:'draft-7',legacyHeaders:false,message:{error:'Слишком много попыток. Подожди 10 минут и попробуй снова.'}});
   const depositAddress=String(process.env.DEPOSIT_ADDRESS||'').trim();
@@ -185,14 +194,15 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   app.get('/api/withdrawals',auth,async(req,res)=>res.json(await many('SELECT id,amount,fee,net_amount AS "netAmount",method,status,note,created_at AS "createdAt" FROM withdrawals WHERE user_id=$1 ORDER BY id DESC LIMIT 30',[req.user.id])));
   app.post('/api/withdrawals',auth,actionLimiter,async(req,res)=>{
     const amount=Number(req.body?.amount),method=String(req.body?.method||'').trim(),details=String(req.body?.details||'').trim();
-    if(!Number.isFinite(amount)||amount<5||amount>10000||Math.round(amount*100)!==amount*100)return res.status(400).json({error:'Сумма вывода должна быть от $5.00 до $10,000.00'});
-    if(method.length<2||details.length<4||details.length>500)return res.status(400).json({error:'Укажи способ выплаты и корректные платёжные реквизиты'});
+    if(!Number.isFinite(amount)||amount<5||amount>10000||!isCentAmount(amount))return res.status(400).json({error:'Сумма вывода должна быть от $5.00 до $10,000.00'});
+    if(method.length<2||method.length>50||details.length<4||details.length>500)return res.status(400).json({error:'Укажи способ выплаты и корректные платёжные реквизиты'});
     const fee=money(amount*.10),netAmount=money(amount-fee);
     try{
       await transaction(async tx=>{
         const user=await tx.one('SELECT balance FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
         const pending=await tx.one("SELECT COALESCE(SUM(amount),0) AS n FROM withdrawals WHERE user_id=$1 AND status='pending'",[req.user.id]);
-        if(Number(user.balance)-Number(pending.n)<amount)throw new Error('Недостаточно средств для вывода');
+        // Round the difference to cents: 0.3 - 0.2 is 0.09999999999999998 in floating point and would wrongly be < 0.1.
+        if(money(Number(user.balance)-Number(pending.n))<amount)throw new Error('Недостаточно средств для вывода');
         await tx.query('INSERT INTO withdrawals(user_id,amount,fee,net_amount,method,details) VALUES($1,$2,$3,$4,$5,$6)',[req.user.id,amount,fee,netAmount,method,details]);
       });
       await notifyAdmin('NEON EARN: заявка на вывод $'+amount.toFixed(2)+'. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Способ: '+method+'.');
@@ -202,7 +212,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   app.post('/api/deposits/verify',auth,actionLimiter,async(req,res)=>{
     if(!depositAddress)return res.status(503).json({error:'Пополнение временно недоступно: адрес кошелька не настроен администратором.'});
     const amount=Number(req.body?.amount),txId=String(req.body?.txId||'').trim().toLowerCase();
-    if(!Number.isFinite(amount)||amount<=0||amount>100000||Math.round(amount*100)!==amount*100)return res.status(400).json({error:'Укажи корректную сумму USDT с точностью до двух знаков.'});
+    if(!Number.isFinite(amount)||amount<=0||amount>100000||!isCentAmount(amount))return res.status(400).json({error:'Укажи корректную сумму USDT с точностью до двух знаков.'});
     if(!/^[a-f0-9]{64}$/.test(txId))return res.status(400).json({error:'TXID должен содержать 64 шестнадцатеричных символа.'});
     try{
       const result=await transaction(async tx=>{
@@ -224,7 +234,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   app.post('/api/advertiser/topups',auth,actionLimiter,async(req,res)=>{
     if(!advertiserDepositAddress)return res.status(503).json({error:'Пополнение рекламного баланса временно недоступно: адрес кошелька не настроен.'});
     const amount=Number(req.body?.amount),txId=String(req.body?.txId||'').trim().toLowerCase();
-    if(!Number.isFinite(amount)||amount<1||amount>100000||Math.round(amount*100)!==amount*100)return res.status(400).json({error:'Сумма должна быть от 1 до 100 000 USDT с точностью до двух знаков.'});
+    if(!Number.isFinite(amount)||amount<1||amount>100000||!isCentAmount(amount))return res.status(400).json({error:'Сумма должна быть от 1 до 100 000 USDT с точностью до двух знаков.'});
     if(!/^[a-f0-9]{64}$/.test(txId))return res.status(400).json({error:'TXID должен содержать 64 шестнадцатеричных символа.'});
     try{
       const row=await transaction(async tx=>{
@@ -238,7 +248,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   });
   app.post('/api/advertiser/campaigns',auth,actionLimiter,async(req,res)=>{
     const title=String(req.body?.title||'').trim(),description=String(req.body?.description||'').trim(),type=String(req.body?.taskType||''),reward=Number(req.body?.reward),quantity=Number(req.body?.quantity),rawUrl=String(req.body?.url||'').trim();
-    if(title.length<3||description.length<5||!['subscribe','like','repost','comment','other'].includes(type)||!Number.isFinite(reward)||reward<.01||reward>1000||Math.round(reward*100)!==reward*100||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000)return res.status(400).json({error:'Проверь название, описание, тип, оплату и количество'});
+    if(title.length<3||description.length<5||!['subscribe','like','repost','comment','other'].includes(type)||!Number.isFinite(reward)||reward<.01||reward>1000||!isCentAmount(reward)||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000)return res.status(400).json({error:'Проверь название, описание, тип, оплату и количество'});
     let url=null;if(rawUrl){try{const u=new URL(rawUrl);if(!['http:','https:'].includes(u.protocol))throw Error();url=u.toString();}catch{return res.status(400).json({error:'Ссылка должна начинаться с HTTP или HTTPS'});}}
     if(!url&&type!=='other')return res.status(400).json({error:'Добавь ссылку на канал или публикацию'});
     const total=money(reward*quantity),fee=money(total*.15),charged=money(total+fee);
@@ -273,12 +283,16 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         const s=await tx.one("SELECT * FROM submissions WHERE id=$1 FOR UPDATE",[req.params.id]);
         if(!s||s.status!=='pending')throw Error('Подтверждение не найдено или уже проверено');
         const user=await tx.one('SELECT telegram_id FROM users WHERE id=$1',[s.user_id]);telegramId=user.telegram_id;
-        const task=await tx.one('SELECT reward,campaign_id FROM tasks WHERE id=$1',[s.task_id]);
+        const task=await tx.one('SELECT reward,campaign_id,active FROM tasks WHERE id=$1',[s.task_id]);
         await tx.query('UPDATE submissions SET status=$1,reviewed_at=CURRENT_TIMESTAMP WHERE id=$2',[approved?'approved':'rejected',s.id]);
         if(approved){
           await tx.query('UPDATE users SET balance=balance+$1 WHERE id=$2',[task.reward,s.user_id]);
           await tx.query("INSERT INTO ledger(user_id,amount,kind,description) VALUES($1,$2,'credit','Вознаграждение за задание')",[s.user_id,task.reward]);
           if(task.campaign_id)await tx.query('UPDATE advertiser_campaigns SET paid_count=paid_count+1 WHERE id=$1',[task.campaign_id]);
+        }else if(task.campaign_id&&Number(task.active)===0){
+          // The task was hidden while this submission held a place: release that place back to the advertiser.
+          const campaign=await tx.one('SELECT user_id,reward,total_budget,charged_total,status FROM advertiser_campaigns WHERE id=$1 FOR UPDATE',[task.campaign_id]);
+          if(campaign&&campaign.status==='closed')await tx.query('UPDATE users SET advertiser_balance=advertiser_balance+$1 WHERE id=$2',[money(Number(campaign.reward)*campaignChargeRatio(campaign)),campaign.user_id]);
         }
       });
       await notifyUser(telegramId,approved?'Твоё задание одобрено. Вознаграждение начислено на баланс NEON EARN.':'Твоё задание отклонено. Исправь подтверждение и отправь его повторно.');
@@ -349,13 +363,31 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   app.get('/api/admin/tasks',admin,async(_req,res)=>res.json(await many("SELECT t.id,t.title,t.description,t.reward,t.url,t.active,t.created_at AS \"createdAt\",COALESCE(ac.task_type,t.task_type,'other') AS task_type,(SELECT COUNT(*)::int FROM submissions s WHERE s.task_id=t.id AND s.status='approved') AS completed FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.task_id=t.id ORDER BY t.id DESC LIMIT 200")));
   app.post('/api/admin/tasks',admin,async(req,res)=>{
     const title=String(req.body?.title||'').trim(),description=String(req.body?.description||'').trim(),reward=Number(req.body?.reward),raw=String(req.body?.url||'').trim(),type=String(req.body?.taskType||'other');
-    if(!['subscribe','like','repost','comment','other'].includes(type)||title.length<3||description.length<5||!Number.isFinite(reward)||reward<=0||reward>1000||Math.round(reward*100)!==reward*100)return res.status(400).json({error:'Проверь название, описание и вознаграждение.'});
+    if(!['subscribe','like','repost','comment','other'].includes(type)||title.length<3||description.length<5||!Number.isFinite(reward)||reward<=0||reward>1000||!isCentAmount(reward))return res.status(400).json({error:'Проверь название, описание и вознаграждение.'});
     let url=null;if(raw){try{const u=new URL(raw);if(!['http:','https:'].includes(u.protocol))throw Error();url=u.toString();}catch{return res.status(400).json({error:'Ссылка должна начинаться с HTTP или HTTPS'});}}
     const row=await one('INSERT INTO tasks(title,description,reward,url,task_type) VALUES($1,$2,$3,$4,$5) RETURNING id',[title,description,reward,url,type]);res.json({ok:true,id:row.id});
   });
   app.delete('/api/admin/tasks/:id',admin,async(req,res)=>{
-    const row=await one('UPDATE tasks SET active=0 WHERE id=$1 AND active<>0 RETURNING id',[req.params.id]);
-    res.json({ok:true,message:row?'Задание скрыто.':'Задание уже удалено или не найдено.'});
+    let refund=0,advertiserTelegramId=null;
+    const hidden=await transaction(async tx=>{
+      // Hiding is idempotent: only the request that flips active to 0 can refund, so a repeat refunds nothing.
+      const task=await tx.one('UPDATE tasks SET active=0 WHERE id=$1 AND active<>0 RETURNING id,campaign_id',[req.params.id]);
+      if(!task)return false;
+      if(!task.campaign_id)return true;
+      // Hiding a campaign task ends the campaign. Give the advertiser back the places nobody can fill any more
+      // (reward plus the platform fee charged on them). Places with a pending submission stay reserved until reviewed.
+      const campaign=await tx.one('SELECT id,user_id,reward,quantity,paid_count,total_budget,charged_total,status FROM advertiser_campaigns WHERE id=$1 FOR UPDATE',[task.campaign_id]);
+      if(!campaign||campaign.status!=='approved')return true;
+      const pending=await tx.one("SELECT COUNT(*)::int AS n FROM submissions WHERE task_id=$1 AND status='pending'",[task.id]);
+      const freePlaces=Math.max(0,Number(campaign.quantity)-Number(campaign.paid_count)-pending.n);
+      refund=money(freePlaces*Number(campaign.reward)*campaignChargeRatio(campaign));
+      if(refund>0)await tx.query('UPDATE users SET advertiser_balance=advertiser_balance+$1 WHERE id=$2',[refund,campaign.user_id]);
+      await tx.query("UPDATE advertiser_campaigns SET status='closed' WHERE id=$1",[campaign.id]);
+      const owner=await tx.one('SELECT telegram_id FROM users WHERE id=$1',[campaign.user_id]);advertiserTelegramId=owner?.telegram_id||null;
+      return true;
+    });
+    if(refund>0&&advertiserTelegramId)await notifyUser(advertiserTelegramId,'Рекламная кампания завершена администратором. Неиспользованный бюджет $'+refund.toFixed(2)+' возвращён на рекламный баланс.');
+    res.json({ok:true,refund,message:hidden?(refund>0?'Задание скрыто. Рекламодателю возвращено $'+refund.toFixed(2)+'.':'Задание скрыто.'):'Задание уже удалено или не найдено.'});
   });
   app.get('/api/admin/advertisers',admin,async(_req,res)=>{
     const [topups,campaigns]=await Promise.all([

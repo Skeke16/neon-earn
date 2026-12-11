@@ -92,6 +92,9 @@ jobs:
           node --check Server/retry.js
           node --check Server/test-retry.js
           node Server/test-retry.js
+          node --check Server/amounts.js
+          node --check Server/test-amounts.js
+          node Server/test-amounts.js
           node --check public/app.js
           node --check public/admin.js
       - name: Smoke test Express API and static frontend
