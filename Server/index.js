@@ -24,9 +24,11 @@ const allowedOrigins = (process.env.WEB_ORIGIN || '').split(',').map((value) => 
 const webAppUrl = process.env.WEB_APP_URL || (process.env.RENDER_EXTERNAL_HOSTNAME ? `https://${process.env.RENDER_EXTERNAL_HOSTNAME}` : '');
 
 if (!DEMO_MODE) {
-  if (!process.env.BOT_TOKEN) throw new Error('Для работы в рабочем режиме требуется токен Telegram-бота.');
-  if (!process.env.ADMIN_KEY || process.env.ADMIN_KEY.length < 32) throw new Error('Секретный ключ администратора должен содержать не менее 32 символов.');
-  if (!webAppUrl) throw new Error('Не указан адрес мини-приложения.');
+  // Missing optional integrations must not take the whole public API offline.
+  // Telegram authentication and admin actions remain unavailable until their secrets are configured.
+  if (!process.env.BOT_TOKEN) console.warn('BOT_TOKEN is missing: Telegram login and bot features are disabled.');
+  if (!process.env.ADMIN_KEY || process.env.ADMIN_KEY.length < 32) console.warn('ADMIN_KEY is missing or too short: key-based admin access is disabled.');
+  if (!webAppUrl) console.warn('WEB_APP_URL is missing: configure the public Mini App URL in Render.');
   if (process.env.DATABASE_DRIVER !== 'postgres' && !process.env.DATABASE_PATH) throw new Error('Не указан путь к базе данных.');
 }
 
