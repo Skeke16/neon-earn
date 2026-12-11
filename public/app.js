@@ -22,10 +22,25 @@ async function api(path, options = {}) {
 }
 function setVisible(id, visible) { $(id).classList.toggle('hidden', !visible); }
 
+const TASK_TYPE_LABELS = { subscribe:'Подписка', like:'Лайк', repost:'Репост', comment:'Комментарий', other:'Задание' };
+const TASK_FILTERS = [['all','Все'],['subscribe','Подписки'],['like','Лайки'],['other','Другое']];
+state.taskFilter = 'all';
+function taskMatchesFilter(task) {
+  if (state.taskFilter === 'all') return true;
+  if (state.taskFilter === 'other') return !['subscribe', 'like'].includes(task.task_type);
+  return task.task_type === state.taskFilter;
+}
+function renderTaskFilters() {
+  $('task-filters').innerHTML = TASK_FILTERS.map(([key, label]) => '<button type="button" class="filter' + (state.taskFilter === key ? ' active' : '') + '" data-filter="' + key + '">' + label + '</button>').join('');
+  document.querySelectorAll('[data-filter]').forEach(btn => btn.addEventListener('click', () => { state.taskFilter = btn.dataset.filter; renderTasks(); }));
+}
 function renderTasks() {
-  $('task-count').textContent = state.tasks.length;
-  if (!state.tasks.length) { $('tasks-list').innerHTML = '<div class="panel empty">Сейчас активных заданий нет. Загляни позже.</div>'; return; }
-  $('tasks-list').innerHTML = state.tasks.map(task => {
+  renderTaskFilters();
+  const rank = task => (task.user_status === 'approved' ? 2 : task.user_status === 'pending' ? 1 : 0);
+  const visible = state.tasks.filter(taskMatchesFilter).sort((a, b) => rank(a) - rank(b) || Number(b.reward) - Number(a.reward));
+  $('task-count').textContent = visible.length;
+  if (!visible.length) { $('tasks-list').innerHTML = '<div class="panel empty">' + (state.tasks.length ? 'В этой категории пока нет заданий.' : 'Сейчас активных заданий нет. Загляни позже — новые появляются регулярно.') + '</div>'; return; }
+  $('tasks-list').innerHTML = visible.map(task => {
     const status = task.user_status;
     const statusText = status === 'approved' ? 'Выполнено' : status === 'pending' ? 'На проверке' : status === 'rejected' ? 'Отклонено — можно отправить снова' : 'Доступно';
     const action = status === 'pending' || status === 'approved'
@@ -35,8 +50,8 @@ function renderTasks() {
         : '<button class="btn btn-primary" data-submit="' + task.id + '">Подтвердить</button>';
     const safeUrl = safeHttpUrl(task.url);
     const link = safeUrl && new URL(safeUrl).hostname !== 'example.com'
-      ? '<a class="btn btn-secondary" href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">Открыть задание ↗</a>' : '';
-    return '<article class="task-card"><div class="task-top"><div><h3>' + escapeHtml(task.title) + '</h3><p>' + escapeHtml(task.description) + '</p></div><div class="reward">+$' + money(task.reward) + '</div></div><div class="task-actions"><span class="task-status ' + escapeHtml(status) + '">' + statusText + '</span><div style="display:flex;gap:7px">' + link + action + '</div></div></article>';
+      ? '<a class="btn btn-secondary" href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">Открыть ↗</a>' : '';
+    return '<article class="task-card"><div class="task-top"><div><span class="task-type">' + escapeHtml(TASK_TYPE_LABELS[task.task_type] || 'Задание') + '</span><h3>' + escapeHtml(task.title) + '</h3><p>' + escapeHtml(task.description) + '</p></div><div class="reward">+$' + money(task.reward) + '</div></div><div class="task-actions"><span class="task-status ' + escapeHtml(status) + '">' + statusText + '</span><div class="task-btns">' + link + action + '</div></div></article>';
   }).join('');
   document.querySelectorAll('[data-submit]').forEach(btn => btn.addEventListener('click', () => openProof(Number(btn.dataset.submit))));
   document.querySelectorAll('[data-check]').forEach(btn => btn.addEventListener('click', async () => {
@@ -48,6 +63,24 @@ function renderTasks() {
       await loadApp();
     } catch (error) { showToast(error.message); btn.disabled = false; btn.textContent = oldText; }
   }));
+}
+
+function renderWalletGoal() {
+  const balance = Number(state.user?.balance || 0), min = 5;
+  $('wallet-balance').textContent = money(balance);
+  const pct = Math.min(100, Math.floor(balance / min * 100));
+  $('goal-fill').style.width = pct + '%';
+  $('goal-pct').textContent = pct + '%';
+  $('goal-text').textContent = balance >= min ? 'Можно выводить!' : 'Ещё $' + money(min - balance) + ' до минимального вывода $' + money(min);
+}
+function renderGreeting() {
+  const name = state.user?.firstName || state.user?.username || '';
+  $('greeting-title').textContent = name ? 'Привет, ' + name + '!' : 'Привет!';
+  const done = Number(state.user?.completed || 0);
+  $('greeting-sub').textContent = done ? 'Новые задания ждут тебя. Так держать!' : 'Начни с первого задания — награда придёт после проверки.';
+  const g = state.growth;
+  $('daily-banner').classList.toggle('hidden', !(g && !g.daily.claimedToday));
+  if (g) $('profile-level').textContent = g.levelName + ' · ур. ' + g.level + ' · ' + g.xp + ' XP';
 }
 
 function renderSupport() {
@@ -153,10 +186,10 @@ async function loadApp() {
     $('referral-earned').textContent = '$' + money(referrals.earned);
     state.user = me; $('balance').textContent = money(me.balance); $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
     $('user-name').textContent = me.firstName || me.username || 'Пользователь';
-    $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
+    $('avatar').textContent = (me.firstName || me.username || 'C').slice(0, 1).toUpperCase();
     $('completed-count').textContent = me.completed;
     $('pending-count').textContent = withdrawals.filter(w => w.status === 'pending').length + tasks.filter(t => t.user_status === 'pending').length;
-    renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport(); renderGrowth(); renderAdvertiserAnalytics();
+    renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport(); renderGrowth(); renderAdvertiserAnalytics(); renderWalletGoal(); renderGreeting();
     setVisible('loading', false); setVisible('app-content', true); setVisible('bottom-nav', true);
   } catch (error) {
     setVisible('loading', false); setVisible('error-state', true); $('error-message').textContent = error.message;
@@ -196,7 +229,7 @@ $('withdraw-form').addEventListener('submit', async event => {
   const form = event.currentTarget;
   const button = form.querySelector('[type="submit"]');
   const payload = { amount:Number($('withdraw-amount').value), method:$('withdraw-method').value, details:$('withdraw-details').value.trim() };
-  if (!Number.isFinite(payload.amount) || payload.amount < 5) return showToast('Минимальная сумма вывода — $5.00.'); const feePreview=Math.round(payload.amount*0.10*100)/100; const netPreview=Math.round((payload.amount-feePreview)*100)/100; if(!confirm('Вывод $'+money(payload.amount)+' | комиссия NEON EARN 10%: $'+money(feePreview)+' | к выплате: $'+money(netPreview)+'. Продолжить?')) return;
+  if (!Number.isFinite(payload.amount) || payload.amount < 5) return showToast('Минимальная сумма вывода — $5.00.'); const feePreview=Math.round(payload.amount*0.10*100)/100; const netPreview=Math.round((payload.amount-feePreview)*100)/100; if(!confirm('Вывод $'+money(payload.amount)+' | комиссия Cashbee 10%: $'+money(feePreview)+' | к выплате: $'+money(netPreview)+'. Продолжить?')) return;
   button.disabled = true;
   try {
     const result = await api('/api/withdrawals', { method:'POST', body:JSON.stringify(payload) });
@@ -265,69 +298,48 @@ $('daily-claim').addEventListener('click', async () => {
 $('refresh-btn').addEventListener('click', loadApp);
 $('retry-btn').addEventListener('click', loadApp);
 
-const tabTargets = { home:'home-page', menu:'menu-page', support:'support-page' };
-const menuPageTitles = {'tasks-page':'Задания','balance-page':'Вывод средств','advertiser-page':'Рекламодателям','history-page':'История операций','referral-section':'Реферальная программа','growth-section':'Уровень и достижения','games-section':'Мини-игры'};
-function openMenuPage(pageId) {
-  if (!menuPageTitles[pageId]) return;
-  $('menu-index').classList.add('hidden');
-  document.querySelectorAll('.menu-subpage').forEach(page => page.classList.toggle('hidden', page.id !== pageId));
-  $('menu-subpage-toolbar').classList.remove('hidden');
-  $('menu-subpage-title').textContent = menuPageTitles[pageId];
-  history.replaceState(null, '', '#menu-' + pageId);
+const tabTargets = { tasks:'tasks-tab', bonus:'bonus-tab', friends:'friends-tab', wallet:'wallet-tab', profile:'profile-tab' };
+const subPageTitles = { 'support-page':'Поддержка', 'rules-page':'Правила и выплаты', 'advertiser-page':'Для рекламодателей' };
+function openSubPage(pageId) {
+  if (!subPageTitles[pageId]) return;
+  $('profile-index').classList.add('hidden');
+  Object.keys(subPageTitles).forEach(id => $(id).classList.toggle('hidden', id !== pageId));
+  $('sub-toolbar').classList.remove('hidden');
+  $('sub-title').textContent = subPageTitles[pageId];
   window.scrollTo({ top:0, behavior:'smooth' });
 }
-function showMenuIndex(updateHash = true) {
-  document.querySelectorAll('.menu-subpage').forEach(page => page.classList.add('hidden'));
-  $('menu-index').classList.remove('hidden');
-  $('menu-subpage-toolbar').classList.add('hidden');
-  if (updateHash) history.replaceState(null, '', '#menu');
-  window.scrollTo({ top:0, behavior:'smooth' });
+function showProfileIndex() {
+  Object.keys(subPageTitles).forEach(id => $(id).classList.add('hidden'));
+  $('profile-index').classList.remove('hidden');
+  $('sub-toolbar').classList.add('hidden');
 }
-document.querySelectorAll('[data-open-menu]').forEach(button => button.addEventListener('click', () => openMenuPage(button.dataset.openMenu)));
-$('menu-back').addEventListener('click', () => showMenuIndex());
+document.querySelectorAll('[data-open-sub]').forEach(button => button.addEventListener('click', () => openSubPage(button.dataset.openSub)));
+$('sub-back').addEventListener('click', showProfileIndex);
 function activateTab(name, updateHash = true) {
-  const tab = tabTargets[name] ? name : 'home';
+  const tab = tabTargets[name] ? name : 'tasks';
   Object.entries(tabTargets).forEach(([key, id]) => $(id).classList.toggle('hidden', key !== tab));
   document.querySelectorAll('.nav-item').forEach(link => link.classList.toggle('active', link.dataset.tab === tab));
-  if (tab === 'menu') showMenuIndex(false);
-  if (updateHash) history.replaceState(null, '', {home:'#home',menu:'#menu',support:'#support'}[tab]);
+  if (tab === 'profile') showProfileIndex();
+  if (updateHash) history.replaceState(null, '', '#' + tab);
   window.scrollTo({ top:0, behavior:'smooth' });
 }
-function tabFromHash() {
-  const hash = location.hash;
-  if (['#support','#support-section','#support-page'].includes(hash)) return 'support';
-  if (hash === '#menu' || hash.startsWith('#menu-') || [
-    '#tasks-section','#tasks-page','#withdraw-section','#balance-page','#balance-section',
-    '#history-section','#history-page','#advertiser-section','#advertiser-page',
-    '#referral-section','#growth-section','#games-section'
-  ].includes(hash)) return 'menu';
-  return 'home';
-}
 function routeFromHash() {
-  const hash = location.hash;
-  const menuRoutes = {
-    '#tasks-section':'tasks-page', '#tasks-page':'tasks-page', '#menu-tasks-page':'tasks-page',
-    '#withdraw-section':'balance-page', '#balance-page':'balance-page', '#balance-section':'balance-page', '#menu-balance-page':'balance-page',
-    '#advertiser-section':'advertiser-page', '#advertiser-page':'advertiser-page', '#menu-advertiser-page':'advertiser-page',
-    '#history-section':'history-page', '#history-page':'history-page', '#menu-history-page':'history-page',
-    '#referral-section':'referral-section', '#menu-referral-section':'referral-section',
-    '#growth-section':'growth-section', '#menu-growth-section':'growth-section',
-    '#games-section':'games-section', '#menu-games-section':'games-section'
-  };
-  if (menuRoutes[hash]) {
-    activateTab('menu', false);
-    openMenuPage(menuRoutes[hash]);
-    return;
-  }
-  activateTab(tabFromHash(), false);
+  const name = location.hash.replace('#', '');
+  // Old links (#home, #menu, #support …) keep working.
+  const legacy = { home:'tasks', menu:'profile', support:'profile', 'support-page':'profile', 'withdraw-section':'wallet', 'balance-page':'wallet', 'history-page':'wallet', 'referral-section':'friends', 'growth-section':'bonus', 'games-section':'bonus', 'advertiser-page':'profile', 'tasks-page':'tasks', 'tasks-section':'tasks' };
+  activateTab(tabTargets[name] ? name : (legacy[name] || 'tasks'), false);
+  if (['support', 'support-page'].includes(name)) openSubPage('support-page');
+  if (['advertiser-page', 'advertiser-section'].includes(name)) openSubPage('advertiser-page');
 }
 document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('click', event => {
   event.preventDefault(); activateTab(link.dataset.tab);
 }));
-document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); activateTab('home'); });
+document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); activateTab('tasks'); });
+$('open-wallet').addEventListener('click', () => activateTab('wallet'));
+$('daily-banner').addEventListener('click', () => activateTab('bonus'));
 window.addEventListener('hashchange', routeFromHash);
 routeFromHash();
-if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#09090f'); tg.setBackgroundColor?.('#09090f'); }
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#0e0e13'); tg.setBackgroundColor?.('#0e0e13'); }
 loadApp();
 
 $('support-form').addEventListener('submit', async event => {
