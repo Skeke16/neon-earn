@@ -41,6 +41,8 @@ For a local browser preview, run `cd Server && npm install`, copy `.env.example`
 
 For PostgreSQL integration testing, configure a test `DATABASE_URL`, set `DATABASE_DRIVER=postgres`, and run the test commands used by [the CI workflow](.github/workflows/ci.yml).
 
+Run `npm run test:ui` in `Server/` with Chrome installed, or set `CHROME_PATH` to a Chromium executable. The browser test uses an in-memory SQLite database on port 3191. It checks admin sign-in, task submission and review, and the resulting balance without using Telegram or a live database.
+
 ## Safety and limitations
 
 - Keep `DEMO_MODE=false` on the public service.

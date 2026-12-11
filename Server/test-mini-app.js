@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { devNull } from 'node:os';
+import { once } from 'node:events';
+import { chromium } from 'playwright-core';
+
+// Use a disposable local database. No Telegram, wallet or production configuration is needed.
+const port = 3191;
+const baseURL = 'http://127.0.0.1:' + port;
+const adminKey = randomBytes(24).toString('hex');
+const server = spawn(process.execPath, ['index.js'], {
+  cwd: import.meta.dirname,
+  env: {
+    DOTENV_CONFIG_PATH: devNull, DEMO_MODE: 'true', PORT: String(port),
+    ADMIN_KEY: adminKey, DATABASE_PATH: ':memory:'
+  },
+  stdio: ['ignore', 'pipe', 'inherit']
+});
+let browser;
+try {
+  const [startup] = await once(server.stdout, 'data', { signal: AbortSignal.timeout(10000) });
+  assert.match(String(startup), /NEON EARN listening/);
+  const unconfiguredDeposit = await fetch(baseURL + '/api/deposits/verify', {
+    method: 'POST',
+    headers: { 'x-demo-user': 'local-preview', 'content-type': 'application/json' },
+    body: JSON.stringify({ amount: 10, txId: 'a'.repeat(64) })
+  });
+  assert.equal(unconfiguredDeposit.status, 503, 'never assume a receiving wallet in SQLite');
+  browser = await chromium.launch(process.env.CHROME_PATH
+    ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' });
+  const context = await browser.newContext({ baseURL, viewport: {width: 375, height: 812} });
+  context.setDefaultTimeout(7000);
+  const errors = [];
+  context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
+  await context.route('**/*', route => route.request().url().startsWith(baseURL + '/') ? route.continue() : route.abort());
+
+  const admin = await context.newPage();
+  await admin.addInitScript(() => sessionStorage.setItem('neonTelegramInitData', 'expired'));
+  await admin.goto('/admin');
+  await admin.locator('#admin-message').filter({hasText: 'Открой'}).waitFor();
+  await admin.fill('#admin-key', adminKey);
+  await admin.click('#auth-form button');
+  await admin.fill('#task-title', 'Проверка формы');
+  await admin.fill('#task-description', 'Оставь комментарий');
+  await admin.fill('#task-reward', '0.29');
+  await admin.selectOption('#task-type', 'comment');
+  await admin.click('#task-form button');
+  await admin.locator('#admin-tasks h3').filter({hasText:'Проверка формы'}).waitFor();
+  assert.equal(await admin.inputValue('#task-title'), '');
+  assert.equal(await admin.locator('#admin-tasks article').count(), 1);
+
+  const user = await context.newPage();
+  await user.route('**/api/health', route => route.fulfill({status:503, json:{ok:false}}), {times:1});
+  await user.goto('/#tasks-page');
+  await user.locator('#error-state').waitFor();
+  await user.click('#retry-btn');
+  // Exercise both SQLite's numeric IDs and the text IDs returned by PostgreSQL.
+  await user.click('[data-submit]');
+  await user.click('#close-dialog');
+  await user.route('**/api/tasks', async route => {
+    const response = await route.fetch();
+    const tasks = await response.json();
+    await route.fulfill({ response, json: tasks.map(task => ({ ...task, id: String(task.id) })) });
+  });
+  await user.reload();
+  await user.click('[data-submit]');
+  await user.locator('#proof-dialog[open]').waitFor();
+  assert.equal(await user.textContent('#proof-title'), 'Проверка формы');
+  await user.fill('#proof-text', '    ');
+  await user.click('#proof-form [type=submit]');
+  await user.locator('#proof-error').filter({hasText:'минимум'}).waitFor();
+
+  for (const approved of [false, true]) {
+    await user.fill('#proof-text', approved ? 'Исправленный комментарий' : 'Первый вариант');
+    await user.click('#proof-form [type=submit]');
+    await user.locator('#tasks-list .pending').waitFor();
+    await admin.click('#reload');
+    await admin.click('[data-sub][data-ok="' + approved + '"]');
+    const status = approved ? 'approved' : 'rejected';
+    await admin.locator('#submissions .' + status).waitFor();
+    await user.reload();
+    await user.locator('#tasks-list .' + status).waitFor();
+    if (!approved) await user.click('[data-submit]');
+  }
+  assert.equal(await user.textContent('#balance'), '0.29');
+  assert.equal(await user.textContent('#completed-count'), '1');
+  assert.equal(await user.locator('[data-submit]').count(), 0);
+  // No precision loss is permitted between the button and the submission URL.
+  const largeId = '9007199254740993';
+  await user.route('**/api/tasks', route => route.fulfill({json:[
+    { id: largeId, title:'Big ID', description:'Large ID test', reward:1, task_type:'other' }
+  ]}));
+  await user.route('**/api/tasks/*/submit', route => route.fulfill({status:409, json:{error:'Нет мест'}}));
+  await user.reload();
+  await user.click('[data-submit]');
+  await user.fill('#proof-text', 'Проверка');
+  const submission = user.waitForRequest('**/api/tasks/*/submit');
+  await user.click('#proof-form [type=submit]');
+  assert.equal((await submission).url(), baseURL + '/api/tasks/' + largeId + '/submit');
+  await user.locator('#proof-error').filter({hasText:'Нет мест'}).waitFor();
+  assert.deepEqual(errors, []);
+  console.log('Mini App task creation, proof, rejection, resubmission and approval passed.');
+} finally {
+  server.kill();
+  await browser?.close();
+}
