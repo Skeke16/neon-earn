@@ -5,7 +5,7 @@ tg?.expand();
 let telegramInitData = tg?.initData || '';
 try { if (!telegramInitData) telegramInitData = sessionStorage.getItem('neonTelegramInitData') || ''; } catch {}
 const $ = id => document.getElementById(id);
-const statusLabel = value => ({pending:'На проверке',approved:'Одобрено · ожидает отправки',paid:'Выплачено',rejected:'Отклонено',subscribe:'Подписка',like:'Лайк',repost:'Репост',other:'Другое действие'}[value] || 'Неизвестно');
+const statusLabel = value => ({pending:'На проверке',approved:'Одобрено · ожидает отправки',paid:'Выплачено',rejected:'Отклонено',closed:'Завершена',subscribe:'Подписка',like:'Лайк',repost:'Репост',other:'Другое действие'}[value] || 'Неизвестно');
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2800);}
 async function call(path,options={}){const r=await fetch(path,{...options,headers:{'Content-Type':'application/json',...(telegramInitData ? {'x-telegram-init-data':telegramInitData} : {}),...(adminKey ? {'x-admin-key':adminKey} : {}),...options.headers}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||`Ошибка запроса (${r.status})`);return d;}

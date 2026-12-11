@@ -192,6 +192,31 @@ try {
   const selfSubmissions = await one('SELECT COUNT(*)::int AS n FROM submissions WHERE task_id=$1',[ownTask.id]);
   assert.equal(selfSubmissions.n,0);
 
+  // Valid cent amounts that binary floating point cannot represent exactly must be accepted.
+  const centTopup = await fetch(base+'/api/advertiser/topups',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:19.99,txId:'ce'.repeat(32)})});
+  assert.equal(centTopup.status,200,'19.99 is a valid cent amount');
+
+  // Hiding an approved campaign task refunds the places nobody can fill; pending places stay reserved until reviewed.
+  const refundCampaign = await one("INSERT INTO advertiser_campaigns(user_id,title,description,task_type,reward,quantity,total_budget,status,platform_fee,charged_total,paid_count) VALUES($1,'CI refund campaign','Hide refund test','other',1,10,10,'approved',1.5,11.5,3) RETURNING id",[user.id]);
+  const refundTask = await one("INSERT INTO tasks(title,description,reward,campaign_id,task_type) VALUES('CI hide campaign task','Hide refund test',1,$1,'other') RETURNING id",[refundCampaign.id]);
+  await query('UPDATE advertiser_campaigns SET task_id=$1 WHERE id=$2',[refundTask.id,refundCampaign.id]);
+  const refundSubmission = await one("INSERT INTO submissions(user_id,task_id,proof,status) VALUES($1,$2,'CI pending proof','pending') RETURNING id",[user.id,refundTask.id]);
+  const advertiserBefore = Number((await one('SELECT advertiser_balance FROM users WHERE id=$1',[user.id])).advertiser_balance);
+  const hide = await fetch(base+'/api/admin/tasks/'+refundTask.id,{method:'DELETE',headers:adminHeaders});
+  assert.equal(hide.status,200);
+  assert.equal((await hide.json()).refund,6.9,'6 free places (10-3 paid-1 pending) refunded with the 15% fee');
+  const advertiserAfterHide = Number((await one('SELECT advertiser_balance FROM users WHERE id=$1',[user.id])).advertiser_balance);
+  assert.equal(Math.round((advertiserAfterHide-advertiserBefore)*100),690);
+  assert.equal((await one('SELECT status FROM advertiser_campaigns WHERE id=$1',[refundCampaign.id])).status,'closed');
+  const hideAgain = await fetch(base+'/api/admin/tasks/'+refundTask.id,{method:'DELETE',headers:adminHeaders});
+  assert.equal((await hideAgain.json()).refund,0,'hiding twice must not refund twice');
+  const rejectReserved = await fetch(base+'/api/admin/submissions/'+refundSubmission.id+'/review',{method:'POST',headers:adminHeaders,body:JSON.stringify({approved:false})});
+  assert.equal(rejectReserved.status,200);
+  const advertiserAfterReject = Number((await one('SELECT advertiser_balance FROM users WHERE id=$1',[user.id])).advertiser_balance);
+  assert.equal(Math.round((advertiserAfterReject-advertiserBefore)*100),805,'rejecting the reserved place returns its share');
+  const badId = await fetch(base+'/api/admin/tasks/abc',{method:'DELETE',headers:adminHeaders});
+  assert.equal(badId.status,400);
+
   const poorCampaign = await fetch(base+'/api/advertiser/campaigns',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({title:'CI campaign',description:'Insufficient balance test',taskType:'other',reward:100,quantity:1})});
   assert.equal(poorCampaign.status,400);
   console.log('PostgreSQL application runtime and core API smoke tests passed.');
@@ -205,6 +230,8 @@ try {
     await query('UPDATE advertiser_campaigns SET task_id=NULL WHERE user_id=$1',[userId]);
     await query('DELETE FROM tasks WHERE title=$1',['CI campaign approval']);
     await query('DELETE FROM tasks WHERE title=$1',['CI own campaign task']);
+    await query('DELETE FROM submissions WHERE user_id=$1',[userId]);
+    await query('DELETE FROM tasks WHERE title=$1',['CI hide campaign task']);
     await query('DELETE FROM advertiser_campaigns WHERE user_id=$1',[userId]);
     await query('DELETE FROM crypto_deposits WHERE user_id=$1',[userId]);
     await query('DELETE FROM ledger WHERE user_id=$1',[userId]);
