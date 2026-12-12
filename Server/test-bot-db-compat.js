@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { dbOne, dbMany, ensureTelegramUser, acknowledgeMenuCallback, BOT_BRAND, PUBLIC_COMMANDS, dashboardKeyboard, renderBotAvatar, configureBotIdentity, welcomeText, helpText } from './bot.js';
+import { Composer, Context } from 'grammy';
+import { dbOne, dbMany, ensureTelegramUser, acknowledgeMenuCallback, BOT_BRAND, PUBLIC_COMMANDS, dashboardKeyboard, renderBotAvatar, configureBotIdentity, welcomeText, helpText, registerChatCommand, configureAppMenu } from './bot.js';
 
 const pgCalls = [];
 const postgres = {
@@ -82,7 +83,7 @@ assert.equal(avatar[0],255);assert.equal(avatar[1],216);
 assert.ok(avatar.length>1000);
 const keyboard=dashboardKeyboard('abcdef123456').inline_keyboard;
 assert.equal(keyboard.flat().length,6);
-assert.equal(keyboard.flat().filter(x=>x.text.includes('рекламу')).length,1);
+assert.equal(keyboard.flat().filter(x=>x.text.includes('Реклама')).length,1);
 assert.ok(keyboard.flat().every(x=>x.web_app.url.includes('ref=abcdef123456')));
 assert.ok(keyboard.flat().some(x=>x.web_app.url.endsWith('#advertiser-section')));
 assert.ok(keyboard.flat().some(x=>x.web_app.url.endsWith('#menu')));
@@ -115,3 +116,41 @@ assert.match(helpText(),/XP не является деньгами/);
 assert.ok(!helpText().includes('/admin'));
 assert.ok(helpText(true).includes('/admin'));
 console.log('Personalized welcome and consistent help text passed.');
+
+const router=new Composer();
+const privateRouter=router.chatType('private');
+const received=[];
+registerChatCommand(privateRouter,'start',ctx=>{received.push(['start',ctx.match]);});
+registerChatCommand(privateRouter,'help',ctx=>{received.push(['help',ctx.match]);});
+privateRouter.on('message',()=>{received.push(['fallback']);});
+router.command('start',()=>{received.push(['group-start']);});
+const fakeMe={id:100,is_bot:true,first_name:'EARNVILO',username:'EarnviloBot'};
+const fakeUser={id:200,is_bot:false,first_name:'Test'};
+let updateId=1;
+async function simulate(text,entityLength,chatType='private'){
+  const message={message_id:updateId,date:1700000000,chat:{id:200,type:chatType},from:fakeUser,text};
+  if(entityLength)message.entities=[{type:'bot_command',offset:0,length:entityLength}];
+  await router.middleware()(new Context({update_id:updateId++,message},{},fakeMe),async()=>{});
+}
+await simulate('/start',6);
+await simulate('/start ref_abcdef123456',6);
+await simulate('/start');
+await simulate('/start@EarnviloBot ref_abcdef123456');
+await simulate('/help');
+await simulate('/start@OtherBot');
+await simulate('hello');
+await simulate('/start',6,'group');
+assert.deepEqual(received,[['start',''],['start','ref_abcdef123456'],['start',''],['start','ref_abcdef123456'],['help',''],['fallback'],['fallback'],['group-start']]);
+let configured;
+const menuCalls=[];
+const mockMenuApi={
+ async setChatMenuButton(value){configured=value;menuCalls.push(value)},
+ async getChatMenuButton(scope){assert.equal(scope.chat_id,configured.chat_id);return configured.menu_button}
+};
+await configureAppMenu(mockMenuApi);
+await configureAppMenu(mockMenuApi,200);
+assert.equal(menuCalls[0].menu_button.type,'web_app');
+assert.equal(menuCalls[0].menu_button.text,'EARNVILO');
+assert.equal(menuCalls[1].chat_id,200);
+await assert.rejects(configureAppMenu({...mockMenuApi,async getChatMenuButton(){return {type:'commands'}}},200),/different Mini App/);
+console.log('Private /start routing, entity-less commands and per-chat menu readback passed.');
