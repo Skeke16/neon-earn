@@ -97,3 +97,43 @@
 #menu-index .menu-tile strong{font-size:14px!important}
 #admin-entry{margin-left:auto}
 #games-section .original-feature{margin-bottom:15px!important}
+
+/* VILO HUB — distinct destinations, grouped in a quiet premium panel. */
+#menu-page .hub-intro{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 4px 6px!important;margin:0!important}
+#menu-page .hub-intro h1{font-size:28px!important;font-weight:850;letter-spacing:1px;margin:0 0 4px!important;color:#f5f0ff!important}
+#menu-page .hub-intro h1 span{color:#b78aff;text-shadow:0 0 12px #a66cf755}
+#menu-page .hub-intro p{font-size:12px!important;color:#b6bad2!important;line-height:1.35}
+.hub-mascot{width:82px;height:82px;flex:0 0 82px;filter:drop-shadow(0 0 9px #996bff77);animation:hub-hover 5s ease-in-out infinite}
+#menu-index.hub-index{gap:15px!important;margin:8px 0 24px!important}
+.hub-group{min-width:0;margin:0}
+.hub-group h2{font-size:10px!important;text-transform:uppercase;letter-spacing:1.2px;font-weight:800;margin:0 0 7px 3px;color:#b8a6dc}
+.hub-group-panel{border:1px solid #66518f;border-radius:15px;overflow:hidden;background:radial-gradient(ellipse at 0 0,#55357944,transparent 65%),linear-gradient(145deg,#25243c,#171a30);box-shadow:inset 0 1px 0 #c0a4f533,0 4px 15px #0004}
+#menu-index .hub-row.menu-tile{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;min-height:64px!important;padding:10px 11px!important;gap:11px!important;color:#f2effb!important}
+#menu-index .hub-row+.hub-row{border-top:1px solid #8d79bd30!important}
+#menu-index .hub-row .hub-icon{flex:0 0 40px!important;width:40px!important;height:40px!important;display:grid;place-items:center;border-radius:11px!important;background:linear-gradient(145deg,#58407766,#25223e)!important;border:1px solid #a280d544!important}
+#menu-index .hub-row .hub-icon svg{width:34px!important;height:34px!important;filter:drop-shadow(0 0 4px #b48aff55)}
+#menu-index .hub-row .headset{color:#69e8db!important;background:#17474666!important;border-color:#53b6ae55!important}
+#menu-index .hub-row .headset svg{width:24px!important;height:24px!important}
+#menu-index .hub-row strong{font-size:14px!important;font-weight:750}
+#menu-index .hub-row small{display:block!important;font-size:11px!important;line-height:1.3!important;color:#c4bfd7!important}
+#menu-index .hub-row b{font-size:23px!important;color:#c5a7ff!important}
+#menu-index .hub-row:focus-visible{outline:2px solid #7affe1;outline-offset:-3px}
+#menu-index .hub-row:active{transform:none!important;background:#9b77db19!important}
+#profile-page .vilo-profile{background:radial-gradient(ellipse at 50% 0,#6f3cb64d,transparent 70%),#1a1b31!important;padding:14px!important;gap:7px;border:1px solid #9872c8!important}
+#profile-page .profile-fox{width:110px;height:110px}
+#profile-page .vilo-profile-progress{width:100%;max-width:300px}
+.hub-profile-stats{padding:14px!important}
+.hub-profile-stats h3{margin:0 0 12px;font-size:16px}
+.hub-profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hub-profile-grid>div{display:grid;gap:5px;background:#12182b;border:1px solid #4a4068;border-radius:10px;padding:11px}
+.hub-profile-grid strong{color:#e4c9ff;font-size:21px}
+.hub-profile-grid small{color:#bec6df;font-size:11px}
+#home-page .home-actions,#home-page .vilo-quick{grid-template-columns:1fr 1fr!important}
+#bottom-nav .hub-ad-orb{border-color:#d3a0ff!important;background:radial-gradient(circle at 30% 15%,#a18af9,#6b369d 48%,#2a194e)!important}
+#bottom-nav .hub-ad-orb svg{width:25px!important;height:25px!important;fill:none!important;color:#fff!important;stroke:none!important}
+#bottom-nav .nav-item[data-tab="ads"].active .hub-ad-orb{border-color:#7bffe4!important}
+#bottom-nav .nav-item span:not(.vilo-orb){white-space:nowrap}
+@keyframes hub-hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@media(max-width:350px){#menu-index .hub-row strong{font-size:13px!important}#menu-index .hub-row small{font-size:10px!important}#menu-index .hub-row.menu-tile{gap:8px!important}}
+@media(prefers-reduced-motion:reduce){.hub-mascot{animation:none!important}}
+body.motion-paused .hub-mascot{animation-play-state:paused!important}

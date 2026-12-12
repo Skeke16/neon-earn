@@ -93,6 +93,10 @@ function renderDashboard() {
   $('profile-xp').textContent = g.xp + ' XP';
   $('profile-progress-fill').style.width = Math.max(0,Math.min(100,Number(g.levelProgress)||0))+'%';
   $('profile-progress').setAttribute('aria-valuenow',Math.max(0,Math.min(100,Number(g.levelProgress)||0)));
+  $('hub-completed').textContent=$('completed-count').textContent;
+  $('hub-pending').textContent=$('pending-count').textContent;
+  $('hub-achievements').textContent=(g.achievements||[]).filter(x=>x.unlocked).length+' / '+(g.achievements||[]).length;
+  $('hub-streak').textContent=activeStreak(g.daily);
   $('home-xp').textContent = g.xp + ' / ' + (Number(g.xp)+Number(g.xpToNext)) + ' XP';
   $('home-xp-next').textContent = 'Ещё ' + g.xpToNext + ' XP';
   const progress = Math.max(0, Math.min(100, Number(g.levelProgress) || 0));
@@ -472,19 +476,18 @@ $('refresh-btn').addEventListener('click', loadApp);
 $('retry-btn').addEventListener('click', loadApp);
 
 const tabTargets = { home:'home-page', menu:'menu-page', support:'support-page' };
-const menuPageTitles = {'tasks-page':'Задания','balance-page':'Вывод средств','advertiser-page':'Рекламодателям','history-page':'История операций','referral-section':'Реферальная программа','growth-section':'Бонусы','achievements-section':'Достижения','ranking-section':'Рейтинг','games-section':'Мини-игры'};
+const menuPageTitles = {'profile-page':'Мой профиль','tasks-page':'Задания','balance-page':'Вывод средств','advertiser-page':'Рекламодателям','history-page':'История операций','referral-section':'Реферальная программа','growth-section':'Бонусы','achievements-section':'Достижения','ranking-section':'Рейтинг','games-section':'Мини-игры'};
 function openMenuPage(pageId) {
   if (!menuPageTitles[pageId]) return;
-  const anchor = pageId === 'achievements-section' || pageId === 'referral-section' ? pageId : null;
-  if (pageId === 'achievements-section') pageId = 'growth-section';
+  const anchor = pageId === 'referral-section' ? pageId : null;
   if (pageId === 'referral-section') pageId = 'balance-page';
   $('menu-index').classList.add('hidden');
   document.querySelector('.menu-intro')?.classList.add('hidden');
   document.querySelectorAll('.menu-subpage').forEach(page => page.classList.toggle('hidden', page.id !== pageId));
   $('menu-subpage-toolbar').classList.remove('hidden');
   $('menu-subpage-title').textContent = menuPageTitles[pageId];
-  $('menu-subpage-toolbar').classList.toggle('vilo-primary-page', ['tasks-page','growth-section','balance-page','ranking-section'].includes(pageId));
-  updateNav(({ 'tasks-page':'tasks', 'growth-section':'bonuses', 'ranking-section':'bonuses', 'balance-page':'wallet', 'history-page':'wallet' })[pageId] || 'menu');
+  $('menu-subpage-toolbar').classList.toggle('vilo-primary-page', ['tasks-page','balance-page','advertiser-page'].includes(pageId));
+  updateNav(({ 'tasks-page':'tasks', 'advertiser-page':'ads', 'balance-page':'wallet', 'history-page':'wallet' })[pageId] || 'menu');
   history.replaceState(null, '', '#menu-' + (anchor || pageId));
   window.scrollTo({ top:0, behavior:'instant' });
   if (anchor) requestAnimationFrame(() => $(anchor).scrollIntoView({block:'start',behavior:'instant'}));
@@ -528,6 +531,7 @@ function tabFromHash() {
 function routeFromHash() {
   const hash = location.hash;
   const menuRoutes = {
+    '#profile-page':'profile-page', '#menu-profile-page':'profile-page',
     '#tasks-section':'tasks-page', '#tasks-page':'tasks-page', '#menu-tasks-page':'tasks-page',
     '#withdraw-section':'balance-page', '#balance-page':'balance-page', '#balance-section':'balance-page', '#menu-balance-page':'balance-page',
     '#advertiser-funds':'advertiser-page', '#advertiser-section':'advertiser-page', '#advertiser-page':'advertiser-page', '#menu-advertiser-page':'advertiser-page',
