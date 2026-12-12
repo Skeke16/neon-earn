@@ -38,10 +38,16 @@ function animateBalance(value) {
 }
 function renderTasks() {
   const filter = $('task-filter').value;
-  const visibleTasks = state.tasks.filter(task => filter === 'all' || (filter === 'available' ? ['available','rejected'].includes(task.user_status) : task.user_status === filter));
+  const category = $('task-types').querySelector('[aria-pressed="true"]')?.dataset.type || 'all';
+  const query = $('task-search').value.trim().toLocaleLowerCase();
+  const visibleTasks = state.tasks.filter(task =>
+    (filter === 'all' || (filter === 'available' ? ['available','rejected'].includes(task.user_status) : task.user_status === filter)) &&
+    (category === 'all' || (task.task_type || 'other') === category) &&
+    (!query || (String(task.title || '') + ' ' + String(task.description || '')).toLocaleLowerCase().includes(query))
+  );
   if ($('task-sort').value === 'reward') visibleTasks.sort((a,b) => Number(b.reward) - Number(a.reward));
   $('task-count').textContent = visibleTasks.length;
-  if (!visibleTasks.length) { $('tasks-list').innerHTML = '<div class="panel empty">Сейчас активных заданий нет. Загляни позже.</div>'; return; }
+  if (!visibleTasks.length) { $('tasks-list').innerHTML = '<div class="panel empty">'+(state.tasks.length ? 'По выбранным фильтрам заданий нет.' : 'Сейчас активных заданий нет. Загляни позже.')+'</div>'; return; }
   $('tasks-list').innerHTML = visibleTasks.map(task => {
     const status = task.user_status;
     const statusText = status === 'approved' ? 'Выполнено' : status === 'pending' ? 'На проверке' : status === 'rejected' ? 'Отклонено — можно отправить снова' : 'Доступно';
@@ -93,6 +99,13 @@ function renderDashboard() {
 }
 $('task-filter').addEventListener('change', renderTasks);
 $('task-sort').addEventListener('change', renderTasks);
+$('task-search').addEventListener('input', renderTasks);
+$('task-types').addEventListener('click', event => {
+  const button = event.target.closest('button[data-type]');
+  if (!button) return;
+  $('task-types').querySelectorAll('button').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+  renderTasks();
+});
 function renderSupport() {
   const labels = { open:'Ожидает ответа', answered:'Есть ответ' };
   $('support-history').innerHTML = state.support.length ? state.support.map(x =>
@@ -317,6 +330,12 @@ $('daily-claim').addEventListener('click', async () => {
     showToast(result.message || 'Ежедневный опыт начислен.');
     try { tg?.HapticFeedback?.notificationOccurred('success'); } catch {}
     await loadApp();
+    const flare = $('reward-flare');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && state.growth?.daily?.claimedToday) {
+      flare.classList.remove('is-celebrating');
+      void flare.offsetWidth;
+      flare.classList.add('is-celebrating');
+    }
   } catch (error) { showToast(error.message); button.disabled = false; }
 });
 
