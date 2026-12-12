@@ -560,11 +560,9 @@ $('spin-game').addEventListener('click', async () => {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches && art.animate) {
       await art.animate([{transform:'rotate(0deg)'},{transform:'rotate(720deg)'}],{duration:850,easing:'cubic-bezier(.15,.65,.2,1)'}).finished.catch(()=>{});
     }
-    if ($('growth-section').classList.contains('hidden') || $('menu-page').classList.contains('hidden')) return;
+    if ($('games-section').classList.contains('hidden') || $('menu-page').classList.contains('hidden')) return;
     const games = ['quiz','guess','memory'];
     const selected = games[Math.floor(Math.random()*games.length)];
-    history.replaceState(null,'','#games-section');
-    routeFromHash();
     document.querySelector('#games-section [data-game-start="'+selected+'"]')?.click();
   } finally { button.disabled = false; }
 });
