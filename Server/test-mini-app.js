@@ -76,7 +76,9 @@ try {
   await user.setViewportSize({width:375,height:812});
   assert.equal(await user.locator('.home-actions a').count(),3);
   assert.match(await user.textContent('#today-earned'), /\$0\.00/);
-  assert.equal(await user.locator('#home-page .balance-crystal use').getAttribute('href'),'/art/hq.svg?v=2#crystal');
+  assert.equal(await user.locator('#home-page .balance-crystal use').getAttribute('href'),'#hq-crystal');
+  assert.equal(await user.locator('symbol#hq-crystal').count(),1);
+  assert.ok(await user.locator('#hq-crystal [fill="url(#hq-glassFront)"]').count()>0);
   const artResponse = await user.request.get('/art/hq.svg?v=2');
   assert.equal(artResponse.status(),200);
   const artSource = await artResponse.text();
