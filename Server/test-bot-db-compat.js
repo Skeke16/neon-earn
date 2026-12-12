@@ -93,20 +93,36 @@ assert.deepEqual(keyboard.flat().map(x=>new URL(x.web_app.url,'https://test.inva
 assert.ok(keyboard.flat().every(x=>!new URL(x.web_app.url,'https://test.invalid').hash));
 assert.equal(new URL(appLink('withdraw-section','abcdef123456'),'https://test.invalid').searchParams.get('ref'),'abcdef123456');
 assert.ok(!PUBLIC_COMMANDS.some(x=>x.command==='channelpost'));
-let description='old',name='',short='',uploads=0;
+let description='old',name='',short='',uploads=0,brandingWrites=0;
 const fakeApi={
  async getMyDescription(){return {description}},
  async getMyName(){return {name}},
  async getMyShortDescription(){return {short_description:short}},
- async setMyName(v){name=v},
- async setMyShortDescription(v){short=v},
- async setMyDescription(v){description=v}
+ async setMyName(v){brandingWrites++;name=v},
+ async setMyShortDescription(v){brandingWrites++;short=v},
+ async setMyDescription(v){brandingWrites++;description=v}
 };
 await configureBotIdentity(fakeApi,async()=>{uploads++});
 assert.equal(name,BOT_BRAND.name);
 assert.equal(description,BOT_BRAND.description);
+const firstBrandingWrites=brandingWrites;
 await configureBotIdentity(fakeApi,async()=>{uploads++});
 assert.equal(uploads,1,'do not upload the same avatar at each startup');
+assert.equal(brandingWrites,firstBrandingWrites,'do not write unchanged branding on restart');
+const localizedBranding={name:'old',description:'old',short_description:'old'};
+const localizedWrites=[];
+const localizedApi={
+ async getMyName(options){return {name:options?.language_code==='ru'?localizedBranding.name:BOT_BRAND.name}},
+ async getMyDescription(options){return {description:options?.language_code==='ru'?localizedBranding.description:BOT_BRAND.description}},
+ async getMyShortDescription(options){return {short_description:options?.language_code==='ru'?localizedBranding.short_description:BOT_BRAND.shortDescription}},
+ async setMyName(value,options){assert.equal(options.language_code,'ru');localizedWrites.push('name');localizedBranding.name=value},
+ async setMyDescription(value,options){assert.equal(options.language_code,'ru');localizedWrites.push('description');localizedBranding.description=value},
+ async setMyShortDescription(value,options){assert.equal(options.language_code,'ru');localizedWrites.push('short');localizedBranding.short_description=value}
+};
+await configureBotIdentity(localizedApi,async()=>{throw Error('unexpected avatar upload')});
+assert.deepEqual(localizedWrites,['name','short','description']);
+await configureBotIdentity(localizedApi,async()=>{throw Error('unexpected avatar upload')});
+assert.equal(localizedWrites.length,3);
 description='previous';
 await assert.rejects(configureBotIdentity(fakeApi,async()=>{throw Error('upload failed')}),/upload failed/);
 assert.equal(description,'previous','failed avatar must leave branding marker unset');
