@@ -120,7 +120,7 @@ jobs:
             exit 1
           fi
           grep -q '"ok":true' /tmp/neon-earn-health.json
-          curl --silent --show-error --fail http://127.0.0.1:3100/ | grep -q 'NEON EARN'
+          curl --silent --show-error --fail http://127.0.0.1:3100/ | grep -q 'EARNVILO'
           curl --silent --show-error --fail -H 'x-demo-user: local-preview' http://127.0.0.1:3100/api/me | grep -q '"firstName":"Demo"'
           curl --silent --show-error --fail -H 'x-demo-user: local-preview' http://127.0.0.1:3100/api/tasks > /tmp/neon-earn-tasks.json
           node -e "const fs=require('node:fs'); if (!Array.isArray(JSON.parse(fs.readFileSync('/tmp/neon-earn-tasks.json','utf8')))) process.exit(1)"
