@@ -12,9 +12,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
-  <link rel="stylesheet" href="/premium.css?v=4" /><link rel="stylesheet" href="/reference.css?v=1" /><link rel="stylesheet" href="/original.css?v=2" />
+  <link rel="stylesheet" href="/premium.css?v=4" /><link rel="stylesheet" href="/reference.css?v=1" /><link rel="stylesheet" href="/original.css?v=3" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/app.js?v=9"></script>
+  <script defer src="/app.js?v=10"></script>
   <script defer src="/games.js?v=1"></script>
 </head>
 <body>
@@ -45,7 +45,7 @@
         <div class="growth-progress" role="progressbar" id="home-progress" aria-label="Прогресс уровня" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="home-progress-fill"></span></div><div class="home-progress-head"><strong id="home-xp">0 XP</strong><span id="home-xp-next" class="muted">100 XP до следующего уровня</span></div>
         <span id="home-daily" class="sr-only"></span>
       </section>
-      <div class="vilo-quick"><a href="#growth-section"><img class="vilo-art  vilo-rendered" src="/art/gift.webp" alt="" aria-hidden="true" decoding="async"><span>Ежедневный бонус</span></a><a href="#games-section"><svg class="vilo-art " aria-hidden="true"><use href="/vilo-art.svg#orbit"></use></svg><span>Мини-игры</span></a><a href="#achievements-section"><img class="vilo-art vilo-rendered" src="/art/chest.webp" alt=""><span>Мои награды</span></a></div>
+      <div class="vilo-quick"><a href="#growth-section"><img class="vilo-art  vilo-rendered" src="/art/gift.webp" alt="" aria-hidden="true" decoding="async"><span>Ежедневный бонус</span></a><a href="#growth-section"><img class="vilo-art vilo-rendered" src="/art/wheel.webp" alt=""><span>Колесо игр</span></a><a href="#achievements-section"><img class="vilo-art vilo-rendered" src="/art/chest.webp" alt=""><span>Мои награды</span></a></div>
       <section class="section home-recommendations"><div class="section-heading"><div><h2>Задания для тебя</h2></div><a href="#tasks-section">Все задания →</a></div><div id="home-task-list" class="task-list"></div></section>
 <section class="stats-grid" id="stats-section">
         <article class="stat-card"><span class="stat-icon purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.2 6.1L20 10l-5.8 2.1L12 18l-2.2-5.9L4 10l5.8-1.9L12 2Z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg></span><span class="stat-value" id="completed-count">0</span><span class="stat-label">Выполнено заданий</span></article>
@@ -80,8 +80,8 @@
 <div class="section-heading"><h2>Бонусы</h2></div>
 <div class="panel form-panel growth-panel original-daily"><div class="growth-daily"><img class="vilo-art daily-gift vilo-rendered" src="/art/gift.webp" alt="" aria-hidden="true" decoding="async"><div><strong>Ежедневный бонус</strong><p class="form-hint" id="daily-streak">Заходи каждый день и получай XP. Это опыт, не денежное начисление.</p></div><button class="btn btn-primary" id="daily-claim" type="button">Забрать XP</button><div class="vilo-reward-flare" id="reward-flare" aria-hidden="true"></div></div><div id="vilo-week" class="vilo-week" aria-label="Текущая серия входов"></div>
           </div>
-<div class="panel original-feature"><div><h3>Мини-игры</h3><p>Викторина, память и угадай число. Бесплатно, без денежных ставок.</p></div><svg class="vilo-art" aria-hidden="true"><use href="/vilo-art.svg#orbit"></use></svg><a class="btn btn-primary" href="#games-section">Играть →</a></div>
-<div class="panel original-feature original-awards"><div><h3>Достижения</h3><p>Открывай награды за выполненные задания и активность.</p></div><img class="vilo-art vilo-rendered" src="/art/chest.webp" alt=""><a class="btn btn-primary" href="#achievements-section">Мои награды →</a></div>
+<div class="panel original-feature"><div><h3>Колесо игр</h3><p>Выбери случайную бесплатную мини-игру. Без ставок и денежных призов.</p></div><img id="game-wheel-art" class="vilo-art vilo-rendered" src="/art/wheel.webp" alt=""><button type="button" id="spin-game" class="btn btn-primary">Крутить бесплатно →</button><a class="original-all-games" href="#games-section">Все мини-игры</a></div>
+<div class="panel original-feature original-awards"><div><h3>Сундук достижений</h3><p>Открывай награды за выполненные задания и активность.</p></div><img class="vilo-art vilo-rendered" src="/art/chest.webp" alt=""><a class="btn btn-primary" href="#achievements-section">Мои награды →</a></div>
 <div class="panel vilo-rank-hero"><img class="vilo-art vilo-rendered" src="/art/rank.webp" alt=""><div><span class="muted">Твой ранг</span><strong id="growth-level">Bronze · ур. 1</strong><small id="rank-next" class="muted"></small></div></div>
 <div class="panel form-panel growth-panel original-xp"><div class="growth-xp-line"><strong id="growth-xp">0 XP</strong><span id="growth-next"></span></div><div class="growth-progress"><span id="growth-progress-fill"></span></div></div>
 </section>
