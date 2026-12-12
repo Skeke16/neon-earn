@@ -74,3 +74,19 @@
 @media(min-width:450px){.workspace-controls{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
 @media(max-width:350px){.workspace-tabs button{font-size:10px}.workspace-balance,.workspace-support-hero{grid-template-columns:minmax(0,1fr) 72px}.workspace-balance .vilo-art,.workspace-support-hero .vilo-art{width:72px;height:72px}.workspace-balance strong{font-size:27px}}
 @media(prefers-reduced-motion:reduce){.workspace-pane:not(.hidden){animation:none!important}}
+
+/* Advertiser: one action per destination, compact balance on all tabs. */
+#advertiser-page .workspace-balance{grid-template-columns:minmax(0,1fr) 58px!important;min-height:0!important;padding:10px 12px!important;gap:6px!important;margin-bottom:10px!important}
+#advertiser-page .workspace-balance .vilo-art{width:58px!important;height:58px!important;align-self:center}
+#advertiser-page .workspace-balance>div{gap:3px!important}
+#advertiser-page .workspace-balance strong{font-size:27px!important}
+#advertiser-page .workspace-tabs{margin-bottom:12px!important;grid-template-columns:.85fr .85fr 1fr 1.2fr!important}
+#advertiser-page .workspace-tabs button{min-height:42px;font-size:11px!important}
+#advertiser-page .workspace-overview-summary{font-size:12px;color:#c5c6df;margin:0 0 10px}
+#advertiser-page .workspace-payment-warning{font-size:13px;line-height:1.5;padding:12px;border:1px solid #936b40;border-radius:10px;background:#362b23;color:#ffe0ae}
+#advertiser-page .workspace-payment-warning a{color:#8affdf}
+#advertiser-page #ad-payment-instructions.hidden,#advertiser-page #topup-form.hidden,#advertiser-page #ad-payment-unavailable.hidden{display:none!important}
+#advertiser-page #ad-payment-instructions .task-actions{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+#advertiser-page #ad-payment-instructions .task-actions input{min-width:0;font-size:12px!important}
+#advertiser-page #ad-payment-instructions .task-actions button{padding:7px!important;font-size:11px!important}
+@media(max-width:350px){#advertiser-page .workspace-tabs button{font-size:10px!important}}
