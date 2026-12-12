@@ -85,6 +85,13 @@ try {
   await user.waitForFunction(() => document.getElementById('daily-claim').disabled && document.getElementById('daily-claim').textContent === 'Уже получено');
   assert.equal(await user.locator('#vilo-week .is-done').count(),1);
   await capture('02b-xp-claimed');
+  await user.waitForFunction(()=>Array.from(document.querySelectorAll('#growth-section img')).every(img=>img.complete&&img.naturalWidth>0));
+  await user.click('#spin-game');
+  await user.locator('#games-section').waitFor();
+  await user.locator('#game-stage:not(.hidden)').waitFor();
+  await user.click('[data-tab="bonuses"]');
+  await user.locator('#growth-section').waitFor();
+
   assert.match(await user.textContent('#growth-level'), /Bronze/);
   await user.click('#growth-section a[href="#achievements-section"]');
   await user.locator('#achievements-section').waitFor();
@@ -128,6 +135,7 @@ try {
   await user.click('[data-amount="10"]');
   assert.equal(await user.inputValue('#withdraw-amount'),'10');
   await user.locator('#withdraw-form').evaluate(form=>form.reset());
+  await user.waitForFunction(()=>Array.from(document.querySelectorAll('#balance-page img')).every(img=>img.complete&&img.naturalWidth>0));
   await capture('03-wallet');
   await user.click('[data-tab="menu"]');
   await user.locator('#menu-index').waitFor();
