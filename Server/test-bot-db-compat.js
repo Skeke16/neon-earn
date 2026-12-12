@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { dbOne, dbMany, ensureTelegramUser } from './bot.js';
+import { dbOne, dbMany, ensureTelegramUser, acknowledgeMenuCallback } from './bot.js';
 
 const pgCalls = [];
 const postgres = {
@@ -59,3 +59,20 @@ assert.equal(registrationCalls[2].sql, 'UPDATE users SET referred_by=$1 WHERE id
 assert.deepEqual(registrationCalls[2].values, [7, 21]);
 
 console.log('Telegram bot database compatibility and /start registration tests passed.');
+
+ // Telegram callback acknowledgement: never retry expired requests, and never
+ // silently swallow unrelated failures.
+let answers = 0;
+assert.equal(await acknowledgeMenuCallback({ async answerCallbackQuery() { answers++; } }), true);
+assert.equal(answers, 1);
+for (const description of ['Bad Request: query is too old and response timeout expired', 'Bad Request: query ID is invalid']) {
+  const error = Object.assign(new Error(description), { error_code: 400, description });
+  assert.equal(await acknowledgeMenuCallback({ async answerCallbackQuery() { throw error; } }), false);
+}
+const unexpected = Object.assign(new Error('Bad Request: CHAT_ID_INVALID'), { error_code: 400, description: 'CHAT_ID_INVALID' });
+await assert.rejects(acknowledgeMenuCallback({ async answerCallbackQuery() { throw unexpected; } }), error => error === unexpected);
+const networkError = new Error('network unavailable');
+await assert.rejects(acknowledgeMenuCallback({ async answerCallbackQuery() { throw networkError; } }), error => error === networkError);
+const options = { text: 'Private chat only', show_alert: true };
+assert.equal(await acknowledgeMenuCallback({ async answerCallbackQuery(received) { assert.deepEqual(received, options); } }, options), true);
+console.log('Telegram menu callback acknowledgement tests passed.');
