@@ -279,7 +279,7 @@ try {
     await user.fill('#proof-text', approved ? 'Исправленный комментарий' : 'Первый вариант');
     await user.click('#proof-form [type=submit]');
     await user.locator('#tasks-list .pending').waitFor();
-    await admin.click('#reload');
+    await admin.click('#admin-refresh');
     await admin.click('[data-sub][data-ok="' + approved + '"]');
     const status = approved ? 'approved' : 'rejected';
     await admin.locator('#submissions .' + status).waitFor();
