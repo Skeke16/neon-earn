@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { dbOne, dbMany, ensureTelegramUser, acknowledgeMenuCallback, BOT_BRAND, PUBLIC_COMMANDS, dashboardKeyboard, renderBotAvatar, configureBotIdentity } from './bot.js';
+import { dbOne, dbMany, ensureTelegramUser, acknowledgeMenuCallback, BOT_BRAND, PUBLIC_COMMANDS, dashboardKeyboard, renderBotAvatar, configureBotIdentity, welcomeText, helpText } from './bot.js';
 
 const pgCalls = [];
 const postgres = {
@@ -105,3 +105,13 @@ description='previous';
 await assert.rejects(configureBotIdentity(fakeApi,async()=>{throw Error('upload failed')}),/upload failed/);
 assert.equal(description,'previous','failed avatar must leave branding marker unset');
 console.log('EARNVILO bot branding, menu, JPEG avatar and safe retry tests passed.');
+
+assert.match(welcomeText('Женя'),/Привет, Женя!/);
+assert.match(welcomeText('A\nB'),/Привет, A B!/);
+assert.ok(welcomeText('X'.repeat(200)).length<1024);
+assert.match(helpText(),/от \$5/);
+assert.match(helpText(),/15%/);
+assert.match(helpText(),/XP не является деньгами/);
+assert.ok(!helpText().includes('/admin'));
+assert.ok(helpText(true).includes('/admin'));
+console.log('Personalized welcome and consistent help text passed.');
