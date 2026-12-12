@@ -3,45 +3,52 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#08090d" />
-  <meta name="description" content="NEON EARN — задания и вознаграждения" />
-  <link rel="icon" type="image/svg+xml" href="/neon-earn-avatar.svg" />
-  <link rel="apple-touch-icon" href="/neon-earn-avatar.svg" />
-  <title>NEON EARN</title>
+  <meta name="theme-color" content="#090C12" />
+  <meta name="description" content="EARNVILO — задания и вознаграждения" />
+  <link rel="icon" type="image/svg+xml" href="/earnvilo-logo.svg" />
+  <link rel="apple-touch-icon" href="/earnvilo-logo.svg" />
+  <title>EARNVILO</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/premium.css?v=4" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/app.js?v=3"></script>
+  <script defer src="/app.js?v=7"></script>
   <script defer src="/games.js?v=1"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
   <main class="shell">
     <header class="topbar">
-      <a class="brand" href="#home" aria-label="NEON EARN"><span class="brand-mark">N</span><span>NEON<span class="brand-light">EARN</span></span></a>
+      <a class="brand" href="#home" aria-label="EARNVILO"><svg class="vilo-art brand-mark" aria-hidden="true"><use href="/vilo-art.svg#logo"></use></svg><span>EARN<span class="brand-light">VILO</span></span></a>
       <div class="profile-chip"><span class="avatar" id="avatar">N</span><span id="user-name">Гость</span></div><a id="admin-entry" class="btn btn-secondary hidden" href="/admin">Администратор</a>
     </header>
 
-    <section id="loading" class="state-card"><div class="spinner"></div><p>Подключаем NEON EARN…</p></section>
-    <section id="browser-notice" class="state-card hidden"><div class="notice-icon">↗</div><h2>Открой приложение в Telegram</h2><p>Для безопасного входа NEON EARN использует подтверждение Telegram. Перейди в бота и нажми кнопку запуска приложения.</p></section>
+    <section id="loading" class="state-card"><div class="spinner"></div><p>Подключаем EARNVILO…</p></section>
+    <section id="browser-notice" class="state-card hidden"><div class="notice-icon">↗</div><h2>Открой приложение в Telegram</h2><p>Для безопасного входа EARNVILO использует подтверждение Telegram. Перейди в бота и нажми кнопку запуска приложения.</p></section>
     <section id="error-state" class="state-card hidden"><div class="notice-icon">!</div><h2>Не удалось загрузить данные</h2><p id="error-message">Проверь подключение и попробуй ещё раз.</p><button class="btn btn-primary" id="retry-btn">Повторить</button></section>
 
     <div id="app-content" class="hidden">
       <section class="tab-page" id="home-page">
-        <div class="welcome-panel"><span class="eyebrow"><span class="live-dot"></span> ЛИЧНЫЙ КАБИНЕТ</span><h1>Добро пожаловать в NEON EARN</h1><p>Выполняй задания, отслеживай прогресс и получай вознаграждения.</p></div>
+        <div class="welcome-panel vilo-greeting"><img class="vilo-art greeting-fox vilo-rendered" src="/art/fox.webp" alt="" aria-hidden="true" decoding="async"><span class="eyebrow"><span class="live-dot"></span> ТВОИ УСИЛИЯ. ТВОЯ НАГРАДА.</span><h1 id="home-greeting">Твой день, твои возможности</h1><p>Каждое действие имеет ценность.</p></div>
 
 <section class="hero" id="balance-summary">
-                <div class="balance-brand" aria-label="NEON EARN"><span class="balance-brand-neon">NEON</span><span class="balance-brand-earn">EARN</span><span class="balance-brand-tagline">ЗАРАБАТЫВАЙ В ЦИФРОВОМ МИРЕ</span></div>
-                <div class="hero-orbit"></div><div class="eyebrow"><span class="live-dot"></span> ЛИЧНЫЙ КАБИНЕТ</div>
+                
+                <img class="vilo-art balance-crystal vilo-rendered" src="/art/crystal.webp" alt="" aria-hidden="true" decoding="async"><div class="hero-orbit"></div><div class="eyebrow"><span class="live-dot"></span> ЛИЧНЫЙ КАБИНЕТ</div>
                 <p class="muted hero-label">Доступный баланс</p>
                 <div class="balance-line"><span class="currency">$</span><strong id="balance">0.00</strong></div>
-                <div class="hero-bottom"><span class="balance-caption">Твой прогресс начинается здесь</span><button class="icon-button" id="refresh-btn" aria-label="Обновить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"/></svg></button></div>
+                <div class="hero-bottom"><span class="balance-caption">Доступно к выводу · USD</span><button class="icon-button" id="refresh-btn" aria-label="Обновить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"/></svg></button></div>
+                <div class="home-actions"><a class="btn btn-primary" href="#withdraw-section">Вывести средства</a><a class="btn btn-secondary" href="#history-section">История</a></div>
               </section>
-
-
-
+      <section class="panel home-progress">
+        <svg class="vilo-art rank-art" aria-hidden="true"><use href="/vilo-art.svg#badge"></use></svg><div class="home-progress-head"><span class="eyebrow">ТВОЙ ПРОГРЕСС</span><span class="min-pill" id="home-rank">Уровень 1</span></div>
+        <div class="home-progress-head"><strong id="home-xp">0 XP</strong><span id="home-xp-next" class="muted">100 XP до следующего уровня</span></div>
+        <div class="growth-progress" role="progressbar" id="home-progress" aria-label="Прогресс уровня" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="home-progress-fill"></span></div>
+        <a class="home-bonus-link" href="#growth-section"><span>✦ Ежедневный бонус XP</span><strong id="home-daily">Открыть →</strong></a>
+      </section>
+      <div class="vilo-quick"><a href="#growth-section"><img class="vilo-art  vilo-rendered" src="/art/gift.webp" alt="" aria-hidden="true" decoding="async"><span>Ежедневный бонус</span></a><a href="#games-section"><svg class="vilo-art " aria-hidden="true"><use href="/vilo-art.svg#orbit"></use></svg><span>Мини-игры</span></a><a href="#referral-section"><img class="vilo-art  vilo-rendered" src="/art/crystal.webp" alt="" aria-hidden="true" decoding="async"><span>Пригласить друзей</span></a></div>
+      <section class="section home-recommendations"><div class="section-heading"><div><span class="eyebrow">ВОЗМОЖНОСТИ</span><h2>Задания для тебя</h2></div><a href="#tasks-section">Все задания →</a></div><div id="home-task-list" class="task-list"></div></section>
 <section class="stats-grid" id="stats-section">
         <article class="stat-card"><span class="stat-icon purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.2 6.1L20 10l-5.8 2.1L12 18l-2.2-5.9L4 10l5.8-1.9L12 2Z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg></span><span class="stat-value" id="completed-count">0</span><span class="stat-label">Выполнено заданий</span></article>
         <article class="stat-card"><span class="stat-icon green"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></span><span class="stat-value" id="pending-count">0</span><span class="stat-label">Заявки на проверке</span></article>
@@ -49,8 +56,8 @@
       </section>
 
       <section class="tab-page hidden" id="menu-page">
-<div class="menu-intro"><span class="eyebrow">NEON EARN</span><h1>Меню</h1><p>Все возможности платформы в одном месте.</p></div>
-<div id="menu-index" class="menu-index">
+<div class="menu-intro"><span class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</span><h1>Профиль</h1><p>Управляй аккаунтом и отслеживай свой прогресс.</p></div>
+<div id="menu-index" class="menu-index"><div class="panel vilo-profile"><img class="vilo-art  vilo-rendered" src="/art/fox.webp" alt="" aria-hidden="true" decoding="async"><strong id="profile-display-name">Пользователь</strong><span id="profile-display-level">Уровень 1</span><div class="vilo-profile-progress"><div><span>Твой опыт</span><strong id="profile-xp">0 XP</strong></div><div class="growth-progress" id="profile-progress" role="progressbar" aria-label="Опыт до следующего уровня" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="profile-progress-fill"></span></div></div><div class="vilo-profile-shortcuts"><a href="#withdraw-section">Кошелёк</a><a href="#referral-section">Друзья</a><a href="#growth-section">Награды</a></div></div><a class="menu-tile" href="#support"><span class="menu-tile-icon">?</span><span><strong>Поддержка</strong><small>Помощь и ответы на вопросы</small></span><b>›</b></a>
   <button class="menu-tile" data-open-menu="tasks-page"><span class="menu-tile-icon">⚡</span><span><strong>Задания</strong><small>Выполняй задания и получай награды</small></span><b>›</b></button>
   <button class="menu-tile" data-open-menu="balance-page"><span class="menu-tile-icon">💳</span><span><strong>Вывод средств</strong><small>Создать заявку на выплату</small></span><b>›</b></button>
   <button class="menu-tile" data-open-menu="advertiser-page"><span class="menu-tile-icon">📢</span><span><strong>Рекламодателям</strong><small>Пополнение, кампании и аналитика</small></span><b>›</b></button>
@@ -63,31 +70,31 @@
 <section class="section menu-subpage" id="referral-section">
         <div class="section-heading"><div><span class="eyebrow">ПРИГЛАШАЙ ДРУЗЕЙ</span><h2>Реферальная программа</h2></div><span class="min-pill">3%</span></div>
         <div class="panel form-panel">
-          <p>🤝 Приглашай друзей в NEON EARN и получай ещё больше бонусов за их активность!</p>
+          <div class="vilo-referral-hero"><svg class="vilo-art" aria-hidden="true"><use href="/vilo-art.svg#orbit"></use></svg><div><h3>Вместе — больше</h3><p>Приглашай друзей в EARNVILO. Получай бонус только по действующим условиям программы.</p></div></div>
           <label for="referral-link">Твоя ссылка-приглашение</label>
           <div class="copy-row"><input id="referral-link" type="text" readonly value="Загрузка ссылки…"><button class="btn btn-secondary" id="copy-referral-link" type="button">Копировать</button></div>
           <div class="stats-grid"><article class="stat-card"><span class="stat-value" id="referral-count">0</span><span class="stat-label">Приглашено</span></article><article class="stat-card"><span class="stat-value" id="referral-earned">$0.00</span><span class="stat-label">Заработано с рефералов</span></article></div>
-          <p class="form-hint">Бонус начисляется автоматически только после ручной проверки депозита администратором. За ожидающие и отклонённые заявки начислений нет.</p>
+          <button type="button" class="btn btn-primary full" id="share-referral" disabled>Поделиться приглашением ↗</button><p class="form-hint">Бонус 3% начисляется только после ручной проверки соответствующего депозита администратором. За ожидающие и отклонённые заявки начислений нет.</p><div class="vilo-referral-team"><div class="section-heading"><h2>Моя команда</h2><span id="referral-active-count" class="min-pill">0 активных</span></div><div id="referral-team-list" class="growth-list"></div></div>
         </div>
       </section>
 <section class="section menu-subpage" id="growth-section">
-          <div class="section-heading"><div><span class="eyebrow">ТВОЙ ПРОГРЕСС</span><h2>Уровень и опыт</h2></div><span class="min-pill" id="growth-level">Новичок · ур. 1</span></div>
+          <div class="section-heading"><div><span class="eyebrow">ТВОЙ ПРОГРЕСС</span><h2>Награды и прогресс</h2></div></div><div class="panel vilo-rank-hero"><svg class="vilo-art" aria-hidden="true"><use href="/vilo-art.svg#badge"></use></svg><div><span class="muted">Твой ранг</span><strong id="growth-level">Bronze · ур. 1</strong><small id="rank-next" class="muted">Следующий ранг: Silver</small></div></div>
           <div class="panel form-panel growth-panel">
             <div class="growth-xp-line"><strong id="growth-xp">0 XP</strong><span id="growth-next">Ещё 100 XP до уровня 2</span></div>
             <div class="growth-progress"><span id="growth-progress-fill"></span></div>
-            <div class="growth-daily"><div><strong>🎁 Ежедневный бонус</strong><p class="form-hint" id="daily-streak">Заходи каждый день и получай XP. Это опыт, не денежное начисление.</p></div><button class="btn btn-primary" id="daily-claim" type="button">Забрать XP</button></div>
+            <div class="growth-daily"><img class="vilo-art daily-gift vilo-rendered" src="/art/gift.webp" alt="" aria-hidden="true" decoding="async"><div><strong>Ежедневный бонус</strong><p class="form-hint" id="daily-streak">Заходи каждый день и получай XP. Это опыт, не денежное начисление.</p></div><button class="btn btn-primary" id="daily-claim" type="button">Забрать XP</button><div class="vilo-reward-flare" id="reward-flare" aria-hidden="true"></div></div><div id="vilo-week" class="vilo-week" aria-label="Текущая серия входов"></div>
           </div>
-          <div class="section-heading"><div><span class="eyebrow">ЦЕЛИ</span><h2>Достижения</h2></div></div>
+          <div class="section-heading"><div><span class="eyebrow">ЦЕЛИ</span><h2>Достижения</h2></div><span class="min-pill" id="achievement-count">0 / 0</span></div><div class="vilo-types achievement-filters" id="achievement-filters" aria-label="Фильтр достижений"><button type="button" data-achievement="all" aria-pressed="true">Все</button><button type="button" data-achievement="unlocked" aria-pressed="false">Полученные</button><button type="button" data-achievement="locked" aria-pressed="false">В процессе</button></div>
           <div id="achievement-list" class="task-list"></div>
-          <div class="section-heading"><div><span class="eyebrow">СООБЩЕСТВО</span><h2>Топ игроков</h2></div></div>
-          <div id="leaderboard-list" class="panel growth-list"></div>
+          <div class="section-heading"><div><span class="eyebrow">СООБЩЕСТВО</span><h2>Рейтинг участников</h2></div></div>
+          <p class="form-hint">Топ-10 за всё время по накопленному опыту XP, а не по денежному балансу.</p><div id="leaderboard-list" class="panel growth-list"></div>
           <div class="section-heading"><div><span class="eyebrow">ТВОЯ КОМАНДА</span><h2>Активность приглашённых</h2></div></div>
           <div id="referral-activity" class="panel growth-list"></div>
         </section>
 <section class="menu-group menu-subpage" id="tasks-page">
       <section class="section" id="tasks-section">
         <div class="section-heading"><div><span class="eyebrow">ЗАРАБАТЫВАЙ</span><h2>Доступные задания</h2></div><span class="count-pill" id="task-count">0</span></div>
-        <div id="tasks-list" class="task-list"></div>
+        <div class="task-filters"><label>Статус<select id="task-filter"><option value="all">Все задания</option><option value="available">Доступные</option><option value="pending">На проверке</option><option value="approved">Выполненные</option></select></label><label>Сортировка<select id="task-sort"><option value="new">Сначала новые</option><option value="reward">По вознаграждению</option></select></label></div><label class="task-search"><span>Поиск заданий</span><input id="task-search" type="search" placeholder="Название или описание" autocomplete="off"></label><div id="task-types" class="vilo-types" aria-label="Тип задания"><button type="button" data-type="all" aria-pressed="true">Все</button><button type="button" data-type="subscribe" aria-pressed="false">Подписки</button><button type="button" data-type="like" aria-pressed="false">Лайки</button><button type="button" data-type="comment" aria-pressed="false">Комментарии</button><button type="button" data-type="repost" aria-pressed="false">Репосты</button><button type="button" data-type="other" aria-pressed="false">Другие</button></div><div id="tasks-list" class="task-list"></div>
       </section>
 
       </section>
@@ -97,11 +104,11 @@
 
       <section class="section" id="withdraw-section">
         <div class="section-heading"><div><span class="eyebrow">ВЫВОД СРЕДСТВ</span><h2>Получить выплату</h2></div><span class="min-pill">от $5</span></div>
-        <form id="withdraw-form" class="panel form-panel">
+        <div class="panel wallet-progress"><svg class="vilo-art wallet-art" aria-hidden="true"><use href="/vilo-art.svg#wallet"></use></svg><div class="home-progress-head"><span class="muted">Доступный баланс</span><strong id="wallet-available">$0.00</strong></div><div class="growth-progress" id="wallet-progress" role="progressbar" aria-label="Прогресс до минимальной суммы вывода" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="wallet-progress-fill"></span></div><p id="wallet-next" class="form-hint"></p><a href="#history-section">История операций →</a></div><form id="withdraw-form" class="panel form-panel">
           <label for="withdraw-amount">Сумма, USD</label><input id="withdraw-amount" name="amount" type="number" min="5" max="10000" step="0.01" placeholder="Например, 5.00" required />
           <label for="withdraw-method">Способ выплаты</label><select id="withdraw-method" name="method" required><option value="">Выбери способ</option><option>USDT (TRC20)</option><option>Криптокошелёк</option><option>Банковская карта</option><option>Другой способ</option></select>
           <label for="withdraw-details">Реквизиты</label><textarea id="withdraw-details" name="details" rows="3" maxlength="500" placeholder="Укажи адрес кошелька или необходимые реквизиты" required></textarea>
-          <p class="form-hint">Комиссия NEON EARN — 10%. Например, при запросе $50 комиссия составит $5, к выплате — $45 (до возможной комиссии платёжной сети). Заявка проверяется администратором вручную.</p>
+          <p class="form-hint">Комиссия EARNVILO — 10%. Например, при запросе $50 комиссия составит $5, к выплате — $45 (до возможной комиссии платёжной сети). Заявка проверяется администратором вручную.</p>
           <button class="btn btn-primary full" type="submit">Отправить заявку <span>→</span></button>
         </form>
       </section>
@@ -122,7 +129,7 @@
           <div id="topup-history" class="task-list"></div>
         </section>
         <section class="section"><div class="section-heading"><div><span class="eyebrow">НОВАЯ РЕКЛАМА</span><h2>Создать задание</h2></div></div>
-          <form id="campaign-form" class="panel form-panel"><label for="campaign-title">Название</label><input id="campaign-title" required minlength="3" placeholder="Например, Подпишись на канал"><label for="campaign-type">Тип задания</label><select id="campaign-type"><option value="subscribe">Подписаться</option><option value="like">Поставить лайк</option><option value="repost">Сделать репост</option><option value="comment">Оставить комментарий</option><option value="other">Другое действие</option></select><label for="campaign-description">Что должен сделать исполнитель</label><textarea id="campaign-description" rows="3" required minlength="5" placeholder="Подробные условия выполнения"></textarea><label for="campaign-url">Ссылка на канал или публикацию</label><input id="campaign-url" type="url" placeholder="https://..."><label for="campaign-reward">Оплата за одно выполнение, USD</label><input id="campaign-reward" type="number" min="0.01" max="1000" step="0.01" required value="0.10"><label for="campaign-quantity">Количество выполнений</label><input id="campaign-quantity" type="number" min="1" max="100000" step="1" required value="100"><p class="form-hint" id="campaign-total">Бюджет заданий: $10.00 · комиссия 15%: $1.50 · всего: $11.50</p><p class="form-hint">Комиссия NEON EARN — 15% сверху бюджета заданий. Средства резервируются сразу. Кампания публикуется только после модерации. Оплата исполнителям — после проверки подтверждений.</p><button class="btn btn-primary full">Отправить на модерацию</button></form>
+          <form id="campaign-form" class="panel form-panel"><label for="campaign-title">Название</label><input id="campaign-title" required minlength="3" placeholder="Например, Подпишись на канал"><label for="campaign-type">Тип задания</label><select id="campaign-type"><option value="subscribe">Подписаться</option><option value="like">Поставить лайк</option><option value="repost">Сделать репост</option><option value="comment">Оставить комментарий</option><option value="other">Другое действие</option></select><label for="campaign-description">Что должен сделать исполнитель</label><textarea id="campaign-description" rows="3" required minlength="5" placeholder="Подробные условия выполнения"></textarea><label for="campaign-url">Ссылка на канал или публикацию</label><input id="campaign-url" type="url" placeholder="https://..."><label for="campaign-reward">Оплата за одно выполнение, USD</label><input id="campaign-reward" type="number" min="0.01" max="1000" step="0.01" required value="0.10"><label for="campaign-quantity">Количество выполнений</label><input id="campaign-quantity" type="number" min="1" max="100000" step="1" required value="100"><p class="form-hint" id="campaign-total">Бюджет заданий: $10.00 · комиссия 15%: $1.50 · всего: $11.50</p><p class="form-hint">Комиссия EARNVILO — 15% сверху бюджета заданий. Средства резервируются сразу. Кампания публикуется только после модерации. Оплата исполнителям — после проверки подтверждений.</p><button class="btn btn-primary full">Отправить на модерацию</button></form>
           <div id="campaign-history" class="task-list"></div>
           <section class="section"><div class="section-heading"><div><span class="eyebrow">АНАЛИТИКА</span><h2>Эффективность рекламы</h2></div></div><div id="advertiser-analytics" class="panel growth-list"><p class="empty">Загрузка статистики…</p></div></section>
         </section>
@@ -159,14 +166,16 @@
           <div id="support-history" class="task-list"><p class="empty">Загрузка обращений…</p></div>
         </section>
       </section>
-      <footer>NEON EARN <span>•</span> Работает внутри Telegram</footer>
+      <footer>EARNVILO <span>•</span> Работает внутри Telegram</footer>
     </div>
   </main>
 
   <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Основная навигация">
     <a href="#home" class="nav-item active" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z"/></svg><span>Главная</span></a>
-    <a href="#menu" class="nav-item" data-tab="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Меню</span></a>
-    <a href="#support" class="nav-item" data-tab="support"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2"/><path d="M4 13h3v6H6a2 2 0 0 1-2-2v-4ZM20 13h-3v6h1a2 2 0 0 0 2-2v-4ZM17 19c-1 2-3 2-5 2"/></svg><span>Поддержка</span></a>
+    <a href="#tasks-section" class="nav-item" data-tab="tasks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 2 2 3-4M11 6h9M4 12l2 2 3-4M11 12h9M4 18l2 2 3-4M11 18h9"/></svg><span>Задания</span></a>
+    <a href="#growth-section" class="nav-item vilo-center" data-tab="bonuses"><span class="vilo-orb"><svg class="vilo-art " aria-hidden="true"><use href="/vilo-art.svg#logo"></use></svg></span><span>Бонусы</span></a>
+    <a href="#withdraw-section" class="nav-item" data-tab="wallet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8V5H5a2 2 0 0 0 0 4h16v11H5a2 2 0 0 1-2-2V7M21 12h-6v5h6"/></svg><span>Кошелёк</span></a>
+    <a href="#menu" class="nav-item" data-tab="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3"/></svg><span>Профиль</span></a>
   </nav>
 
   <dialog id="proof-dialog" class="dialog"><form id="proof-form" method="dialog"><button type="button" class="dialog-close" id="close-dialog">×</button><span class="eyebrow">ПОДТВЕРЖДЕНИЕ</span><h2 id="proof-title">Выполнение задания</h2><p id="proof-description" class="muted"></p><label for="proof-text">Что ты сделал?</label><textarea id="proof-text" rows="4" minlength="4" maxlength="1000" placeholder="Опиши выполнение задания или добавь ссылку на подтверждение" required></textarea><p class="form-hint">Подтверждение проверит администратор. Не отправляй пароли и секретные данные.</p>

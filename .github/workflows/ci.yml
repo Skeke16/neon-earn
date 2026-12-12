@@ -120,14 +120,24 @@ jobs:
             exit 1
           fi
           grep -q '"ok":true' /tmp/neon-earn-health.json
-          curl --silent --show-error --fail http://127.0.0.1:3100/ | grep -q 'NEON EARN'
+          curl --silent --show-error --fail http://127.0.0.1:3100/ | grep -q 'EARNVILO'
           curl --silent --show-error --fail -H 'x-demo-user: local-preview' http://127.0.0.1:3100/api/me | grep -q '"firstName":"Demo"'
           curl --silent --show-error --fail -H 'x-demo-user: local-preview' http://127.0.0.1:3100/api/tasks > /tmp/neon-earn-tasks.json
           node -e "const fs=require('node:fs'); if (!Array.isArray(JSON.parse(fs.readFileSync('/tmp/neon-earn-tasks.json','utf8')))) process.exit(1)"
           curl --silent --show-error --fail http://127.0.0.1:3100/admin | grep -q 'Панель администратора'
       - name: Test Mini App task submission and moderation in Chrome
         working-directory: Server
+        env:
+          UI_SCREENSHOTS_DIR: /tmp/earnvilo-screenshots
         run: npm run test:ui
+      - name: Upload real Mini App screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: earnvilo-browser-screenshots
+          path: /tmp/earnvilo-screenshots
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Install Vite client dependencies
         working-directory: client
         run: npm install --no-audit --no-fund

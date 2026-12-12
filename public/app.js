@@ -22,10 +22,33 @@ async function api(path, options = {}) {
 }
 function setVisible(id, visible) { $(id).classList.toggle('hidden', !visible); }
 
+function taskIcon(type) {
+  const symbols = {subscribe:'➤',like:'♥',repost:'↗',comment:'★',other:'✦'};
+  const safeType = Object.hasOwn(symbols, type) ? type : 'other';
+  return '<span class="task-type-icon '+safeType+'" aria-hidden="true">'+symbols[safeType]+'</span>';
+}
+function animateBalance(value) {
+  const el = $('balance'), target = Number(value) || 0;
+  const from = Number(el.textContent) || 0;
+  cancelAnimationFrame(animateBalance.frame || 0);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || from === target) { el.textContent=money(target); return; }
+  const start=performance.now();
+  const tick=now=>{const t=Math.min(1,(now-start)/450);el.textContent=money(from+(target-from)*(1-Math.pow(1-t,3)));if(t<1)animateBalance.frame=requestAnimationFrame(tick);};
+  animateBalance.frame=requestAnimationFrame(tick);
+}
 function renderTasks() {
-  $('task-count').textContent = state.tasks.length;
-  if (!state.tasks.length) { $('tasks-list').innerHTML = '<div class="panel empty">Сейчас активных заданий нет. Загляни позже.</div>'; return; }
-  $('tasks-list').innerHTML = state.tasks.map(task => {
+  const filter = $('task-filter').value;
+  const category = $('task-types').querySelector('[aria-pressed="true"]')?.dataset.type || 'all';
+  const query = $('task-search').value.trim().toLocaleLowerCase();
+  const visibleTasks = state.tasks.filter(task =>
+    (filter === 'all' || (filter === 'available' ? ['available','rejected'].includes(task.user_status) : task.user_status === filter)) &&
+    (category === 'all' || (task.task_type || 'other') === category) &&
+    (!query || (String(task.title || '') + ' ' + String(task.description || '')).toLocaleLowerCase().includes(query))
+  );
+  if ($('task-sort').value === 'reward') visibleTasks.sort((a,b) => Number(b.reward) - Number(a.reward));
+  $('task-count').textContent = visibleTasks.length;
+  if (!visibleTasks.length) { $('tasks-list').innerHTML = '<div class="panel empty">'+(state.tasks.length ? 'По выбранным фильтрам заданий нет.' : 'Сейчас активных заданий нет. Загляни позже.')+'</div>'; return; }
+  $('tasks-list').innerHTML = visibleTasks.map(task => {
     const status = task.user_status;
     const statusText = status === 'approved' ? 'Выполнено' : status === 'pending' ? 'На проверке' : status === 'rejected' ? 'Отклонено — можно отправить снова' : 'Доступно';
     const action = status === 'pending' || status === 'approved'
@@ -36,7 +59,7 @@ function renderTasks() {
     const safeUrl = safeHttpUrl(task.url);
     const link = safeUrl && new URL(safeUrl).hostname !== 'example.com'
       ? '<a class="btn btn-secondary" href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">Открыть задание ↗</a>' : '';
-    return '<article class="task-card"><div class="task-top"><div><h3>' + escapeHtml(task.title) + '</h3><p>' + escapeHtml(task.description) + '</p></div><div class="reward">+$' + money(task.reward) + '</div></div><div class="task-actions"><span class="task-status ' + escapeHtml(status) + '">' + statusText + '</span><div style="display:flex;gap:7px">' + link + action + '</div></div></article>';
+    return '<article class="task-card"><div class="task-top"><div class="task-title-wrap">' + taskIcon(task.task_type) + '<div><h3>' + escapeHtml(task.title) + '</h3><p>' + escapeHtml(task.description) + '</p></div></div><div class="reward">+$' + money(task.reward) + '</div></div><div class="task-actions"><span class="task-status ' + escapeHtml(status) + '">' + statusText + '</span><div style="display:flex;gap:7px">' + link + action + '</div></div></article>';
   }).join('');
   document.querySelectorAll('[data-submit]').forEach(btn => btn.addEventListener('click', () => openProof(btn.dataset.submit)));
   document.querySelectorAll('[data-check]').forEach(btn => btn.addEventListener('click', async () => {
@@ -50,6 +73,51 @@ function renderTasks() {
   }));
 }
 
+function rankName(level) {
+  return level >= 30 ? 'Legend' : level >= 20 ? 'Diamond' : level >= 10 ? 'Platinum' : level >= 5 ? 'Gold' : level >= 3 ? 'Silver' : 'Bronze';
+}
+function activeStreak(daily) {
+  if (daily.claimedToday) return Math.max(0, Number(daily.streak) || 0);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
+  const yesterday = new Date(Date.UTC(Number(parts.year), Number(parts.month)-1, Number(parts.day)-1)).toISOString().slice(0,10);
+  return daily.lastClaim === yesterday ? Math.max(0, Number(daily.streak)||0) : 0;
+}
+function renderDashboard() {
+  const g = state.growth, me = state.user;
+  if (!g || !me) return;
+  $('home-greeting').textContent = 'Привет, ' + (me.firstName || me.username || 'друг') + '!';
+  const rank = rankName(g.level);
+  $('home-rank').textContent = rank + ' · ур. ' + g.level;
+  $('profile-display-name').textContent = me.firstName || me.username || 'Пользователь';
+  $('profile-display-level').textContent = rank + ' · уровень ' + g.level;
+  $('profile-xp').textContent = g.xp + ' XP';
+  $('profile-progress-fill').style.width = Math.max(0,Math.min(100,Number(g.levelProgress)||0))+'%';
+  $('profile-progress').setAttribute('aria-valuenow',Math.max(0,Math.min(100,Number(g.levelProgress)||0)));
+  $('home-xp').textContent = g.xp + ' XP';
+  $('home-xp-next').textContent = 'Ещё ' + g.xpToNext + ' XP';
+  const progress = Math.max(0, Math.min(100, Number(g.levelProgress) || 0));
+  $('home-progress-fill').style.width = progress + '%';
+  $('home-progress').setAttribute('aria-valuenow', progress);
+  $('home-daily').textContent = g.daily.claimedToday ? 'Получен сегодня' : 'Доступен →';
+  const available = Math.max(0, Number(me.balance) || 0);
+  const walletProgress = Math.min(100, available / 5 * 100);
+  $('wallet-available').textContent = '$' + money(available);
+  $('wallet-progress-fill').style.width = walletProgress + '%';
+  $('wallet-progress').setAttribute('aria-valuenow', walletProgress);
+  $('wallet-next').textContent = available >= 5 ? 'Минимальная сумма набрана. Выплаты проверяются вручную.' : 'До минимальной суммы вывода осталось $' + money(5 - available);
+  const recommended = state.tasks.filter(t => ['available','rejected'].includes(t.user_status)).slice(0,3);
+  const types = {subscribe:'Подписка',like:'Лайк',repost:'Репост',comment:'Комментарий',other:'Задание'};
+  $('home-task-list').innerHTML = recommended.length ? recommended.map(t => '<a class="panel recommended-task" href="#tasks-section"><div class="task-title-wrap">' + taskIcon(t.task_type) + '<div><small>' + escapeHtml(types[t.task_type] || 'Задание') + '</small><strong>' + escapeHtml(t.title) + '</strong></div></div><span class="reward">+$' + money(t.reward) + ' →</span></a>').join('') : '<p class="panel empty">Нет новых доступных заданий.</p>';
+}
+$('task-filter').addEventListener('change', renderTasks);
+$('task-sort').addEventListener('change', renderTasks);
+$('task-search').addEventListener('input', renderTasks);
+$('task-types').addEventListener('click', event => {
+  const button = event.target.closest('button[data-type]');
+  if (!button) return;
+  $('task-types').querySelectorAll('button').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+  renderTasks();
+});
 function renderSupport() {
   const labels = { open:'Ожидает ответа', answered:'Есть ответ' };
   $('support-history').innerHTML = state.support.length ? state.support.map(x =>
@@ -57,26 +125,68 @@ function renderSupport() {
     (x.adminReply ? '<div class="panel"><strong>Ответ поддержки</strong><p>' + escapeHtml(x.adminReply) + '</p></div>' : '') + '</article>'
   ).join('') : '<p class="empty">Ты ещё не отправлял обращения.</p>';
 }
+function achievementArt(key) {
+  const glyphs = {
+    first_task:'<path d="m22 39 10 10 20-23"/>',
+    tasks_10:'<path d="m35 15 5 15 16 1-13 10 4 15-12-9-13 9 5-15-13-10 16-1Z"/>',
+    tasks_50:'<path d="m39 14-18 26h13l-3 17 20-28H38z"/>',
+    referral_1:'<circle cx="35" cy="25" r="8"/><path d="M20 50c0-17 30-17 30 0M51 23v12m-6-6h12"/>',
+    referral_5:'<circle cx="35" cy="25" r="7"/><circle cx="19" cy="32" r="5"/><circle cx="51" cy="32" r="5"/><path d="M23 50c0-13 24-13 24 0M8 50c0-10 10-13 16-8m22 0c6-5 16-2 16 8"/>',
+    streak_7:'<path d="M36 14c-7 13 3 16 1 24 5-3 7-8 7-12 13 15 11 29-9 29-18 0-21-16-7-29-2 9 4 9 8-12Z"/>'
+  };
+  const shape = Object.hasOwn(glyphs,key) ? glyphs[key] : glyphs.tasks_10;
+  return '<svg viewBox="0 0 70 70" class="achievement-emblem" aria-hidden="true"><path class="emblem-shell" d="M35 3 63 19 63 51 35 67 7 51 7 19Z"/><path class="emblem-inner" d="M35 9 57 22 57 48 35 61 13 48 13 22Z"/><g class="emblem-symbol">'+shape+'</g></svg>';
+}
+function renderAchievements() {
+  const items = state.growth?.achievements || [];
+  const selected = $('achievement-filters').querySelector('[aria-pressed="true"]')?.dataset.achievement || 'all';
+  const count = items.filter(a=>a.unlocked).length;
+  $('achievement-count').textContent = count + ' / ' + items.length;
+  const visible = items.filter(a=>selected==='all'||(selected==='unlocked'?a.unlocked:!a.unlocked));
+  $('achievement-list').innerHTML = visible.length ? visible.map(a=>
+    '<article class="achievement-card '+(a.unlocked?'unlocked':'locked')+'">'+achievementArt(a.key)+'<h3>'+escapeHtml(a.title)+'</h3><p>'+escapeHtml(a.description)+'</p><span class="achievement-xp">+'+Number(a.xp||0)+' XP</span><span class="achievement-state">'+(a.unlocked?'Получено':'Не открыто')+'</span></article>'
+  ).join('') : '<p class="panel empty">В этой категории пока нет достижений.</p>';
+}
+$('achievement-filters').addEventListener('click', event=>{
+  const b=event.target.closest('button[data-achievement]');
+  if(!b)return;
+  $('achievement-filters').querySelectorAll('button').forEach(item=>item.setAttribute('aria-pressed',String(item===b)));
+  renderAchievements();
+});
 function renderGrowth() {
   const g = state.growth;
   if (!g) return;
-  $('growth-level').textContent = g.levelName + ' · ур. ' + g.level;
+  $('growth-level').textContent = rankName(g.level) + ' · ур. ' + g.level;
+  const nextRank = [[3,'Silver'],[5,'Gold'],[10,'Platinum'],[20,'Diamond'],[30,'Legend']].find(([level])=>level>g.level);
+  $('rank-next').textContent = nextRank ? 'Следующий ранг: '+nextRank[1]+' · ур. '+nextRank[0] : 'Высший ранг достигнут';
   $('growth-xp').textContent = g.xp + ' XP';
   $('growth-next').textContent = 'Ещё ' + g.xpToNext + ' XP до уровня ' + (g.level + 1);
   $('growth-progress-fill').style.width = g.levelProgress + '%';
-  $('daily-streak').textContent = 'Текущая серия: ' + g.daily.streak + ' дн. · бонус начисляет опыт, не деньги.';
+  const streak = activeStreak(g.daily);
+  $('daily-streak').textContent = 'Текущая серия: ' + streak + ' дн. · бонус начисляет опыт, не деньги. Уже полученный XP сохраняется.';
   const dailyButton = $('daily-claim');
   dailyButton.disabled = g.daily.claimedToday;
   dailyButton.textContent = g.daily.claimedToday ? 'Уже получено' : 'Забрать XP';
-  $('achievement-list').innerHTML = g.achievements.map(a =>
-    '<article class="task-card achievement-card ' + (a.unlocked ? 'unlocked' : 'locked') + '"><div class="task-top"><div><h3>' + (a.unlocked ? '🏆 ' : '🔒 ') + escapeHtml(a.title) + '</h3><p>' + escapeHtml(a.description) + '</p></div><span class="reward">+' + a.xp + ' XP</span></div><span class="task-status">' + (a.unlocked ? 'Получено' : 'Не открыто') + '</span></article>'
-  ).join('');
-  $('leaderboard-list').innerHTML = state.leaderboard.length ? state.leaderboard.map(row =>
-    '<div class="growth-row"><strong>#' + row.rank + ' ' + escapeHtml(row.name) + '</strong><span>' + row.xp + ' XP · ур. ' + row.level + '</span></div>'
-  ).join('') : '<p class="empty">Пока нет участников рейтинга.</p>';
-  $('referral-activity').innerHTML = g.referrals.length ? g.referrals.map(row =>
-    '<div class="growth-row"><div><strong>' + escapeHtml(row.firstName || (row.username ? '@' + row.username : 'Участник')) + '</strong><small>' + row.completed + ' выполнено</small></div><span class="task-status ' + (row.active ? 'approved' : 'pending') + '">' + (row.active ? 'Активен · +25 XP' : 'Пока не активен') + '</span></div>'
+  // Display verified streak only; never invent completed days or cash rewards.
+  const done = streak ? ((streak - 1) % 7) + 1 : 0;
+  $('vilo-week').innerHTML = Array.from({length:7}, (_,i) => '<div class="vilo-day '+(i<done?'is-done':i===done?'is-next':'')+'"><span>День '+(i+1)+'</span><strong>'+(i<done?'✓':i===done?'✦':'·')+'</strong></div>').join('');
+
+  renderAchievements();
+  $('leaderboard-list').innerHTML = state.leaderboard.length ? state.leaderboard.map(row=>{
+    const rank=Number(row.rank)||0;
+    const name=String(row.name||'Участник');
+    const medal=rank>=1&&rank<=3?' medal-'+rank:'';
+    return '<div class="vilo-leader-row"><span class="vilo-position'+medal+'">'+rank+'</span><span class="vilo-user-avatar" aria-hidden="true">'+escapeHtml(Array.from(name)[0]||'?')+'</span><div class="vilo-leader-name"><strong>'+escapeHtml(name)+'</strong><small>'+rankName(Number(row.level))+' · ур. '+Number(row.level||1)+'</small></div><strong class="vilo-leader-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</strong></div>';
+  }).join('') : '<p class="empty">Пока нет участников рейтинга.</p>';
+  const members = Array.isArray(g.referrals)?g.referrals:[];
+  $('referral-active-count').textContent = members.filter(row=>row.active).length+' активных в списке';
+  const team = members.length ? members.map(row=>
+    '<div class="growth-row"><div><strong>' + escapeHtml(row.firstName || (row.username ? '@' + row.username : 'Участник')) + '</strong><small>' + Number(row.completed||0) + ' выполнено</small></div><span class="task-status ' + (row.active ? 'approved' : 'pending') + '">' + (row.active ? 'Активен · +25 XP' : 'Пока не активен') + '</span></div>'
   ).join('') : '<p class="empty">Пока никто не присоединился по твоей ссылке.</p>';
+  $('referral-activity').innerHTML=team;
+  $('referral-team-list').innerHTML=team;
+  $('share-referral').disabled=!safeHttpUrl(state.referrals?.link);
+
 }
 function renderAdvertiserAnalytics() {
   const a = state.advertiserAnalytics;
@@ -156,12 +266,12 @@ async function loadApp() {
     $('referral-link').value = referrals.link || 'Ссылка пока недоступна. Открой приложение ещё раз.';
     $('referral-count').textContent = referrals.invited;
     $('referral-earned').textContent = '$' + money(referrals.earned);
-    state.user = me; $('balance').textContent = money(me.balance); $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
+    state.user = me; animateBalance(me.balance); $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
     $('user-name').textContent = me.firstName || me.username || 'Пользователь';
     $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
     $('completed-count').textContent = me.completed;
     $('pending-count').textContent = withdrawals.filter(w => w.status === 'pending').length + tasks.filter(t => t.user_status === 'pending').length;
-    renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport(); renderGrowth(); renderAdvertiserAnalytics();
+    renderDashboard(); renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport(); renderGrowth(); renderAdvertiserAnalytics();
     setVisible('loading', false); setVisible('app-content', true); setVisible('bottom-nav', true);
   } catch (error) {
     setVisible('loading', false); setVisible('error-state', true); $('error-message').textContent = error.message;
@@ -224,6 +334,18 @@ $('copy-referral-link').addEventListener('click', async () => {
   catch { $('referral-link').focus(); $('referral-link').select(); showToast('Выдели ссылку и скопируй её вручную.'); }
 });
 
+$('share-referral').addEventListener('click', async () => {
+  const link = safeHttpUrl(state.referrals?.link);
+  if (!link) return showToast('Реферальная ссылка пока недоступна.');
+  const shareUrl = 'https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Присоединяйся к EARNVILO!');
+  try {
+    if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl);
+    else if (navigator.share) await navigator.share({title:'EARNVILO',url:link});
+    else window.open(shareUrl,'_blank','noopener,noreferrer');
+  } catch (error) {
+    if(error?.name!=='AbortError') showToast('Не удалось поделиться. Можно скопировать ссылку.');
+  }
+});
 $('copy-advertiser-wallet').addEventListener('click', async () => {
   const address = $('advertiser-wallet').value;
   if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address)) return showToast('Адрес кошелька пока недоступен.');
@@ -267,7 +389,14 @@ $('daily-claim').addEventListener('click', async () => {
   try {
     const result = await api('/api/daily-bonus', { method:'POST', body:JSON.stringify({}) });
     showToast(result.message || 'Ежедневный опыт начислен.');
+    try { tg?.HapticFeedback?.notificationOccurred('success'); } catch {}
     await loadApp();
+    const flare = $('reward-flare');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && state.growth?.daily?.claimedToday) {
+      flare.classList.remove('is-celebrating');
+      void flare.offsetWidth;
+      flare.classList.add('is-celebrating');
+    }
   } catch (error) { showToast(error.message); button.disabled = false; }
 });
 
@@ -282,25 +411,37 @@ const menuPageTitles = {'tasks-page':'Задания','balance-page':'Вывод
 function openMenuPage(pageId) {
   if (!menuPageTitles[pageId]) return;
   $('menu-index').classList.add('hidden');
+  document.querySelector('.menu-intro')?.classList.add('hidden');
   document.querySelectorAll('.menu-subpage').forEach(page => page.classList.toggle('hidden', page.id !== pageId));
   $('menu-subpage-toolbar').classList.remove('hidden');
   $('menu-subpage-title').textContent = menuPageTitles[pageId];
+  $('menu-subpage-toolbar').classList.toggle('vilo-primary-page', ['tasks-page','growth-section','balance-page'].includes(pageId));
+  updateNav(({ 'tasks-page':'tasks', 'growth-section':'bonuses', 'balance-page':'wallet', 'history-page':'wallet' })[pageId] || 'menu');
   history.replaceState(null, '', '#menu-' + pageId);
   window.scrollTo({ top:0, behavior:'smooth' });
 }
 function showMenuIndex(updateHash = true) {
   document.querySelectorAll('.menu-subpage').forEach(page => page.classList.add('hidden'));
   $('menu-index').classList.remove('hidden');
+  document.querySelector('.menu-intro')?.classList.remove('hidden');
   $('menu-subpage-toolbar').classList.add('hidden');
+  if (updateHash) updateNav('menu');
   if (updateHash) history.replaceState(null, '', '#menu');
   window.scrollTo({ top:0, behavior:'smooth' });
 }
 document.querySelectorAll('[data-open-menu]').forEach(button => button.addEventListener('click', () => openMenuPage(button.dataset.openMenu)));
 $('menu-back').addEventListener('click', () => showMenuIndex());
+function updateNav(active) {
+  document.querySelectorAll('.nav-item').forEach(link => {
+    const selected = link.dataset.tab === active;
+    link.classList.toggle('active', selected);
+    if (selected) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
+  });
+}
 function activateTab(name, updateHash = true) {
   const tab = tabTargets[name] ? name : 'home';
   Object.entries(tabTargets).forEach(([key, id]) => $(id).classList.toggle('hidden', key !== tab));
-  document.querySelectorAll('.nav-item').forEach(link => link.classList.toggle('active', link.dataset.tab === tab));
+  updateNav(tab === 'support' ? 'menu' : tab);
   if (tab === 'menu') showMenuIndex(false);
   if (updateHash) history.replaceState(null, '', {home:'#home',menu:'#menu',support:'#support'}[tab]);
   window.scrollTo({ top:0, behavior:'smooth' });
@@ -334,12 +475,14 @@ function routeFromHash() {
   activateTab(tabFromHash(), false);
 }
 document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('click', event => {
-  event.preventDefault(); activateTab(link.dataset.tab);
+  event.preventDefault();
+  const hash = link.getAttribute('href');
+  history.replaceState(null, '', hash); routeFromHash();
 }));
 document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); activateTab('home'); });
 window.addEventListener('hashchange', routeFromHash);
 routeFromHash();
-if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#09090f'); tg.setBackgroundColor?.('#09090f'); }
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#080b19'); tg.setBackgroundColor?.('#080b19'); }
 loadApp();
 
 $('support-form').addEventListener('submit', async event => {

@@ -123,7 +123,7 @@ export async function ensureTelegramUser(db, telegramUser, referralCode = '') {
   return user;
 }
 async function balanceText(db, user) {
-  if (!user) return 'Сначала нажми /start, чтобы зарегистрироваться в NEON EARN.';
+  if (!user) return 'Сначала нажми /start, чтобы зарегистрироваться в EARNVILO.';
   const pendingRow = await dbOne(db, "SELECT COALESCE(SUM(amount),0) AS n FROM withdrawals WHERE user_id=? AND status='pending'", user.id);
   const pending = Number(pendingRow?.n || 0);
   const available = Math.max(0, Number((Number(user.balance || 0) - pending).toFixed(2)));
@@ -138,7 +138,7 @@ async function balanceText(db, user) {
   ].join('\n');
 }
 async function statsText(db, user) {
-  if (!user) return 'Сначала нажми /start, чтобы зарегистрироваться в NEON EARN.';
+  if (!user) return 'Сначала нажми /start, чтобы зарегистрироваться в EARNVILO.';
   const [completedRow, pendingRow, rejectedRow, invitedRow] = await Promise.all([
     dbOne(db, "SELECT COUNT(*) AS n FROM submissions WHERE user_id=? AND status='approved'", user.id),
     dbOne(db, "SELECT COUNT(*) AS n FROM submissions WHERE user_id=? AND status='pending'", user.id),
@@ -155,7 +155,7 @@ async function statsText(db, user) {
   ].join('\n');
 }
 async function tasksText(db, user) {
-  if (!user) return 'Сначала нажми /start, чтобы зарегистрироваться в NEON EARN.';
+  if (!user) return 'Сначала нажми /start, чтобы зарегистрироваться в EARNVILO.';
   const tasks = await dbMany(db, `
     SELECT t.id,t.title,t.reward,t.url
     FROM tasks t
@@ -172,7 +172,7 @@ async function tasksText(db, user) {
 
 async function sendWelcome(ctx, referralCode = '') {
   const firstName = ctx.from.first_name || 'друг';
-  const caption = `Привет, ${firstName}! 👋\n\nДобро пожаловать в NEON EARN — площадку с заданиями и вознаграждениями.\n\n🎯 Выполняй задания и отправляй подтверждения.\n📊 Следи за выполнением и своей статистикой.\n💰 Проверяй баланс и историю операций.\n\nВыбери нужный раздел ниже. Вознаграждения начисляются после проверки.`;
+  const caption = `Привет, ${firstName}! 👋\n\nДобро пожаловать в EARNVILO — площадку с заданиями и вознаграждениями.\n\n🎯 Выполняй задания и отправляй подтверждения.\n📊 Следи за выполнением и своей статистикой.\n💰 Проверяй баланс и историю операций.\n\nВыбери нужный раздел ниже. Вознаграждения начисляются после проверки.`;
   const photoUrl = 'https://images.weserv.nl/?url=' + encodeURIComponent(appUrl.replace(/\/$/, '') + '/neon-earn-cover.svg') + '&w=1200&h=560&fit=cover&output=jpg';
   try {
     await ctx.replyWithPhoto(photoUrl, { caption, reply_markup: dashboardKeyboard(referralCode) });
@@ -211,11 +211,11 @@ export function startTelegramBot(app, db) {
   const privateBot = bot.chatType('private');
   bot.callbackQuery(/^menu:(.+)$/, async (ctx, next) => {
     if (ctx.chat?.type === 'private') return next();
-    await acknowledgeMenuCallback(ctx, { text: 'Открой NEON EARN в личном чате с ботом.', show_alert: true });
+    await acknowledgeMenuCallback(ctx, { text: 'Открой EARNVILO в личном чате с ботом.', show_alert: true });
   });
 
   bot.command('start', async (ctx) => {
-    if (ctx.chat.type !== 'private') return ctx.reply('Открой NEON EARN в личном чате с ботом.');
+    if (ctx.chat.type !== 'private') return ctx.reply('Открой EARNVILO в личном чате с ботом.');
     const match = /^ref_([a-f0-9]{12})$/i.exec(String(ctx.match || '').trim());
     await ensureTelegramUser(db, ctx.from, match ? match[1].toLowerCase() : '');
     await sendWelcome(ctx, match ? match[1].toLowerCase() : '');
@@ -244,9 +244,9 @@ export function startTelegramBot(app, db) {
     }
     if (action === 'advertiser') return ctx.reply('📣 РАЗМЕЩЕНИЕ РЕКЛАМЫ\n\nВ приложении можно создать рекламную кампанию, указать тип задания, вознаграждение и количество выполнений. Кампания отправляется администратору на проверку.', { reply_markup: { inline_keyboard: [[{ text: '📣 Открыть кабинет рекламодателя', web_app: { url: appLink('advertiser-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
     if (action === 'withdraw') return ctx.reply('💸 ВЫВОД СРЕДСТВ\n\nЗдесь можно оформить заявку на вывод доступного баланса. Условия и доступные способы смотри в приложении.', { reply_markup: { inline_keyboard: [[{ text: '💸 Оформить вывод', web_app: { url: appLink('withdraw-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
-    if (action === 'support') return ctx.reply('🆘 ПОДДЕРЖКА NEON EARN\n\nНапиши нам, если возникла проблема. Можно открыть форму обращения в приложении или написать администратору.', { reply_markup: { inline_keyboard: [[{ text: '📝 Написать в поддержку', web_app: { url: appLink('support') } }], [{ text: 'Связаться с администратором', url: 'https://t.me/AD9392' }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
+    if (action === 'support') return ctx.reply('🆘 ПОДДЕРЖКА EARNVILO\n\nНапиши нам, если возникла проблема. Можно открыть форму обращения в приложении или написать администратору.', { reply_markup: { inline_keyboard: [[{ text: '📝 Написать в поддержку', web_app: { url: appLink('support') } }], [{ text: 'Связаться с администратором', url: 'https://t.me/AD9392' }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
     if (action === 'help') return ctx.reply('ℹ️ ПОМОЩЬ\n\n/start — главное меню\n/balance — текущий баланс\n/tasks — доступные задания\n/stats — статистика\n/id — твой Telegram ID\n/help — помощь', { reply_markup: dashboardKeyboard() });
-    if (action === 'home') return ctx.reply('Главное меню NEON EARN. Выбери нужное действие:', { reply_markup: dashboardKeyboard() });
+    if (action === 'home') return ctx.reply('Главное меню EARNVILO. Выбери нужное действие:', { reply_markup: dashboardKeyboard() });
   });
 
   privateBot.command('channelpost', async (ctx) => {
@@ -255,7 +255,7 @@ export function startTelegramBot(app, db) {
     }
     const channelId = process.env.PROMO_CHANNEL_ID || '@NEON_EARN';
     const message = [
-      '⚡ NEON EARN — Telegram-площадка с заданиями',
+      '⚡ EARNVILO — Telegram-площадка с заданиями',
       '',
       '🎯 Пользователи могут просматривать доступные задания и отправлять подтверждения выполнения.',
       '📣 Рекламодатели могут создавать кампании и размещать задания после проверки.',
@@ -269,24 +269,24 @@ export function startTelegramBot(app, db) {
       await bot.api.sendMessage(channelId, message, { disable_web_page_preview: true });
       await ctx.reply('Публикация отправлена в ' + channelId + '.');
     } catch (error) {
-      console.error('Could not publish NEON EARN channel post:', safeTelegramError(error));
+      console.error('Could not publish EARNVILO channel post:', safeTelegramError(error));
       await ctx.reply('Не удалось опубликовать пост. Проверь, что бот — администратор канала и PROMO_CHANNEL_ID указан верно.');
     }
   });
 
   privateBot.command('help', (ctx) => ctx.reply(
-    'Команды NEON EARN:\n/start — главное меню\n/balance — мой баланс\n/tasks — задания и выполнение\n/stats — статистика\n/id — мой Telegram ID\n/help — помощь' +
+    'Команды EARNVILO:\n/start — главное меню\n/balance — мой баланс\n/tasks — задания и выполнение\n/stats — статистика\n/id — мой Telegram ID\n/help — помощь' +
     (adminTelegramId && String(ctx.from.id) === adminTelegramId ? '\n/admin — панель администратора' : ''),
     { reply_markup: dashboardKeyboard() }
   ));
 
   privateBot.command('admin', async (ctx) => {
     if (!adminTelegramId || String(ctx.from.id) !== adminTelegramId) return ctx.reply('Эта команда доступна только администратору.');
-    await ctx.reply('Панель администратора NEON EARN:', { reply_markup: { inline_keyboard: [[{ text: '🔐 Открыть админ-панель', web_app: { url: appUrl.replace(/\/$/, '') + '/admin' } }]] } });
+    await ctx.reply('Панель администратора EARNVILO:', { reply_markup: { inline_keyboard: [[{ text: '🔐 Открыть админ-панель', web_app: { url: appUrl.replace(/\/$/, '') + '/admin' } }]] } });
   });
 
   runStartupTask('configure bot commands', () => bot.api.setMyCommands([
-    { command: 'start', description: 'Главное меню NEON EARN' },
+    { command: 'start', description: 'Главное меню EARNVILO' },
     { command: 'balance', description: 'Мой баланс' },
     { command: 'tasks', description: 'Задания и выполнение' },
     { command: 'stats', description: 'Моя статистика' },

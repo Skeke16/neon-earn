@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { devNull } from 'node:os';
 import { once } from 'node:events';
+import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 
 // Use a disposable local database. No Telegram, wallet or production configuration is needed.
@@ -51,10 +52,84 @@ try {
   assert.equal(await admin.locator('#admin-tasks article').count(), 1);
 
   const user = await context.newPage();
+  const previewDir = process.env.UI_SCREENSHOTS_DIR;
+  if (previewDir) await mkdir(previewDir, { recursive: true });
+  const capture = async (name) => { if (previewDir) await user.screenshot({path:previewDir+'/'+name+'.png',animations:'disabled'}); };
   await user.route('**/api/health', route => route.fulfill({status:503, json:{ok:false}}), {times:1});
   await user.goto('/#tasks-page');
   await user.locator('#error-state').waitFor();
   await user.click('#retry-btn');
+  await user.locator('#bottom-nav').waitFor();
+  assert.equal(await user.locator('#bottom-nav .nav-item').count(), 5);
+  await user.click('[data-tab="home"]');
+  await user.locator('#home-page').waitFor();
+  assert.match(await user.locator('.brand').innerText(), /EARNVILO/);
+  assert.equal(await user.locator('#home-progress').getAttribute('role'), 'progressbar');
+  await user.waitForFunction(() => Array.from(document.querySelectorAll('#home-page img.vilo-rendered')).every(img => img.complete && img.naturalWidth > 0));
+  for (const width of [320,375,430]) {
+    await user.setViewportSize({width,height:812});
+    const nav = await user.locator('#bottom-nav .nav-item').evaluateAll(items => items.map(item=>({x:item.getBoundingClientRect().left,y:item.getBoundingClientRect().top,w:item.getBoundingClientRect().width})));
+    assert.equal(nav.length,5);
+    assert.ok(nav.every((v,i)=>i===0 || v.x>nav[i-1].x),'all navigation items must stay in one row');
+    assert.ok(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal page overflow');
+  }
+  await user.setViewportSize({width:375,height:812});
+  await capture('01-home');
+  await user.click('[data-tab="bonuses"]');
+  await user.locator('#growth-section').waitFor();
+  assert.equal(await user.locator('#vilo-week .vilo-day').count(), 7);
+  await capture('02-bonuses');
+  await user.click('#daily-claim');
+  await user.waitForFunction(() => document.getElementById('daily-claim').disabled && document.getElementById('daily-claim').textContent === 'Уже получено');
+  assert.equal(await user.locator('#vilo-week .is-done').count(),1);
+  await capture('02b-xp-claimed');
+  assert.match(await user.textContent('#growth-level'), /Bronze/);
+  assert.equal(await user.locator('#achievement-list .achievement-emblem').count(),6);
+  await user.click('#achievement-filters [data-achievement=unlocked]');
+  assert.equal(await user.locator('#achievement-list .achievement-card').count(),0);
+  await user.click('#achievement-filters [data-achievement=all]');
+  await user.locator('#achievement-list').scrollIntoViewIfNeeded();
+  await capture('06-achievements');
+  await user.locator('#leaderboard-list').scrollIntoViewIfNeeded();
+  assert.ok(await user.locator('#leaderboard-list .vilo-leader-row').count()>0);
+  await capture('07-ranking');
+  await user.click('[data-tab="menu"]');
+  await user.locator('#menu-index').waitFor();
+  assert.match(await user.textContent('#profile-xp'), /5 XP/);
+  await user.click('.vilo-profile-shortcuts a[href="#referral-section"]');
+  await user.locator('#referral-section').waitFor();
+  assert.equal(await user.textContent('#referral-count'),'0');
+  assert.equal(await user.textContent('#referral-earned'),'$0.00');
+  await user.setViewportSize({width:320,height:812});
+  assert.ok(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await user.setViewportSize({width:375,height:812});
+  await capture('08-referrals');
+
+
+  await user.click('[data-tab="wallet"]');
+  await user.locator('#balance-page').waitFor();
+  assert.match(await user.locator('#wallet-available').innerText(), /\$\d/);
+  await capture('03-wallet');
+  await user.click('[data-tab="menu"]');
+  await user.locator('#menu-index').waitFor();
+  await capture('04-profile');
+  await user.click('[data-tab="tasks"]');
+  await user.locator('#tasks-page').waitFor();
+  await user.selectOption('#task-filter','available');
+  await user.selectOption('#task-sort','reward');
+  await user.selectOption('#task-filter','all');
+  assert.equal(await user.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await user.fill('#task-search','nothing-matches');
+  assert.equal(await user.locator('[data-submit]').count(),0);
+  await user.fill('#task-search','Проверка');
+  await user.click('#task-types [data-type=subscribe]');
+  assert.equal(await user.locator('[data-submit]').count(),0);
+  await user.click('#task-types [data-type=comment]');
+  assert.equal(await user.locator('[data-submit]').count(),1);
+  await user.click('#task-types [data-type=all]');
+  await user.fill('#task-search','');
+  await capture('05-tasks');
+
   // Exercise both SQLite's numeric IDs and the text IDs returned by PostgreSQL.
   await user.click('[data-submit]');
   await user.click('#close-dialog');
@@ -83,9 +158,15 @@ try {
     await user.locator('#tasks-list .' + status).waitFor();
     if (!approved) await user.click('[data-submit]');
   }
+  await user.waitForFunction(() => document.getElementById('balance').textContent === '0.29');
   assert.equal(await user.textContent('#balance'), '0.29');
   assert.equal(await user.textContent('#completed-count'), '1');
   assert.equal(await user.locator('[data-submit]').count(), 0);
+  await user.click('[data-tab="bonuses"]');
+  await user.click('#achievement-filters [data-achievement=unlocked]');
+  assert.ok(await user.locator('#achievement-list .unlocked').count()>=1);
+  await user.click('#achievement-filters [data-achievement=all]');
+  await user.click('[data-tab="tasks"]');
   // No precision loss is permitted between the button and the submission URL.
   const largeId = '9007199254740993';
   await user.route('**/api/tasks', route => route.fulfill({json:[
