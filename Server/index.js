@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import { registerViloAnalytics } from './vilo-analytics.js';
 import cors from 'cors';
 import crypto from 'node:crypto';
 import path from 'node:path';
@@ -316,6 +317,18 @@ function admin(req, res, next) {
   if (process.env.ADMIN_KEY?.length >= 32 && safeEqual(key, process.env.ADMIN_KEY)) return next();
   return res.status(401).json({ error: 'Открой админ-панель из Telegram под аккаунтом администратора.' });
 }
+
+db.exec(`CREATE TABLE IF NOT EXISTS vilo_activity (
+ user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL CHECK(kind IN ('visit','view','heartbeat')),
+ section TEXT NOT NULL,
+ bucket BIGINT NOT NULL,
+ seen_at BIGINT NOT NULL,
+ PRIMARY KEY(user_id,kind,section,bucket)
+);
+CREATE INDEX IF NOT EXISTS vilo_activity_seen_idx ON vilo_activity(seen_at);
+`);
+registerViloAnalytics(app,{auth,admin,dialect:'sqlite',one:(sql,args=[])=>db.prepare(sql).get(...args),many:(sql,args=[])=>db.prepare(sql).all(...args),run:(sql,args=[])=>db.prepare(sql).run(...args)});
 
 app.get('/api/health', (_req, res) => res.json({
   ok: true,

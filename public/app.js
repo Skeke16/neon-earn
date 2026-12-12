@@ -2,6 +2,7 @@ const tg = window.Telegram?.WebApp;
 // Сохраняем подтверждённые Telegram WebApp данные для перехода в админ-панель в этой же вкладке.
 try { if (tg?.initData) sessionStorage.setItem('neonTelegramInitData', tg.initData); } catch {}
 const $ = (id) => document.getElementById(id);
+let activityStarted=false,lastActivitySection='';
 const state = { user: null, tasks: [], withdrawals: [], selectedTask: null, demo: false, advertiser: null, support: [], referrals: null, growth: null, leaderboard: [], advertiserAnalytics: null };
 
 function money(value) { return Number(value || 0).toFixed(2); }
@@ -326,6 +327,7 @@ async function loadApp() {
     $('pending-count').textContent = withdrawals.filter(w => w.status === 'pending').length + tasks.filter(t => t.user_status === 'pending').length;
     renderDashboard(); renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport(); renderGrowth(); renderAdvertiserAnalytics();
     setVisible('loading', false); setVisible('app-content', true); setVisible('bottom-nav', true);
+    if(!activityStarted){activityStarted=true;sendActivity('visit');recordActivityView();}
   } catch (error) {
     setVisible('loading', false); setVisible('error-state', true); $('error-message').textContent = error.message;
   }
@@ -504,6 +506,7 @@ function showMenuIndex(updateHash = true) {
 document.querySelectorAll('[data-open-menu]').forEach(button => button.addEventListener('click', () => openMenuPage(button.dataset.openMenu)));
 $('menu-back').addEventListener('click', () => showMenuIndex());
 function updateNav(active) {
+  queueMicrotask(recordActivityView);
   document.querySelectorAll('.nav-item').forEach(link => {
     const selected = link.dataset.tab === active;
     link.classList.toggle('active', selected);
@@ -606,3 +609,21 @@ $('support-form').addEventListener('submit', async event => {
   } catch(error) { showToast(error.message); }
   finally { button.disabled=false; }
 });
+
+// First-party limited navigation analytics. Never blocks the app.
+function currentActivitySection(){
+ const hash=location.hash.replace(/^#(?:menu-)?/,'');
+ const sections={'profile-page':'profile','tasks-page':'tasks','tasks-section':'tasks','advertiser-page':'ads','advertiser-section':'ads','advertiser-funds':'ads','balance-page':'wallet','balance-section':'wallet','withdraw-section':'withdraw','history-page':'history','history-section':'history','referral-section':'referrals','growth-section':'bonuses','achievements-section':'achievements','ranking-section':'ranking','games-section':'games','support':'support','support-page':'support','support-section':'support','menu':'menu','home':'home'};
+ return sections[hash]||'home';
+}
+function sendActivity(kind){
+ if(!activityStarted||document.hidden||!state.user)return;
+ api('/api/activity',{method:'POST',body:JSON.stringify({kind,section:currentActivitySection()})}).catch(()=>{});
+}
+function recordActivityView(){
+ if(!activityStarted||document.hidden)return;
+ const section=currentActivitySection();
+ if(section!==lastActivitySection){lastActivitySection=section;sendActivity('view');}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&activityStarted){sendActivity('heartbeat');recordActivityView();}});
+setInterval(()=>sendActivity('heartbeat'),120000);

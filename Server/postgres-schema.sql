@@ -199,3 +199,13 @@ FOR EACH ROW EXECUTE FUNCTION neon_earn_award_growth_xp();
 DROP TRIGGER IF EXISTS growth_submission_approve ON submissions;
 CREATE TRIGGER growth_submission_approve AFTER UPDATE OF status ON submissions
 FOR EACH ROW EXECUTE FUNCTION neon_earn_award_growth_xp();
+
+CREATE TABLE IF NOT EXISTS vilo_activity (
+ user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL CHECK(kind IN ('visit','view','heartbeat')),
+ section TEXT NOT NULL,
+ bucket BIGINT NOT NULL,
+ seen_at BIGINT NOT NULL,
+ PRIMARY KEY(user_id,kind,section,bucket)
+);
+CREATE INDEX IF NOT EXISTS vilo_activity_seen_idx ON vilo_activity(seen_at);
