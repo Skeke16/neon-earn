@@ -12,9 +12,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
-  <link rel="stylesheet" href="/premium.css?v=4" />
+  <link rel="stylesheet" href="/premium.css?v=4" /><link rel="stylesheet" href="/reference.css?v=1" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/app.js?v=7"></script>
+  <script defer src="/app.js?v=8"></script>
   <script defer src="/games.js?v=1"></script>
 </head>
 <body>
@@ -38,17 +38,15 @@
                 <img class="vilo-art balance-crystal vilo-rendered" src="/art/crystal.webp" alt="" aria-hidden="true" decoding="async"><div class="hero-orbit"></div><div class="eyebrow"><span class="live-dot"></span> ЛИЧНЫЙ КАБИНЕТ</div>
                 <p class="muted hero-label">Доступный баланс</p>
                 <div class="balance-line"><span class="currency">$</span><strong id="balance">0.00</strong></div>
-                <div class="hero-bottom"><span class="balance-caption">Доступно к выводу · USD</span><button class="icon-button" id="refresh-btn" aria-label="Обновить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"/></svg></button></div>
-                <div class="home-actions"><a class="btn btn-primary" href="#withdraw-section">Вывести средства</a><a class="btn btn-secondary" href="#history-section">История</a></div>
-              </section>
+                <div class="hero-bottom"><span class="balance-caption" id="today-earned">Начислено сегодня: $0.00</span><button class="icon-button" id="refresh-btn" aria-label="Обновить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"/></svg></button></div>
+                </section><div class="home-actions"><a class="btn btn-primary" href="#withdraw-section"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 13v7h16v-7"/></svg><span>Вывести</span></a><a class="btn btn-secondary vilo-action-purple" href="#advertiser-section"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg><span>Рекламный баланс</span></a><a class="btn btn-secondary" href="#history-section"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><span>История</span></a></div>
       <section class="panel home-progress">
-        <svg class="vilo-art rank-art" aria-hidden="true"><use href="/vilo-art.svg#badge"></use></svg><div class="home-progress-head"><span class="eyebrow">ТВОЙ ПРОГРЕСС</span><span class="min-pill" id="home-rank">Уровень 1</span></div>
-        <div class="home-progress-head"><strong id="home-xp">0 XP</strong><span id="home-xp-next" class="muted">100 XP до следующего уровня</span></div>
-        <div class="growth-progress" role="progressbar" id="home-progress" aria-label="Прогресс уровня" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="home-progress-fill"></span></div>
-        <a class="home-bonus-link" href="#growth-section"><span>✦ Ежедневный бонус XP</span><strong id="home-daily">Открыть →</strong></a>
+        <svg class="vilo-art rank-art" aria-hidden="true"><use href="/vilo-art.svg#badge"></use></svg><div class="home-progress-head"><span class="min-pill" id="home-rank">Уровень 1</span></div>
+        <div class="growth-progress" role="progressbar" id="home-progress" aria-label="Прогресс уровня" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="home-progress-fill"></span></div><div class="home-progress-head"><strong id="home-xp">0 XP</strong><span id="home-xp-next" class="muted">100 XP до следующего уровня</span></div>
+        <span id="home-daily" class="sr-only"></span>
       </section>
       <div class="vilo-quick"><a href="#growth-section"><img class="vilo-art  vilo-rendered" src="/art/gift.webp" alt="" aria-hidden="true" decoding="async"><span>Ежедневный бонус</span></a><a href="#games-section"><svg class="vilo-art " aria-hidden="true"><use href="/vilo-art.svg#orbit"></use></svg><span>Мини-игры</span></a><a href="#referral-section"><img class="vilo-art  vilo-rendered" src="/art/crystal.webp" alt="" aria-hidden="true" decoding="async"><span>Пригласить друзей</span></a></div>
-      <section class="section home-recommendations"><div class="section-heading"><div><span class="eyebrow">ВОЗМОЖНОСТИ</span><h2>Задания для тебя</h2></div><a href="#tasks-section">Все задания →</a></div><div id="home-task-list" class="task-list"></div></section>
+      <section class="section home-recommendations"><div class="section-heading"><div><h2>Задания для тебя</h2></div><a href="#tasks-section">Все задания →</a></div><div id="home-task-list" class="task-list"></div></section>
 <section class="stats-grid" id="stats-section">
         <article class="stat-card"><span class="stat-icon purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.2 6.1L20 10l-5.8 2.1L12 18l-2.2-5.9L4 10l5.8-1.9L12 2Z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg></span><span class="stat-value" id="completed-count">0</span><span class="stat-label">Выполнено заданий</span></article>
         <article class="stat-card"><span class="stat-icon green"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></span><span class="stat-value" id="pending-count">0</span><span class="stat-label">Заявки на проверке</span></article>
@@ -87,14 +85,14 @@
           <div class="section-heading"><div><span class="eyebrow">ЦЕЛИ</span><h2>Достижения</h2></div><span class="min-pill" id="achievement-count">0 / 0</span></div><div class="vilo-types achievement-filters" id="achievement-filters" aria-label="Фильтр достижений"><button type="button" data-achievement="all" aria-pressed="true">Все</button><button type="button" data-achievement="unlocked" aria-pressed="false">Полученные</button><button type="button" data-achievement="locked" aria-pressed="false">В процессе</button></div>
           <div id="achievement-list" class="task-list"></div>
           <div class="section-heading"><div><span class="eyebrow">СООБЩЕСТВО</span><h2>Рейтинг участников</h2></div></div>
-          <p class="form-hint">Топ-10 за всё время по накопленному опыту XP, а не по денежному балансу.</p><div id="leaderboard-list" class="panel growth-list"></div>
+          <p class="form-hint">Топ-10 за всё время по накопленному опыту XP, а не по денежному балансу.</p><div id="leaderboard-podium" class="vilo-podium"></div><div id="leaderboard-list" class="panel growth-list"></div>
           <div class="section-heading"><div><span class="eyebrow">ТВОЯ КОМАНДА</span><h2>Активность приглашённых</h2></div></div>
           <div id="referral-activity" class="panel growth-list"></div>
         </section>
 <section class="menu-group menu-subpage" id="tasks-page">
       <section class="section" id="tasks-section">
-        <div class="section-heading"><div><span class="eyebrow">ЗАРАБАТЫВАЙ</span><h2>Доступные задания</h2></div><span class="count-pill" id="task-count">0</span></div>
-        <div class="task-filters"><label>Статус<select id="task-filter"><option value="all">Все задания</option><option value="available">Доступные</option><option value="pending">На проверке</option><option value="approved">Выполненные</option></select></label><label>Сортировка<select id="task-sort"><option value="new">Сначала новые</option><option value="reward">По вознаграждению</option></select></label></div><label class="task-search"><span>Поиск заданий</span><input id="task-search" type="search" placeholder="Название или описание" autocomplete="off"></label><div id="task-types" class="vilo-types" aria-label="Тип задания"><button type="button" data-type="all" aria-pressed="true">Все</button><button type="button" data-type="subscribe" aria-pressed="false">Подписки</button><button type="button" data-type="like" aria-pressed="false">Лайки</button><button type="button" data-type="comment" aria-pressed="false">Комментарии</button><button type="button" data-type="repost" aria-pressed="false">Репосты</button><button type="button" data-type="other" aria-pressed="false">Другие</button></div><div id="tasks-list" class="task-list"></div>
+        <div class="section-heading"><h2>Задания</h2><span class="count-pill" id="task-count">0</span></div>
+        <details class="vilo-filter-panel"><summary>Фильтры и сортировка</summary><div class="task-filters"><label>Статус<select id="task-filter"><option value="all">Все задания</option><option value="available">Доступные</option><option value="pending">На проверке</option><option value="approved">Выполненные</option></select></label><label>Сортировка<select id="task-sort"><option value="new">Сначала новые</option><option value="reward">По вознаграждению</option></select></label></div></details><label class="task-search"><span>Поиск заданий</span><input id="task-search" type="search" placeholder="Название или описание" autocomplete="off"></label><div id="task-types" class="vilo-types" aria-label="Тип задания"><button type="button" data-type="all" aria-pressed="true">Все</button><button type="button" data-type="subscribe" aria-pressed="false">Подписки</button><button type="button" data-type="like" aria-pressed="false">Лайки</button><button type="button" data-type="comment" aria-pressed="false">Комментарии</button><button type="button" data-type="repost" aria-pressed="false">Репосты</button><button type="button" data-type="other" aria-pressed="false">Другие</button></div><div id="tasks-list" class="task-list"></div>
       </section>
 
       </section>
@@ -103,10 +101,9 @@
       
 
       <section class="section" id="withdraw-section">
-        <div class="section-heading"><div><span class="eyebrow">ВЫВОД СРЕДСТВ</span><h2>Получить выплату</h2></div><span class="min-pill">от $5</span></div>
+        <div class="section-heading"><h2>Вывод средств</h2><span class="min-pill">от $5</span></div>
         <div class="panel wallet-progress"><svg class="vilo-art wallet-art" aria-hidden="true"><use href="/vilo-art.svg#wallet"></use></svg><div class="home-progress-head"><span class="muted">Доступный баланс</span><strong id="wallet-available">$0.00</strong></div><div class="growth-progress" id="wallet-progress" role="progressbar" aria-label="Прогресс до минимальной суммы вывода" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="wallet-progress-fill"></span></div><p id="wallet-next" class="form-hint"></p><a href="#history-section">История операций →</a></div><form id="withdraw-form" class="panel form-panel">
-          <label for="withdraw-amount">Сумма, USD</label><input id="withdraw-amount" name="amount" type="number" min="5" max="10000" step="0.01" placeholder="Например, 5.00" required />
-          <label for="withdraw-method">Способ выплаты</label><select id="withdraw-method" name="method" required><option value="">Выбери способ</option><option>USDT (TRC20)</option><option>Криптокошелёк</option><option>Банковская карта</option><option>Другой способ</option></select>
+          <label for="withdraw-method">Способ выплаты</label><select id="withdraw-method" name="method" required><option value="">Выбери способ</option><option>USDT (TRC20)</option><option>Криптокошелёк</option><option>Банковская карта</option><option>Другой способ</option></select><div class="vilo-payment-methods" aria-label="Способ выплаты"><button type="button" data-method="USDT (TRC20)"><i>₮</i>USDT (TRC20)<b></b></button><button type="button" data-method="Криптокошелёк"><i>◇</i>Криптокошелёк<b></b></button><button type="button" data-method="Банковская карта"><i>▤</i>Банковская карта<b></b></button><button type="button" data-method="Другой способ"><i>···</i>Другой способ<b></b></button></div><label for="withdraw-amount">Сумма, USD</label><input id="withdraw-amount" name="amount" type="number" min="5" max="10000" step="0.01" placeholder="Например, 5.00" required /><div class="vilo-amounts"><button type="button" data-amount="5">$5</button><button type="button" data-amount="10">$10</button><button type="button" data-amount="25">$25</button><button type="button" data-amount="50">$50</button></div>
           <label for="withdraw-details">Реквизиты</label><textarea id="withdraw-details" name="details" rows="3" maxlength="500" placeholder="Укажи адрес кошелька или необходимые реквизиты" required></textarea>
           <p class="form-hint">Комиссия EARNVILO — 10%. Например, при запросе $50 комиссия составит $5, к выплате — $45 (до возможной комиссии платёжной сети). Заявка проверяется администратором вручную.</p>
           <button class="btn btn-primary full" type="submit">Отправить заявку <span>→</span></button>
