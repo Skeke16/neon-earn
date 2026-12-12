@@ -22,6 +22,19 @@ async function api(path, options = {}) {
 }
 function setVisible(id, visible) { $(id).classList.toggle('hidden', !visible); }
 
+function taskIcon(type) {
+  const symbols = {subscribe:'➤',like:'♥',repost:'↗',comment:'★',other:'✦'};
+  const safeType = Object.hasOwn(symbols, type) ? type : 'other';
+  return '<span class="task-type-icon '+safeType+'" aria-hidden="true">'+symbols[safeType]+'</span>';
+}
+function animateBalance(value) {
+  const el = $('balance'), target = Number(value) || 0;
+  const from = Number(el.textContent) || 0;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || from === target) { el.textContent=money(target); return; }
+  const start=performance.now();
+  const tick=now=>{const t=Math.min(1,(now-start)/450);el.textContent=money(from+(target-from)*(1-Math.pow(1-t,3)));if(t<1)requestAnimationFrame(tick);};
+  requestAnimationFrame(tick);
+}
 function renderTasks() {
   const filter = $('task-filter').value;
   const visibleTasks = state.tasks.filter(task => filter === 'all' || (filter === 'available' ? ['available','rejected'].includes(task.user_status) : task.user_status === filter));
@@ -39,7 +52,7 @@ function renderTasks() {
     const safeUrl = safeHttpUrl(task.url);
     const link = safeUrl && new URL(safeUrl).hostname !== 'example.com'
       ? '<a class="btn btn-secondary" href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">Открыть задание ↗</a>' : '';
-    return '<article class="task-card"><div class="task-top"><div><h3>' + escapeHtml(task.title) + '</h3><p>' + escapeHtml(task.description) + '</p></div><div class="reward">+$' + money(task.reward) + '</div></div><div class="task-actions"><span class="task-status ' + escapeHtml(status) + '">' + statusText + '</span><div style="display:flex;gap:7px">' + link + action + '</div></div></article>';
+    return '<article class="task-card"><div class="task-top"><div class="task-title-wrap">' + taskIcon(task.task_type) + '<div><h3>' + escapeHtml(task.title) + '</h3><p>' + escapeHtml(task.description) + '</p></div></div><div class="reward">+$' + money(task.reward) + '</div></div><div class="task-actions"><span class="task-status ' + escapeHtml(status) + '">' + statusText + '</span><div style="display:flex;gap:7px">' + link + action + '</div></div></article>';
   }).join('');
   document.querySelectorAll('[data-submit]').forEach(btn => btn.addEventListener('click', () => openProof(btn.dataset.submit)));
   document.querySelectorAll('[data-check]').forEach(btn => btn.addEventListener('click', async () => {
@@ -59,6 +72,8 @@ function renderDashboard() {
   $('home-greeting').textContent = 'Привет, ' + (me.firstName || me.username || 'друг') + '!';
   const rank = g.level >= 30 ? 'Legend' : g.level >= 20 ? 'Diamond' : g.level >= 10 ? 'Platinum' : g.level >= 5 ? 'Gold' : g.level >= 3 ? 'Silver' : 'Bronze';
   $('home-rank').textContent = rank + ' · ур. ' + g.level;
+  $('profile-display-name').textContent = me.firstName || me.username || 'Пользователь';
+  $('profile-display-level').textContent = rank + ' · уровень ' + g.level;
   $('home-xp').textContent = g.xp + ' XP';
   $('home-xp-next').textContent = 'Ещё ' + g.xpToNext + ' XP';
   const progress = Math.max(0, Math.min(100, Number(g.levelProgress) || 0));
@@ -73,7 +88,7 @@ function renderDashboard() {
   $('wallet-next').textContent = available >= 5 ? 'Минимальная сумма набрана. Выплаты проверяются вручную.' : 'До минимальной суммы вывода осталось $' + money(5 - available);
   const recommended = state.tasks.filter(t => ['available','rejected'].includes(t.user_status)).slice(0,3);
   const types = {subscribe:'Подписка',like:'Лайк',repost:'Репост',comment:'Комментарий',other:'Задание'};
-  $('home-task-list').innerHTML = recommended.length ? recommended.map(t => '<a class="panel recommended-task" href="#tasks-section"><div><small>' + escapeHtml(types[t.task_type] || 'Задание') + '</small><strong>' + escapeHtml(t.title) + '</strong></div><span class="reward">+$' + money(t.reward) + ' →</span></a>').join('') : '<p class="panel empty">Нет новых доступных заданий.</p>';
+  $('home-task-list').innerHTML = recommended.length ? recommended.map(t => '<a class="panel recommended-task" href="#tasks-section"><div class="task-title-wrap">' + taskIcon(t.task_type) + '<div><small>' + escapeHtml(types[t.task_type] || 'Задание') + '</small><strong>' + escapeHtml(t.title) + '</strong></div></div><span class="reward">+$' + money(t.reward) + ' →</span></a>').join('') : '<p class="panel empty">Нет новых доступных заданий.</p>';
 }
 $('task-filter').addEventListener('change', renderTasks);
 $('task-sort').addEventListener('change', renderTasks);
@@ -95,6 +110,11 @@ function renderGrowth() {
   const dailyButton = $('daily-claim');
   dailyButton.disabled = g.daily.claimedToday;
   dailyButton.textContent = g.daily.claimedToday ? 'Уже получено' : 'Забрать XP';
+  // Display verified streak only; never invent completed days or cash rewards.
+  const streak = Math.max(0, Number(g.daily.streak) || 0);
+  const done = streak ? ((streak - 1) % 7) + 1 : 0;
+  $('vilo-week').innerHTML = Array.from({length:7}, (_,i) => '<div class="vilo-day '+(i<done?'is-done':i===done?'is-next':'')+'"><span>День '+(i+1)+'</span><strong>'+(i<done?'✓':i===done?'✦':'·')+'</strong></div>').join('');
+
   $('achievement-list').innerHTML = g.achievements.map(a =>
     '<article class="task-card achievement-card ' + (a.unlocked ? 'unlocked' : 'locked') + '"><div class="task-top"><div><h3>' + (a.unlocked ? '🏆 ' : '🔒 ') + escapeHtml(a.title) + '</h3><p>' + escapeHtml(a.description) + '</p></div><span class="reward">+' + a.xp + ' XP</span></div><span class="task-status">' + (a.unlocked ? 'Получено' : 'Не открыто') + '</span></article>'
   ).join('');
@@ -183,7 +203,7 @@ async function loadApp() {
     $('referral-link').value = referrals.link || 'Ссылка пока недоступна. Открой приложение ещё раз.';
     $('referral-count').textContent = referrals.invited;
     $('referral-earned').textContent = '$' + money(referrals.earned);
-    state.user = me; $('balance').textContent = money(me.balance); $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
+    state.user = me; animateBalance(me.balance); $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
     $('user-name').textContent = me.firstName || me.username || 'Пользователь';
     $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
     $('completed-count').textContent = me.completed;
@@ -294,6 +314,7 @@ $('daily-claim').addEventListener('click', async () => {
   try {
     const result = await api('/api/daily-bonus', { method:'POST', body:JSON.stringify({}) });
     showToast(result.message || 'Ежедневный опыт начислен.');
+    try { tg?.HapticFeedback?.notificationOccurred('success'); } catch {}
     await loadApp();
   } catch (error) { showToast(error.message); button.disabled = false; }
 });
@@ -377,7 +398,7 @@ document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('cl
 document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); activateTab('home'); });
 window.addEventListener('hashchange', routeFromHash);
 routeFromHash();
-if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#090C12'); tg.setBackgroundColor?.('#090C12'); }
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#080b19'); tg.setBackgroundColor?.('#080b19'); }
 loadApp();
 
 $('support-form').addEventListener('submit', async event => {
