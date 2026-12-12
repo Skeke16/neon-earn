@@ -65,11 +65,25 @@ try {
   await user.locator('#home-page').waitFor();
   assert.match(await user.locator('.brand').innerText(), /EARNVILO/);
   assert.equal(await user.locator('#home-progress').getAttribute('role'), 'progressbar');
+  await user.waitForFunction(() => Array.from(document.querySelectorAll('#home-page img.vilo-rendered')).every(img => img.complete && img.naturalWidth > 0));
+  for (const width of [320,375,430]) {
+    await user.setViewportSize({width,height:812});
+    const nav = await user.locator('#bottom-nav .nav-item').evaluateAll(items => items.map(item=>({x:item.getBoundingClientRect().left,y:item.getBoundingClientRect().top,w:item.getBoundingClientRect().width})));
+    assert.equal(nav.length,5);
+    assert.ok(nav.every((v,i)=>i===0 || v.x>nav[i-1].x),'all navigation items must stay in one row');
+    assert.ok(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal page overflow');
+  }
+  await user.setViewportSize({width:375,height:812});
   await capture('01-home');
   await user.click('[data-tab="bonuses"]');
   await user.locator('#growth-section').waitFor();
   assert.equal(await user.locator('#vilo-week .vilo-day').count(), 7);
   await capture('02-bonuses');
+  await user.click('#daily-claim');
+  await user.waitForFunction(() => document.getElementById('daily-claim').disabled && document.getElementById('daily-claim').textContent === 'Уже получено');
+  assert.equal(await user.locator('#vilo-week .is-done').count(),1);
+  await capture('02b-xp-claimed');
+
   await user.click('[data-tab="wallet"]');
   await user.locator('#balance-page').waitFor();
   assert.match(await user.locator('#wallet-available').innerText(), /\$\d/);
@@ -83,6 +97,15 @@ try {
   await user.selectOption('#task-sort','reward');
   await user.selectOption('#task-filter','all');
   assert.equal(await user.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await user.fill('#task-search','nothing-matches');
+  assert.equal(await user.locator('[data-submit]').count(),0);
+  await user.fill('#task-search','Проверка');
+  await user.click('#task-types [data-type=subscribe]');
+  assert.equal(await user.locator('[data-submit]').count(),0);
+  await user.click('#task-types [data-type=comment]');
+  assert.equal(await user.locator('[data-submit]').count(),1);
+  await user.click('#task-types [data-type=all]');
+  await user.fill('#task-search','');
   await capture('05-tasks');
 
   // Exercise both SQLite's numeric IDs and the text IDs returned by PostgreSQL.
