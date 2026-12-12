@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Composer, Context } from 'grammy';
-import { dbOne, dbMany, ensureTelegramUser, acknowledgeMenuCallback, BOT_BRAND, PUBLIC_COMMANDS, dashboardKeyboard, renderBotAvatar, configureBotIdentity, welcomeText, helpText, registerChatCommand, configureAppMenu } from './bot.js';
+import { dbOne, dbMany, ensureTelegramUser, acknowledgeMenuCallback, BOT_BRAND, PUBLIC_COMMANDS, dashboardKeyboard, renderBotAvatar, configureBotIdentity, welcomeText, helpText, registerChatCommand, configureAppMenu, appLink } from './bot.js';
 
 const pgCalls = [];
 const postgres = {
@@ -85,8 +85,10 @@ const keyboard=dashboardKeyboard('abcdef123456').inline_keyboard;
 assert.equal(keyboard.flat().length,6);
 assert.equal(keyboard.flat().filter(x=>x.text.includes('Реклама')).length,1);
 assert.ok(keyboard.flat().every(x=>x.web_app.url.includes('ref=abcdef123456')));
-assert.ok(keyboard.flat().some(x=>x.web_app.url.endsWith('#advertiser-section')));
-assert.ok(keyboard.flat().some(x=>x.web_app.url.endsWith('#menu')));
+assert.ok(keyboard.flat().some(x=>new URL(x.web_app.url,'https://test.invalid').searchParams.get('section')==='advertiser-section'));
+assert.deepEqual(keyboard.flat().map(x=>new URL(x.web_app.url,'https://test.invalid').searchParams.get('section')), [null,'tasks-section','advertiser-section','balance-page','menu','support']);
+assert.ok(keyboard.flat().every(x=>!new URL(x.web_app.url,'https://test.invalid').hash));
+assert.equal(new URL(appLink('withdraw-section','abcdef123456'),'https://test.invalid').searchParams.get('ref'),'abcdef123456');
 assert.ok(!PUBLIC_COMMANDS.some(x=>x.command==='channelpost'));
 let description='old',name='',short='',uploads=0;
 const fakeApi={

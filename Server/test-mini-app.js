@@ -62,6 +62,30 @@ try {
   await user.click('#retry-btn');
   await user.locator('#bottom-nav').waitFor();
   assert.equal(await user.locator('#bottom-nav .nav-item').count(), 5);
+  // Fresh Telegram launches include SDK parameters in the fragment, not a page hash.
+  const launch=await context.newPage();
+  for(const [section,selector,tab] of [
+    ['tasks-section','#tasks-page','tasks'],
+    ['advertiser-section','#advertiser-page','ads'],
+    ['balance-page','#balance-page','wallet'],
+    ['menu','#menu-index','menu'],
+    ['support','#support-page','menu'],
+    ['growth-section','#growth-section','menu'],
+    ['withdraw-section','#withdraw-form','wallet']
+  ]){
+    await launch.goto('/?section='+section+'#tgWebAppVersion=8.0&tgWebAppPlatform=android');
+    await launch.locator(selector).waitFor();
+    await launch.locator('#bottom-nav').waitFor();
+    assert.equal(await launch.locator('[data-tab="'+tab+'"]').getAttribute('aria-current'),'page');
+    assert.equal(new URL(launch.url()).searchParams.has('section'),false);
+    await launch.click('[data-tab="home"]');
+    await launch.locator('#home-page').waitFor();
+    await launch.reload();
+    await launch.locator('#home-page').waitFor();
+  }
+  await launch.goto('/?section=unknown#tgWebAppVersion=8.0');
+  await launch.locator('#home-page').waitFor();
+  await launch.close();
   await user.click('[data-tab="home"]');
   await user.locator('#home-page').waitFor();
   assert.match(await user.locator('.brand').innerText(), /EARNVILO/);
