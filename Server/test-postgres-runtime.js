@@ -66,6 +66,11 @@ try {
   assert.equal(analytics.status,200);
   const viloAnalyticsData=await analytics.json();
   assert.equal(viloAnalyticsData.mode,'rules-free');
+  assert.equal(viloAnalyticsData.diagnostics.database,true);
+  assert.equal(typeof viloAnalyticsData.finance.paid,'number');
+  assert.ok(Array.isArray(viloAnalyticsData.risks));
+  assert.equal(typeof viloAnalyticsData.support.open,'number');
+  assert.ok(viloAnalyticsData.development.length>0);
   assert.ok(viloAnalyticsData.totals.online>=1);
   assert.ok(viloAnalyticsData.pages.some(x=>x.section==='tasks'));
   assert.ok(viloAnalyticsData.recent.every(x=>x.userId!=='spoofed'));

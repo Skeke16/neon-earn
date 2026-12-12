@@ -65,6 +65,17 @@ try {
   await admin.click('[data-admin-go="ai"]');
   await admin.locator('#vilo-ai-status').filter({hasText:'Данные обновлены'}).waitFor();
   assert.equal(await admin.locator('#vilo-ai-metrics .stat-card').count(),8);
+  assert.equal(await admin.locator('[data-ai-go]').count(),8);
+  for(const name of ['diagnostics','risk','finance','moderation','support','development','chat','users']){
+    await admin.click('[data-ai-go="'+name+'"]');
+    await admin.locator('[data-ai-pane="'+name+'"]').waitFor();
+    assert.equal(await admin.locator('[data-ai-pane]:not(.hidden)').count(),1);
+  }
+  await admin.click('[data-ai-go="chat"]');
+  await admin.fill('#ai-question','Сколько онлайн?');
+  await admin.click('#ai-chat-form button');
+  await admin.locator('#ai-chat-log').filter({hasText:'Онлайн приблизительно'}).waitFor();
+
   assert.equal(await (await user.request.get('/api/admin/vilo-ai')).status(),401);
   // Fresh Telegram launches include SDK parameters in the fragment, not a page hash.
   const launch=await context.newPage();

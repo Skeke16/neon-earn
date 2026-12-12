@@ -80,7 +80,7 @@ $('task-form').addEventListener('submit', async event => {
 });
 
 const viloLabels={home:'Главная',tasks:'Задания',ads:'Реклама',wallet:'Кошелёк',menu:'Мой центр',profile:'Профиль',support:'Поддержка',history:'История',referrals:'Рефералы',bonuses:'Бонусы',achievements:'Достижения',ranking:'Рейтинг',games:'Игры',withdraw:'Вывод'};
-let viloRequest=0;
+let viloRequest=0,viloSnapshot=null;
 async function loadViloAI(){
  const request=++viloRequest;
  const status=$('vilo-ai-status');status.textContent='Загрузка…';
@@ -89,6 +89,8 @@ async function loadViloAI(){
    const data=await call('/api/admin/vilo-ai?days='+encodeURIComponent($('vilo-ai-period').value));
    if(request!==viloRequest)return;
    const metric=(label,value)=>'<article class="stat-card"><span class="stat-value">'+esc(value)+'</span><span class="stat-label">'+esc(label)+'</span></article>';
+   viloSnapshot=data;
+   renderViloModules(data);
    const t=data.totals,b=data.business;
    $('vilo-ai-metrics').innerHTML=[['Онлайн ≈',t.online],['Всего пользователей',t.total],['Новые за период',t.new_users],['Активные за период',t.active],['24 часа',t.daily],['7 дней',t.weekly],['30 дней',t.monthly],['Открытия',t.visits]].map(x=>metric(...x)).join('');
    $('vilo-ai-actions').innerHTML=[['Отправлено заданий',b.submissions],['Одобрено из них',b.approved],['Заявки на вывод',b.withdrawals],['Заявки на депозит',b.deposits],['Кампании',b.campaigns],['Обращения',b.tickets]].map(x=>metric(...x)).join('');
@@ -99,8 +101,50 @@ async function loadViloAI(){
  }catch(error){
    if(request!==viloRequest)return;
    for(const id of ['vilo-ai-metrics','vilo-ai-actions','vilo-ai-advice','vilo-ai-pages','vilo-ai-recent'])$(id).replaceChildren();
+   viloSnapshot=null;
+   for(const id of ['ai-diagnostics','ai-risks','ai-finance','ai-moderation','ai-support','ai-development','ai-chat-log'])$(id).replaceChildren();
    status.textContent=error.message;
  }finally{if(request===viloRequest)button.disabled=false;}
 }
 $('vilo-ai-refresh').addEventListener('click',loadViloAI);
 $('vilo-ai-period').addEventListener('change',loadViloAI);
+
+function selectAiModule(key){
+ document.querySelectorAll('[data-ai-pane]').forEach(el=>el.classList.toggle('hidden',el.dataset.aiPane!==key));
+ document.querySelectorAll('[data-ai-go]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.aiGo===key)));
+}
+document.querySelectorAll('[data-ai-go]').forEach(el=>el.addEventListener('click',()=>selectAiModule(el.dataset.aiGo)));
+function aiRows(id,rows){
+ $(id).innerHTML=rows.map(([label,value])=>'<div class="history-row"><strong>'+esc(label)+'</strong><span>'+esc(value)+'</span></div>').join('');
+}
+function aiMoney(n){return '$'+Number(n||0).toFixed(2);}
+function renderViloModules(d){
+ const x=d.diagnostics,f=d.finance,p=d.pending,u=d.support;
+ aiRows('ai-diagnostics',[['База данных',x.database?'Доступна':'Ошибка'],['Токен бота',x.telegramConfigured?'Настроен':'Не настроен'],['Админ-доступ',x.adminConfigured?'Настроен':'Не настроен'],['Активные задания',x.active_tasks],['Отрицательные балансы',x.invalid_balances],['Саморефералы',x.self_referrals]]);
+ aiRows('ai-finance',[['Балансы пользователей',aiMoney(f.balances)],['Рекламные балансы',aiMoney(f.ad_balances)],['Одобренные депозиты (по дате заявки)',aiMoney(f.deposits)],['Одобренные рекламные пополнения (по дате заявки)',aiMoney(f.topups)],['Отмечено выплаченным',aiMoney(f.paid)],['Комиссии выплаченных заявок',aiMoney(f.withdrawal_fees)],['Реферальные начисления',aiMoney(f.referral_costs)]]);
+ aiRows('ai-moderation',[['Задания',p.submissions],['Выводы',p.withdrawals],['Депозиты',p.deposits],['Рекламные пополнения',p.topups],['Кампании',p.campaigns]]);
+ aiRows('ai-support',[['Всего',u.total],['Открытые',u.open],['Без ответа более суток',u.older_day]]);
+ $('ai-risks').innerHTML=d.risks.map(r=>'<div class="history-row"><strong>Пользователь №'+esc(r.userId)+'</strong><span>'+esc(r.rejected)+' отклонений</span></div>').join('')||'<p class="form-hint">По текущему правилу сигналов нет. Это не гарантия отсутствия нарушений.</p>';
+ $('ai-development').innerHTML=d.development.map(r=>'<p class="form-hint">✦ '+esc(r)+'</p>').join('');
+}
+function answerVilo(question,d){
+ const q=question.toLowerCase(),t=d.totals,p=d.pending,f=d.finance;
+ if(/онлайн|посещ|пользовател|регистрац|активност/.test(q))return 'Пользователей всего: '+t.total+'. Новых за период: '+t.new_users+'. Активных за период: '+t.active+'. Онлайн приблизительно: '+t.online+'.';
+ if(/финанс|баланс|вывод|депозит|комисси|деньг|доход|прибыл/.test(q))return 'Отмечено выплаченным за период: '+aiMoney(f.paid)+'. Комиссии выплаченных заявок: '+aiMoney(f.withdrawal_fees)+'. Одобренные депозиты по дате заявки: '+aiMoney(f.deposits)+'. Чистая прибыль не рассчитывается. Выводов в очереди: '+p.withdrawals+'.';
+ if(/мошенн|риск|накрут|наруш/.test(q))return 'Сигналов повторных отклонений: '+d.risks.length+'. Это повод для ручной проверки, не доказательство мошенничества.';
+ if(/поддерж|обращен|тикет/.test(q))return 'Открытых обращений: '+d.support.open+'. Старше суток: '+d.support.older_day+'.';
+ if(/задани|модерац|реклам|кампан/.test(q))return 'Заданий на проверке: '+p.submissions+'. Кампаний на проверке: '+p.campaigns+'. Активных заданий: '+d.diagnostics.active_tasks+'.';
+ if(/диагност|ошиб|сервер|бот|баз/.test(q))return 'База доступна. Токен бота '+(d.diagnostics.telegramConfigured?'настроен':'не настроен')+'. Отрицательных балансов: '+d.diagnostics.invalid_balances+'. Журналы Render в этот режим не подключены.';
+ if(/развит|совет|улучш|рекоменд|рост/.test(q))return d.development.join('\n');
+ return 'В бесплатном режиме отвечаю только по темам сводки: посещения, финансы, риски, модерация, поддержка, диагностика и развитие.';
+}
+$('ai-chat-form').addEventListener('submit',event=>{
+ event.preventDefault();
+ const question=$('ai-question').value.trim();if(!question)return;
+ const log=$('ai-chat-log');
+ for(const [who,message] of [['Ты',question],['VILO AI',viloSnapshot?answerVilo(question,viloSnapshot):'Обнови аналитику, чтобы получить данные.']]){
+   const p=document.createElement('p');p.textContent=who+': '+message;log.append(p);
+ }
+ while(log.children.length>20)log.firstElementChild.remove();
+ $('ai-question').value='';log.scrollTop=log.scrollHeight;
+});
