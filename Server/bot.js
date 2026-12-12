@@ -12,6 +12,22 @@ function safeTelegramError(error) {
   return token ? message.replaceAll(token, '[REDACTED]') : message;
 }
 
+// Acknowledge the callback before database/network work. Telegram rejects old or
+// already-invalid callback IDs; do not process those stale menu requests.
+export async function acknowledgeMenuCallback(ctx, options) {
+  try {
+    if (options) await ctx.answerCallbackQuery(options);
+    else await ctx.answerCallbackQuery();
+    return true;
+  } catch (error) {
+    if (error?.error_code === 400 &&
+        /query is too old|query id is invalid/i.test(String(error.description || error.message || ''))) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 // Telegram startup calls (bot username, commands, Mini App menu button) occasionally fail with a
 // transient network error right after a cold start on Render. Retry them in the background so the
 // bot ends up fully configured without delaying the server start.
@@ -145,7 +161,7 @@ async function tasksText(db, user) {
     FROM tasks t
     LEFT JOIN submissions s ON s.task_id=t.id AND s.user_id=?
     LEFT JOIN advertiser_campaigns ac ON ac.id=t.campaign_id
-    WHERE t.active=1 AND s.id IS NULL
+    WHERE t.active=1 AND (s.id IS NULL OR s.status='rejected')
       AND (ac.user_id IS NULL OR ac.user_id<>?)
       AND (t.campaign_id IS NULL OR (SELECT COUNT(*) FROM submissions sx WHERE sx.task_id=t.id AND sx.status IN ('pending','approved')) < ac.quantity)
     ORDER BY t.id DESC LIMIT 8
@@ -191,6 +207,12 @@ export function startTelegramBot(app, db) {
   }
   if (!adminTelegramId) console.warn('ADMIN_TELEGRAM_ID is not configured; admin notifications are disabled.');
   bot.catch((error) => console.error('Telegram bot error:', safeTelegramError(error)));
+  // Account data and Mini App keyboards belong in a private chat only.
+  const privateBot = bot.chatType('private');
+  bot.callbackQuery(/^menu:(.+)$/, async (ctx, next) => {
+    if (ctx.chat?.type === 'private') return next();
+    await acknowledgeMenuCallback(ctx, { text: 'Открой NEON EARN в личном чате с ботом.', show_alert: true });
+  });
 
   bot.command('start', async (ctx) => {
     if (ctx.chat.type !== 'private') return ctx.reply('Открой NEON EARN в личном чате с ботом.');
@@ -199,16 +221,16 @@ export function startTelegramBot(app, db) {
     await sendWelcome(ctx, match ? match[1].toLowerCase() : '');
   });
 
-  bot.command('balance', async (ctx) => ctx.reply(await balanceText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: dashboardKeyboard() }));
-  bot.command('tasks', async (ctx) => ctx.reply(await tasksText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: { inline_keyboard: [[{ text: 'Открыть задания', web_app: { url: appLink('tasks-section') } }], [{ text: 'Главное меню', callback_data: 'menu:home' }]] } }));
-  bot.command('stats', async (ctx) => ctx.reply(await statsText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: dashboardKeyboard() }));
-  bot.command('id', (ctx) => ctx.reply('Твой Telegram ID: ' + ctx.from.id));
+  privateBot.command('balance', async (ctx) => ctx.reply(await balanceText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: dashboardKeyboard() }));
+  privateBot.command('tasks', async (ctx) => ctx.reply(await tasksText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: { inline_keyboard: [[{ text: 'Открыть задания', web_app: { url: appLink('tasks-section') } }], [{ text: 'Главное меню', callback_data: 'menu:home' }]] } }));
+  privateBot.command('stats', async (ctx) => ctx.reply(await statsText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: dashboardKeyboard() }));
+  privateBot.command('id', (ctx) => ctx.reply('Твой Telegram ID: ' + ctx.from.id));
 
 
-  bot.callbackQuery(/^menu:(.+)$/, async (ctx) => {
+  privateBot.callbackQuery(/^menu:(.+)$/, async (ctx) => {
+    if (!await acknowledgeMenuCallback(ctx)) return;
     const action = ctx.match[1];
     const user = await userByTelegramId(db, ctx.from.id);
-    await ctx.answerCallbackQuery();
     if (action === 'balance') return ctx.reply(await balanceText(db, user), { reply_markup: dashboardKeyboard() });
     if (action === 'stats') return ctx.reply(await statsText(db, user), { reply_markup: dashboardKeyboard() });
     if (action === 'tasks') return ctx.reply(await tasksText(db, user), { reply_markup: { inline_keyboard: [[{ text: '🎯 Перейти к заданиям', web_app: { url: appLink('tasks-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
@@ -227,7 +249,7 @@ export function startTelegramBot(app, db) {
     if (action === 'home') return ctx.reply('Главное меню NEON EARN. Выбери нужное действие:', { reply_markup: dashboardKeyboard() });
   });
 
-  bot.command('channelpost', async (ctx) => {
+  privateBot.command('channelpost', async (ctx) => {
     if (!adminTelegramId || String(ctx.from.id) !== adminTelegramId) {
       return ctx.reply('Эта команда доступна только администратору.');
     }
@@ -252,13 +274,13 @@ export function startTelegramBot(app, db) {
     }
   });
 
-  bot.command('help', (ctx) => ctx.reply(
+  privateBot.command('help', (ctx) => ctx.reply(
     'Команды NEON EARN:\n/start — главное меню\n/balance — мой баланс\n/tasks — задания и выполнение\n/stats — статистика\n/id — мой Telegram ID\n/help — помощь' +
     (adminTelegramId && String(ctx.from.id) === adminTelegramId ? '\n/admin — панель администратора' : ''),
     { reply_markup: dashboardKeyboard() }
   ));
 
-  bot.command('admin', async (ctx) => {
+  privateBot.command('admin', async (ctx) => {
     if (!adminTelegramId || String(ctx.from.id) !== adminTelegramId) return ctx.reply('Эта команда доступна только администратору.');
     await ctx.reply('Панель администратора NEON EARN:', { reply_markup: { inline_keyboard: [[{ text: '🔐 Открыть админ-панель', web_app: { url: appUrl.replace(/\/$/, '') + '/admin' } }]] } });
   });
