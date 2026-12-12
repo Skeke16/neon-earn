@@ -90,6 +90,9 @@ function renderDashboard() {
   $('home-rank').textContent = rank + ' · ур. ' + g.level;
   $('profile-display-name').textContent = me.firstName || me.username || 'Пользователь';
   $('profile-display-level').textContent = rank + ' · уровень ' + g.level;
+  $('profile-xp').textContent = g.xp + ' XP';
+  $('profile-progress-fill').style.width = Math.max(0,Math.min(100,Number(g.levelProgress)||0))+'%';
+  $('profile-progress').setAttribute('aria-valuenow',Math.max(0,Math.min(100,Number(g.levelProgress)||0)));
   $('home-xp').textContent = g.xp + ' XP';
   $('home-xp-next').textContent = 'Ещё ' + g.xpToNext + ' XP';
   const progress = Math.max(0, Math.min(100, Number(g.levelProgress) || 0));
@@ -122,10 +125,40 @@ function renderSupport() {
     (x.adminReply ? '<div class="panel"><strong>Ответ поддержки</strong><p>' + escapeHtml(x.adminReply) + '</p></div>' : '') + '</article>'
   ).join('') : '<p class="empty">Ты ещё не отправлял обращения.</p>';
 }
+function achievementArt(key) {
+  const glyphs = {
+    first_task:'<path d="m22 39 10 10 20-23"/>',
+    tasks_10:'<path d="m35 15 5 15 16 1-13 10 4 15-12-9-13 9 5-15-13-10 16-1Z"/>',
+    tasks_50:'<path d="m39 14-18 26h13l-3 17 20-28H38z"/>',
+    referral_1:'<circle cx="35" cy="25" r="8"/><path d="M20 50c0-17 30-17 30 0M51 23v12m-6-6h12"/>',
+    referral_5:'<circle cx="35" cy="25" r="7"/><circle cx="19" cy="32" r="5"/><circle cx="51" cy="32" r="5"/><path d="M23 50c0-13 24-13 24 0M8 50c0-10 10-13 16-8m22 0c6-5 16-2 16 8"/>',
+    streak_7:'<path d="M36 14c-7 13 3 16 1 24 5-3 7-8 7-12 13 15 11 29-9 29-18 0-21-16-7-29-2 9 4 9 8-12Z"/>'
+  };
+  const shape = Object.hasOwn(glyphs,key) ? glyphs[key] : glyphs.tasks_10;
+  return '<svg viewBox="0 0 70 70" class="achievement-emblem" aria-hidden="true"><path class="emblem-shell" d="M35 3 63 19 63 51 35 67 7 51 7 19Z"/><path class="emblem-inner" d="M35 9 57 22 57 48 35 61 13 48 13 22Z"/><g class="emblem-symbol">'+shape+'</g></svg>';
+}
+function renderAchievements() {
+  const items = state.growth?.achievements || [];
+  const selected = $('achievement-filters').querySelector('[aria-pressed="true"]')?.dataset.achievement || 'all';
+  const count = items.filter(a=>a.unlocked).length;
+  $('achievement-count').textContent = count + ' / ' + items.length;
+  const visible = items.filter(a=>selected==='all'||(selected==='unlocked'?a.unlocked:!a.unlocked));
+  $('achievement-list').innerHTML = visible.length ? visible.map(a=>
+    '<article class="achievement-card '+(a.unlocked?'unlocked':'locked')+'">'+achievementArt(a.key)+'<h3>'+escapeHtml(a.title)+'</h3><p>'+escapeHtml(a.description)+'</p><span class="achievement-xp">+'+Number(a.xp||0)+' XP</span><span class="achievement-state">'+(a.unlocked?'Получено':'Не открыто')+'</span></article>'
+  ).join('') : '<p class="panel empty">В этой категории пока нет достижений.</p>';
+}
+$('achievement-filters').addEventListener('click', event=>{
+  const b=event.target.closest('button[data-achievement]');
+  if(!b)return;
+  $('achievement-filters').querySelectorAll('button').forEach(item=>item.setAttribute('aria-pressed',String(item===b)));
+  renderAchievements();
+});
 function renderGrowth() {
   const g = state.growth;
   if (!g) return;
   $('growth-level').textContent = rankName(g.level) + ' · ур. ' + g.level;
+  const nextRank = [[3,'Silver'],[5,'Gold'],[10,'Platinum'],[20,'Diamond'],[30,'Legend']].find(([level])=>level>g.level);
+  $('rank-next').textContent = nextRank ? 'Следующий ранг: '+nextRank[1]+' · ур. '+nextRank[0] : 'Высший ранг достигнут';
   $('growth-xp').textContent = g.xp + ' XP';
   $('growth-next').textContent = 'Ещё ' + g.xpToNext + ' XP до уровня ' + (g.level + 1);
   $('growth-progress-fill').style.width = g.levelProgress + '%';
@@ -138,15 +171,22 @@ function renderGrowth() {
   const done = streak ? ((streak - 1) % 7) + 1 : 0;
   $('vilo-week').innerHTML = Array.from({length:7}, (_,i) => '<div class="vilo-day '+(i<done?'is-done':i===done?'is-next':'')+'"><span>День '+(i+1)+'</span><strong>'+(i<done?'✓':i===done?'✦':'·')+'</strong></div>').join('');
 
-  $('achievement-list').innerHTML = g.achievements.map(a =>
-    '<article class="task-card achievement-card ' + (a.unlocked ? 'unlocked' : 'locked') + '"><div class="task-top"><div><h3>' + (a.unlocked ? '🏆 ' : '🔒 ') + escapeHtml(a.title) + '</h3><p>' + escapeHtml(a.description) + '</p></div><span class="reward">+' + a.xp + ' XP</span></div><span class="task-status">' + (a.unlocked ? 'Получено' : 'Не открыто') + '</span></article>'
-  ).join('');
-  $('leaderboard-list').innerHTML = state.leaderboard.length ? state.leaderboard.map(row =>
-    '<div class="growth-row"><strong>#' + row.rank + ' ' + escapeHtml(row.name) + '</strong><span>' + row.xp + ' XP · ур. ' + row.level + '</span></div>'
-  ).join('') : '<p class="empty">Пока нет участников рейтинга.</p>';
-  $('referral-activity').innerHTML = g.referrals.length ? g.referrals.map(row =>
-    '<div class="growth-row"><div><strong>' + escapeHtml(row.firstName || (row.username ? '@' + row.username : 'Участник')) + '</strong><small>' + row.completed + ' выполнено</small></div><span class="task-status ' + (row.active ? 'approved' : 'pending') + '">' + (row.active ? 'Активен · +25 XP' : 'Пока не активен') + '</span></div>'
+  renderAchievements();
+  $('leaderboard-list').innerHTML = state.leaderboard.length ? state.leaderboard.map(row=>{
+    const rank=Number(row.rank)||0;
+    const name=String(row.name||'Участник');
+    const medal=rank>=1&&rank<=3?' medal-'+rank:'';
+    return '<div class="vilo-leader-row"><span class="vilo-position'+medal+'">'+rank+'</span><span class="vilo-user-avatar" aria-hidden="true">'+escapeHtml(Array.from(name)[0]||'?')+'</span><div class="vilo-leader-name"><strong>'+escapeHtml(name)+'</strong><small>'+rankName(Number(row.level))+' · ур. '+Number(row.level||1)+'</small></div><strong class="vilo-leader-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</strong></div>';
+  }).join('') : '<p class="empty">Пока нет участников рейтинга.</p>';
+  const members = Array.isArray(g.referrals)?g.referrals:[];
+  $('referral-active-count').textContent = members.filter(row=>row.active).length+' активных в списке';
+  const team = members.length ? members.map(row=>
+    '<div class="growth-row"><div><strong>' + escapeHtml(row.firstName || (row.username ? '@' + row.username : 'Участник')) + '</strong><small>' + Number(row.completed||0) + ' выполнено</small></div><span class="task-status ' + (row.active ? 'approved' : 'pending') + '">' + (row.active ? 'Активен · +25 XP' : 'Пока не активен') + '</span></div>'
   ).join('') : '<p class="empty">Пока никто не присоединился по твоей ссылке.</p>';
+  $('referral-activity').innerHTML=team;
+  $('referral-team-list').innerHTML=team;
+  $('share-referral').disabled=!safeHttpUrl(state.referrals?.link);
+
 }
 function renderAdvertiserAnalytics() {
   const a = state.advertiserAnalytics;
@@ -294,6 +334,18 @@ $('copy-referral-link').addEventListener('click', async () => {
   catch { $('referral-link').focus(); $('referral-link').select(); showToast('Выдели ссылку и скопируй её вручную.'); }
 });
 
+$('share-referral').addEventListener('click', async () => {
+  const link = safeHttpUrl(state.referrals?.link);
+  if (!link) return showToast('Реферальная ссылка пока недоступна.');
+  const shareUrl = 'https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Присоединяйся к EARNVILO!');
+  try {
+    if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl);
+    else if (navigator.share) await navigator.share({title:'EARNVILO',url:link});
+    else window.open(shareUrl,'_blank','noopener,noreferrer');
+  } catch (error) {
+    if(error?.name!=='AbortError') showToast('Не удалось поделиться. Можно скопировать ссылку.');
+  }
+});
 $('copy-advertiser-wallet').addEventListener('click', async () => {
   const address = $('advertiser-wallet').value;
   if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address)) return showToast('Адрес кошелька пока недоступен.');
