@@ -119,12 +119,28 @@ $('task-types').addEventListener('click', event => {
   renderTasks();
 });
 function renderSupport() {
-  const labels = { open:'Ожидает ответа', answered:'Есть ответ' };
-  $('support-history').innerHTML = state.support.length ? state.support.map(x =>
-    '<article class="task-card"><div class="task-top"><div><h3>№' + x.id + ' · ' + escapeHtml(x.subject) + '</h3><p>' + escapeHtml(x.message) + '</p></div><span class="task-status">' + (labels[x.status] || x.status) + '</span></div>' +
-    (x.adminReply ? '<div class="panel"><strong>Ответ поддержки</strong><p>' + escapeHtml(x.adminReply) + '</p></div>' : '') + '</article>'
-  ).join('') : '<p class="empty">Ты ещё не отправлял обращения.</p>';
+  const labels = {open:'Ожидает ответа',answered:'Есть ответ'};
+  const query=$('support-search').value.trim().toLowerCase(),filter=$('support-status').value;
+  $('support-open-count').textContent=state.support.filter(x=>x.status==='open').length;
+  const items=state.support.filter(x=>(filter==='all'||x.status===filter)&&(!query||[x.id,x.subject,x.message].some(v=>String(v??'').toLowerCase().includes(query))));
+  $('support-history').innerHTML=items.length?items.map(x=>'<article class="task-card workspace-ticket"><div class="workspace-ticket-top"><span class="muted">№'+escapeHtml(x.id)+' · '+escapeHtml(new Date(x.createdAt).toLocaleString('ru-RU'))+'</span><span class="task-status '+(x.status==='answered'?'approved':'pending')+'">'+(labels[x.status]||'Неизвестный статус')+'</span></div><h3>'+escapeHtml(x.subject)+'</h3><div class="workspace-message"><small>Ты</small><p>'+escapeHtml(x.message)+'</p></div>'+(x.adminReply?'<div class="workspace-message reply"><small>Поддержка EARNVILO</small><p>'+escapeHtml(x.adminReply)+'</p></div>':'<p class="form-hint">Ответ появится здесь после обработки обращения.</p>')+'</article>').join(''):'<div class="panel empty">'+(state.support.length?'Нет обращений по выбранному фильтру.':'У тебя пока нет обращений.')+'</div>';
 }
+function selectWorkspace(kind,pane){
+  const panes=[...document.querySelectorAll('[data-'+kind+'-pane]')];
+  if(!panes.some(el=>el.dataset[kind+'Pane']===pane))return;
+  panes.forEach(el=>el.classList.toggle('hidden',el.dataset[kind+'Pane']!==pane));
+  document.querySelectorAll('.workspace-tabs [data-'+kind+'-go]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset[kind+'Go']===pane)));
+}
+document.addEventListener('click',event=>{
+  const ad=event.target.closest('[data-ad-go]'),help=event.target.closest('[data-help-go]');
+  if(ad)selectWorkspace('ad',ad.dataset.adGo);
+  if(help)selectWorkspace('help',help.dataset.helpGo);
+});
+$('support-search').addEventListener('input',renderSupport);
+$('support-status').addEventListener('change',renderSupport);
+$('support-message').addEventListener('input',()=>{$('support-counter').textContent=$('support-message').value.length+' / 2000';});
+$('support-refresh').addEventListener('click',async()=>{const b=$('support-refresh');b.disabled=true;try{state.support=await api('/api/support');renderSupport();showToast('Обращения обновлены');}catch(e){showToast(e.message);}finally{b.disabled=false;}});
+
 function achievementArt(key) {
   const art = {first_task:'check',tasks_10:'coins',tasks_50:'bolt',referral_1:'team',referral_5:'team',streak_7:'flame'};
   const id = Object.hasOwn(art,key) ? art[key] : 'star';
@@ -215,16 +231,29 @@ function renderAdvertiser() {
     ? '<div class="history-title">История оплат рекламного баланса</div>' + a.topups.map(x =>
       '<article class="task-card"><div class="task-top"><div><h3>' + money(x.amount) + ' USDT</h3><p class="muted">TXID: ' + escapeHtml(x.txId || 'Старая заявка без TXID') + '</p></div><span class="task-status ' + escapeHtml(x.status) + '">' + (labels[x.status] || 'Неизвестный статус') + '</span></div></article>').join('')
     : '<p class="empty">Оплат пока нет.</p>';
-  $('campaign-history').innerHTML = (a.campaigns || []).length
-    ? '<div class="history-title">Мои кампании</div>' + a.campaigns.map(x =>
-      '<article class="task-card"><div class="task-top"><div><h3>' + escapeHtml(x.title) + '</h3><p>' + (labels[x.taskType] || 'Другое действие') + ' · ' + x.paidCount + '/' + x.quantity + ' выполнено</p><p class="muted">Бюджет заданий $' + money(x.totalBudget) + ' · комиссия 15% $' + money(x.platformFee || 0) + '</p></div><span class="reward">Всего $' + money(x.chargedTotal ?? x.totalBudget) + '</span></div><p class="task-status ' + escapeHtml(x.status) + '">' + (labels[x.status] || 'Неизвестный статус') + '</p></article>').join('')
-    : '<p class="empty">Рекламных кампаний пока нет.</p>';
+  $('ad-campaign-summary').textContent=(a.campaigns||[]).length+' кампаний';
+  renderCampaignList();
+  updateCampaignTotal();
 }
+function renderCampaignList(){
+  const labels={pending:'На модерации',approved:'Одобрена',rejected:'Отклонена',closed:'Завершена',subscribe:'Подписка',like:'Лайк',repost:'Репост',comment:'Комментарий',other:'Другое действие'};
+  const all=state.advertiser?.campaigns||[],query=$('campaign-search').value.trim().toLowerCase(),filter=$('campaign-status').value;
+  const campaigns=all.filter(x=>(filter==='all'||x.status===filter)&&(!query||String(x.title).toLowerCase().includes(query)));
+  $('campaign-history').innerHTML=campaigns.length?campaigns.map(x=>{
+    const total=Math.max(0,Number(x.quantity)||0),done=Math.max(0,Number(x.paidCount)||0),progress=total?Math.min(100,100*done/total):0;
+    return '<article class="task-card workspace-campaign"><div class="workspace-ticket-top"><span class="muted">№'+escapeHtml(x.id)+' · '+(labels[x.taskType]||'Задание')+'</span><span class="task-status '+escapeHtml(x.status)+'">'+(labels[x.status]||'Неизвестный статус')+'</span></div><h3>'+escapeHtml(x.title)+'</h3><div class="workspace-progress-label"><span>Подтверждено</span><strong>'+done+' / '+total+'</strong></div><div class="growth-progress" role="progressbar" aria-label="Выполнения" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><span style="width:'+progress+'%"></span></div><div class="workspace-money-row"><span>Бюджет $'+money(x.totalBudget)+'</span><strong>Всего $'+money(x.chargedTotal??x.totalBudget)+'</strong></div><p class="form-hint">Комиссия 15%: $'+money(x.platformFee||0)+'</p></article>';
+  }).join(''):'<div class="panel empty">'+(all.length?'Нет кампаний по выбранному фильтру.':'Кампаний пока нет. Создай первое задание.')+'</div>';
+}
+$('campaign-search').addEventListener('input',renderCampaignList);
+$('campaign-status').addEventListener('change',renderCampaignList);
 
 function updateCampaignTotal() {
-  const reward = Number($('campaign-reward').value) || 0;
-  const quantity = Number($('campaign-quantity').value) || 0;
-  const budget=Math.round(reward*quantity*100)/100; const fee=Math.round(budget*0.15*100)/100; $('campaign-total').textContent='Бюджет заданий: $'+money(budget)+' · комиссия 15%: $'+money(fee)+' · всего: $'+money(budget+fee);
+  const reward=Number($('campaign-reward').value)||0,quantity=Number($('campaign-quantity').value)||0;
+  const budget=Math.round(reward*quantity*100)/100,fee=Math.round(budget*0.15*100)/100;
+  $('campaign-total').textContent='Бюджет заданий: $'+money(budget)+' · комиссия 15%: $'+money(fee)+' · всего: $'+money(budget+fee);
+  const available=Number(state.advertiser?.balance)||0,missing=Math.max(0,Math.round((budget+fee-available)*100)/100);
+  $('campaign-affordability').textContent=missing>0?'Недостаточно рекламного баланса. Не хватает $'+money(missing):'Рекламного баланса достаточно для указанного бюджета.';
+  $('campaign-affordability').classList.toggle('insufficient',missing>0);
 }
 $('campaign-reward').addEventListener('input', updateCampaignTotal);
 $('campaign-quantity').addEventListener('input', updateCampaignTotal);
@@ -407,7 +436,7 @@ $('campaign-form').addEventListener('submit', async event => {
       description:$('campaign-description').value, url:$('campaign-url').value,
       reward:Number($('campaign-reward').value), quantity:Number($('campaign-quantity').value)
     }) });
-    showToast(result.message || 'Кампания отправлена на модерацию.'); form.reset(); updateCampaignTotal(); await loadApp();
+    showToast(result.message || 'Кампания отправлена на модерацию.'); form.reset(); updateCampaignTotal(); await loadApp(); selectWorkspace('ad','campaigns');
   } catch (error) { showToast(error.message); }
   finally { button.disabled = false; }
 });
@@ -493,7 +522,7 @@ function routeFromHash() {
   const menuRoutes = {
     '#tasks-section':'tasks-page', '#tasks-page':'tasks-page', '#menu-tasks-page':'tasks-page',
     '#withdraw-section':'balance-page', '#balance-page':'balance-page', '#balance-section':'balance-page', '#menu-balance-page':'balance-page',
-    '#advertiser-section':'advertiser-page', '#advertiser-page':'advertiser-page', '#menu-advertiser-page':'advertiser-page',
+    '#advertiser-funds':'advertiser-page', '#advertiser-section':'advertiser-page', '#advertiser-page':'advertiser-page', '#menu-advertiser-page':'advertiser-page',
     '#history-section':'history-page', '#history-page':'history-page', '#menu-history-page':'history-page',
     '#referral-section':'referral-section', '#menu-referral-section':'referral-section',
     '#growth-section':'growth-section', '#menu-growth-section':'growth-section', '#achievements-section':'achievements-section','#menu-achievements-section':'achievements-section','#ranking-section':'ranking-section','#menu-ranking-section':'ranking-section',
@@ -503,6 +532,7 @@ function routeFromHash() {
     activateTab('menu', false);
     openMenuPage(menuRoutes[hash]);
     if (hash === '#withdraw-section') toggleWithdrawal(true);
+    if(hash==='#advertiser-funds')selectWorkspace('ad','funds');
     return;
   }
   activateTab(tabFromHash(), false);
@@ -539,10 +569,14 @@ loadApp();
 $('support-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form=event.currentTarget, button=form.querySelector('[type="submit"]');
+  if(button.disabled)return;
+  const prefix=$('support-topic').value?'Категория: '+$('support-topic').value+'\n\n':'';
+  const message=$('support-message').value.trim();
+  if(message.length<5||prefix.length+message.length>2000)return showToast('Сообщение должно содержать от 5 до 2000 символов с категорией.');
   button.disabled=true;
   try {
-    const result=await api('/api/support',{method:'POST',body:JSON.stringify({subject:$('support-subject').value.trim(),message:$('support-message').value.trim()})});
-    showToast(result.message || 'Обращение отправлено.'); form.reset(); state.support=await api('/api/support'); renderSupport();
+    const result=await api('/api/support',{method:'POST',body:JSON.stringify({subject:$('support-subject').value.trim(),message:prefix+message})});
+    showToast(result.message || 'Обращение отправлено.'); form.reset(); $('support-counter').textContent='0 / 2000'; state.support=await api('/api/support'); $('support-status').value='all'; $('support-search').value=''; renderSupport(); selectWorkspace('help','tickets');
   } catch(error) { showToast(error.message); }
   finally { button.disabled=false; }
 });
