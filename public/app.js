@@ -31,9 +31,10 @@ function animateBalance(value) {
   const el = $('balance'), target = Number(value) || 0;
   const from = Number(el.textContent) || 0;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || from === target) { el.textContent=money(target); return; }
+  cancelAnimationFrame(animateBalance.frame || 0);
   const start=performance.now();
-  const tick=now=>{const t=Math.min(1,(now-start)/450);el.textContent=money(from+(target-from)*(1-Math.pow(1-t,3)));if(t<1)requestAnimationFrame(tick);};
-  requestAnimationFrame(tick);
+  const tick=now=>{const t=Math.min(1,(now-start)/450);el.textContent=money(from+(target-from)*(1-Math.pow(1-t,3)));if(t<1)animateBalance.frame=requestAnimationFrame(tick);};
+  animateBalance.frame=requestAnimationFrame(tick);
 }
 function renderTasks() {
   const filter = $('task-filter').value;
@@ -330,9 +331,11 @@ const menuPageTitles = {'tasks-page':'Задания','balance-page':'Вывод
 function openMenuPage(pageId) {
   if (!menuPageTitles[pageId]) return;
   $('menu-index').classList.add('hidden');
+  document.querySelector('.menu-intro')?.classList.add('hidden');
   document.querySelectorAll('.menu-subpage').forEach(page => page.classList.toggle('hidden', page.id !== pageId));
   $('menu-subpage-toolbar').classList.remove('hidden');
   $('menu-subpage-title').textContent = menuPageTitles[pageId];
+  $('menu-subpage-toolbar').classList.toggle('vilo-primary-page', ['tasks-page','growth-section','balance-page'].includes(pageId));
   updateNav(({ 'tasks-page':'tasks', 'growth-section':'bonuses', 'balance-page':'wallet', 'history-page':'wallet' })[pageId] || 'menu');
   history.replaceState(null, '', '#menu-' + pageId);
   window.scrollTo({ top:0, behavior:'smooth' });
@@ -340,6 +343,7 @@ function openMenuPage(pageId) {
 function showMenuIndex(updateHash = true) {
   document.querySelectorAll('.menu-subpage').forEach(page => page.classList.add('hidden'));
   $('menu-index').classList.remove('hidden');
+  document.querySelector('.menu-intro')?.classList.remove('hidden');
   $('menu-subpage-toolbar').classList.add('hidden');
   if (updateHash) updateNav('menu');
   if (updateHash) history.replaceState(null, '', '#menu');
