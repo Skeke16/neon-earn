@@ -30,8 +30,8 @@ function taskIcon(type) {
 function animateBalance(value) {
   const el = $('balance'), target = Number(value) || 0;
   const from = Number(el.textContent) || 0;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || from === target) { el.textContent=money(target); return; }
   cancelAnimationFrame(animateBalance.frame || 0);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || from === target) { el.textContent=money(target); return; }
   const start=performance.now();
   const tick=now=>{const t=Math.min(1,(now-start)/450);el.textContent=money(from+(target-from)*(1-Math.pow(1-t,3)));if(t<1)animateBalance.frame=requestAnimationFrame(tick);};
   animateBalance.frame=requestAnimationFrame(tick);
@@ -73,11 +73,20 @@ function renderTasks() {
   }));
 }
 
+function rankName(level) {
+  return level >= 30 ? 'Legend' : level >= 20 ? 'Diamond' : level >= 10 ? 'Platinum' : level >= 5 ? 'Gold' : level >= 3 ? 'Silver' : 'Bronze';
+}
+function activeStreak(daily) {
+  if (daily.claimedToday) return Math.max(0, Number(daily.streak) || 0);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
+  const yesterday = new Date(Date.UTC(Number(parts.year), Number(parts.month)-1, Number(parts.day)-1)).toISOString().slice(0,10);
+  return daily.lastClaim === yesterday ? Math.max(0, Number(daily.streak)||0) : 0;
+}
 function renderDashboard() {
   const g = state.growth, me = state.user;
   if (!g || !me) return;
   $('home-greeting').textContent = 'Привет, ' + (me.firstName || me.username || 'друг') + '!';
-  const rank = g.level >= 30 ? 'Legend' : g.level >= 20 ? 'Diamond' : g.level >= 10 ? 'Platinum' : g.level >= 5 ? 'Gold' : g.level >= 3 ? 'Silver' : 'Bronze';
+  const rank = rankName(g.level);
   $('home-rank').textContent = rank + ' · ур. ' + g.level;
   $('profile-display-name').textContent = me.firstName || me.username || 'Пользователь';
   $('profile-display-level').textContent = rank + ' · уровень ' + g.level;
@@ -116,16 +125,16 @@ function renderSupport() {
 function renderGrowth() {
   const g = state.growth;
   if (!g) return;
-  $('growth-level').textContent = g.levelName + ' · ур. ' + g.level;
+  $('growth-level').textContent = rankName(g.level) + ' · ур. ' + g.level;
   $('growth-xp').textContent = g.xp + ' XP';
   $('growth-next').textContent = 'Ещё ' + g.xpToNext + ' XP до уровня ' + (g.level + 1);
   $('growth-progress-fill').style.width = g.levelProgress + '%';
-  $('daily-streak').textContent = 'Текущая серия: ' + g.daily.streak + ' дн. · бонус начисляет опыт, не деньги.';
+  const streak = activeStreak(g.daily);
+  $('daily-streak').textContent = 'Текущая серия: ' + streak + ' дн. · бонус начисляет опыт, не деньги. Уже полученный XP сохраняется.';
   const dailyButton = $('daily-claim');
   dailyButton.disabled = g.daily.claimedToday;
   dailyButton.textContent = g.daily.claimedToday ? 'Уже получено' : 'Забрать XP';
   // Display verified streak only; never invent completed days or cash rewards.
-  const streak = Math.max(0, Number(g.daily.streak) || 0);
   const done = streak ? ((streak - 1) % 7) + 1 : 0;
   $('vilo-week').innerHTML = Array.from({length:7}, (_,i) => '<div class="vilo-day '+(i<done?'is-done':i===done?'is-next':'')+'"><span>День '+(i+1)+'</span><strong>'+(i<done?'✓':i===done?'✦':'·')+'</strong></div>').join('');
 
