@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { devNull } from 'node:os';
 import { once } from 'node:events';
+import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 
 // Use a disposable local database. No Telegram, wallet or production configuration is needed.
@@ -51,6 +52,9 @@ try {
   assert.equal(await admin.locator('#admin-tasks article').count(), 1);
 
   const user = await context.newPage();
+  const previewDir = process.env.UI_SCREENSHOTS_DIR;
+  if (previewDir) await mkdir(previewDir, { recursive: true });
+  const capture = async (name) => { if (previewDir) await user.screenshot({path:previewDir+'/'+name+'.png',animations:'disabled'}); };
   await user.route('**/api/health', route => route.fulfill({status:503, json:{ok:false}}), {times:1});
   await user.goto('/#tasks-page');
   await user.locator('#error-state').waitFor();
@@ -61,20 +65,25 @@ try {
   await user.locator('#home-page').waitFor();
   assert.match(await user.locator('.brand').innerText(), /EARNVILO/);
   assert.equal(await user.locator('#home-progress').getAttribute('role'), 'progressbar');
+  await capture('01-home');
   await user.click('[data-tab="bonuses"]');
   await user.locator('#growth-section').waitFor();
   assert.equal(await user.locator('#vilo-week .vilo-day').count(), 7);
+  await capture('02-bonuses');
   await user.click('[data-tab="wallet"]');
   await user.locator('#balance-page').waitFor();
   assert.match(await user.locator('#wallet-available').innerText(), /\$\d/);
+  await capture('03-wallet');
   await user.click('[data-tab="menu"]');
   await user.locator('#menu-index').waitFor();
+  await capture('04-profile');
   await user.click('[data-tab="tasks"]');
   await user.locator('#tasks-page').waitFor();
   await user.selectOption('#task-filter','available');
   await user.selectOption('#task-sort','reward');
   await user.selectOption('#task-filter','all');
   assert.equal(await user.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await capture('05-tasks');
 
   // Exercise both SQLite's numeric IDs and the text IDs returned by PostgreSQL.
   await user.click('[data-submit]');
@@ -104,6 +113,7 @@ try {
     await user.locator('#tasks-list .' + status).waitFor();
     if (!approved) await user.click('[data-submit]');
   }
+  await user.waitForFunction(() => document.getElementById('balance').textContent === '0.29');
   assert.equal(await user.textContent('#balance'), '0.29');
   assert.equal(await user.textContent('#completed-count'), '1');
   assert.equal(await user.locator('[data-submit]').count(), 0);
