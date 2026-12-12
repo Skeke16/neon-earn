@@ -94,6 +94,7 @@ try {
   await user.click('[data-tab="menu"]');
   await user.click('[data-tab="ads"]');
   await user.locator('[data-ad-pane="overview"]').waitFor();
+  assert.equal(await user.locator('[data-tab="ads"]').getAttribute('aria-current'),'page');
   await capture('09-advertiser-overview');
   await user.click('.workspace-tabs [data-ad-go="create"]');
   await user.fill('#campaign-reward','0.20');
@@ -210,6 +211,12 @@ try {
   assert.match(await user.textContent('#profile-xp'), /5 XP/);
   assert.equal(await user.locator('#menu-index .menu-tile').count(),5);
   assert.equal(await user.locator('#menu-index [data-open-menu="advertiser-page"]').count(),0);
+  for(const width of [320,375,430]){
+    await user.setViewportSize({width,height:812});
+    assert.ok(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.equal(await user.locator('#menu-index .hub-group').count(),3);
+  }
+  await user.setViewportSize({width:375,height:812});
   await capture('04-vilo-hub');
   await user.click('[data-open-menu="profile-page"]');
   await user.locator('#profile-page').waitFor();
@@ -304,7 +311,7 @@ try {
   assert.equal(await user.textContent('#completed-count'), '1');
   assert.equal(await user.locator('[data-submit]').count(), 0);
   await user.click('[data-tab="menu"]');
-  await user.click('[data-open-menu="growth-section"]');
+  await user.click('[data-open-menu="achievements-section"]');
   await user.click('#achievement-filters [data-achievement=unlocked]');
   assert.ok(await user.locator('#achievement-list .unlocked').count()>=1);
   await user.click('#achievement-filters [data-achievement=all]');
