@@ -101,3 +101,7 @@ body:has(#menu-page:not(.hidden)) .topbar .brand-mark{width:25px!important;heigh
 #bottom-nav .nav-item span:not(.vilo-orb){font-size:10px!important}
 @media(max-width:350px){#referral-section .vilo-referral-hero .vilo-art{width:165px!important;height:115px!important}#achievements-section .achievement-emblem{width:50px!important;height:50px!important}#growth-section .original-daily .growth-daily{grid-template-columns:minmax(0,1fr) 74px!important}#growth-section .original-daily .daily-gift{width:74px!important;height:74px!important}.original-feature{grid-template-columns:minmax(0,1fr) 75px}.original-feature .vilo-art{width:75px;height:75px}#balance-summary .balance-crystal{width:110px!important;height:122px!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+#balance-page .wallet-art.vilo-rendered{width:106px!important;height:98px!important;top:2px;right:6px;filter:drop-shadow(0 0 7px #2effd955)}
+#home-page .vilo-quick a:nth-child(3) .vilo-art{filter:drop-shadow(0 0 8px #ffa34466)}
+.original-feature.original-awards .vilo-art{width:103px;height:90px;filter:drop-shadow(0 0 8px #ff9f4477)}
