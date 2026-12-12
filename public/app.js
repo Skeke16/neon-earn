@@ -23,9 +23,12 @@ async function api(path, options = {}) {
 function setVisible(id, visible) { $(id).classList.toggle('hidden', !visible); }
 
 function renderTasks() {
-  $('task-count').textContent = state.tasks.length;
-  if (!state.tasks.length) { $('tasks-list').innerHTML = '<div class="panel empty">Сейчас активных заданий нет. Загляни позже.</div>'; return; }
-  $('tasks-list').innerHTML = state.tasks.map(task => {
+  const filter = $('task-filter').value;
+  const visibleTasks = state.tasks.filter(task => filter === 'all' || (filter === 'available' ? ['available','rejected'].includes(task.user_status) : task.user_status === filter));
+  if ($('task-sort').value === 'reward') visibleTasks.sort((a,b) => Number(b.reward) - Number(a.reward));
+  $('task-count').textContent = visibleTasks.length;
+  if (!visibleTasks.length) { $('tasks-list').innerHTML = '<div class="panel empty">Сейчас активных заданий нет. Загляни позже.</div>'; return; }
+  $('tasks-list').innerHTML = visibleTasks.map(task => {
     const status = task.user_status;
     const statusText = status === 'approved' ? 'Выполнено' : status === 'pending' ? 'На проверке' : status === 'rejected' ? 'Отклонено — можно отправить снова' : 'Доступно';
     const action = status === 'pending' || status === 'approved'
@@ -50,6 +53,30 @@ function renderTasks() {
   }));
 }
 
+function renderDashboard() {
+  const g = state.growth, me = state.user;
+  if (!g || !me) return;
+  $('home-greeting').textContent = 'Привет, ' + (me.firstName || me.username || 'друг') + '!';
+  const rank = g.level >= 30 ? 'Legend' : g.level >= 20 ? 'Diamond' : g.level >= 10 ? 'Platinum' : g.level >= 5 ? 'Gold' : g.level >= 3 ? 'Silver' : 'Bronze';
+  $('home-rank').textContent = rank + ' · ур. ' + g.level;
+  $('home-xp').textContent = g.xp + ' XP';
+  $('home-xp-next').textContent = 'Ещё ' + g.xpToNext + ' XP';
+  const progress = Math.max(0, Math.min(100, Number(g.levelProgress) || 0));
+  $('home-progress-fill').style.width = progress + '%';
+  $('home-progress').setAttribute('aria-valuenow', progress);
+  $('home-daily').textContent = g.daily.claimedToday ? 'Получен сегодня' : 'Доступен →';
+  const available = Math.max(0, Number(me.balance) || 0);
+  const walletProgress = Math.min(100, available / 5 * 100);
+  $('wallet-available').textContent = '$' + money(available);
+  $('wallet-progress-fill').style.width = walletProgress + '%';
+  $('wallet-progress').setAttribute('aria-valuenow', walletProgress);
+  $('wallet-next').textContent = available >= 5 ? 'Минимальная сумма набрана. Выплаты проверяются вручную.' : 'До минимальной суммы вывода осталось $' + money(5 - available);
+  const recommended = state.tasks.filter(t => ['available','rejected'].includes(t.user_status)).slice(0,3);
+  const types = {subscribe:'Подписка',like:'Лайк',repost:'Репост',comment:'Комментарий',other:'Задание'};
+  $('home-task-list').innerHTML = recommended.length ? recommended.map(t => '<a class="panel recommended-task" href="#tasks-section"><div><small>' + escapeHtml(types[t.task_type] || 'Задание') + '</small><strong>' + escapeHtml(t.title) + '</strong></div><span class="reward">+$' + money(t.reward) + ' →</span></a>').join('') : '<p class="panel empty">Нет новых доступных заданий.</p>';
+}
+$('task-filter').addEventListener('change', renderTasks);
+$('task-sort').addEventListener('change', renderTasks);
 function renderSupport() {
   const labels = { open:'Ожидает ответа', answered:'Есть ответ' };
   $('support-history').innerHTML = state.support.length ? state.support.map(x =>
@@ -161,7 +188,7 @@ async function loadApp() {
     $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
     $('completed-count').textContent = me.completed;
     $('pending-count').textContent = withdrawals.filter(w => w.status === 'pending').length + tasks.filter(t => t.user_status === 'pending').length;
-    renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport(); renderGrowth(); renderAdvertiserAnalytics();
+    renderDashboard(); renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport(); renderGrowth(); renderAdvertiserAnalytics();
     setVisible('loading', false); setVisible('app-content', true); setVisible('bottom-nav', true);
   } catch (error) {
     setVisible('loading', false); setVisible('error-state', true); $('error-message').textContent = error.message;
@@ -285,6 +312,7 @@ function openMenuPage(pageId) {
   document.querySelectorAll('.menu-subpage').forEach(page => page.classList.toggle('hidden', page.id !== pageId));
   $('menu-subpage-toolbar').classList.remove('hidden');
   $('menu-subpage-title').textContent = menuPageTitles[pageId];
+  updateNav(({ 'tasks-page':'tasks', 'growth-section':'bonuses', 'balance-page':'wallet', 'history-page':'wallet' })[pageId] || 'menu');
   history.replaceState(null, '', '#menu-' + pageId);
   window.scrollTo({ top:0, behavior:'smooth' });
 }
@@ -292,15 +320,23 @@ function showMenuIndex(updateHash = true) {
   document.querySelectorAll('.menu-subpage').forEach(page => page.classList.add('hidden'));
   $('menu-index').classList.remove('hidden');
   $('menu-subpage-toolbar').classList.add('hidden');
+  if (updateHash) updateNav('menu');
   if (updateHash) history.replaceState(null, '', '#menu');
   window.scrollTo({ top:0, behavior:'smooth' });
 }
 document.querySelectorAll('[data-open-menu]').forEach(button => button.addEventListener('click', () => openMenuPage(button.dataset.openMenu)));
 $('menu-back').addEventListener('click', () => showMenuIndex());
+function updateNav(active) {
+  document.querySelectorAll('.nav-item').forEach(link => {
+    const selected = link.dataset.tab === active;
+    link.classList.toggle('active', selected);
+    if (selected) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
+  });
+}
 function activateTab(name, updateHash = true) {
   const tab = tabTargets[name] ? name : 'home';
   Object.entries(tabTargets).forEach(([key, id]) => $(id).classList.toggle('hidden', key !== tab));
-  document.querySelectorAll('.nav-item').forEach(link => link.classList.toggle('active', link.dataset.tab === tab));
+  updateNav(tab === 'support' ? 'menu' : tab);
   if (tab === 'menu') showMenuIndex(false);
   if (updateHash) history.replaceState(null, '', {home:'#home',menu:'#menu',support:'#support'}[tab]);
   window.scrollTo({ top:0, behavior:'smooth' });
@@ -334,12 +370,14 @@ function routeFromHash() {
   activateTab(tabFromHash(), false);
 }
 document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('click', event => {
-  event.preventDefault(); activateTab(link.dataset.tab);
+  event.preventDefault();
+  const hash = link.getAttribute('href');
+  history.replaceState(null, '', hash); routeFromHash();
 }));
 document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); activateTab('home'); });
 window.addEventListener('hashchange', routeFromHash);
 routeFromHash();
-if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#09090f'); tg.setBackgroundColor?.('#09090f'); }
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#090C12'); tg.setBackgroundColor?.('#090C12'); }
 loadApp();
 
 $('support-form').addEventListener('submit', async event => {
