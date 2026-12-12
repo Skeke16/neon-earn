@@ -139,3 +139,10 @@ body.motion-paused *,body.motion-paused *::before,body.motion-paused *::after{an
 #referral-section .copy-row input{font-size:11px!important}
 #referral-section .copy-row .btn{min-height:40px!important;font-size:11px!important}
 #balance-page #open-withdraw[aria-expanded=true]{background:linear-gradient(160deg,#2d3854,#1e203a)!important;color:#eee!important;border-color:#5c6389!important}
+
+/* Explicitly override the high-specificity animation declarations on supported devices. */
+@media(prefers-reduced-motion:reduce){
+ #balance-summary .balance-crystal.hq-art,#home-page #balance-summary:after,#home-page .home-progress .rank-art,#home-page .vilo-quick .hq-art,#growth-section .original-daily .daily-gift,#growth-section .original-xp .xp-art,#ranking-section .vilo-podium:before,#ranking-section .place-1 .podium-avatar,#balance-page .wallet-progress .wallet-art.hq-art,#referral-section .vilo-referral-hero .hq-art,#bottom-nav .vilo-orb,.btn-primary:before,.vilo-action-purple:before,.vilo-reward-flare.is-celebrating,.achievement-card.is-unlocking .hq-art,.menu-subpage:not(.hidden){animation:none!important}
+ .growth-progress span,.btn,.nav-item,.vilo-quick a,.menu-tile,.achievement-card{transition:none!important}
+}
+body.motion-paused #balance-summary .balance-crystal.hq-art,body.motion-paused #growth-section .original-daily .daily-gift,body.motion-paused .btn-primary:before,body.motion-paused .vilo-action-purple:before{animation-play-state:paused!important}
