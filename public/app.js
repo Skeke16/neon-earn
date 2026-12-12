@@ -130,6 +130,10 @@ function selectWorkspace(kind,pane){
   if(!panes.some(el=>el.dataset[kind+'Pane']===pane))return;
   panes.forEach(el=>el.classList.toggle('hidden',el.dataset[kind+'Pane']!==pane));
   document.querySelectorAll('.workspace-tabs [data-'+kind+'-go]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset[kind+'Go']===pane)));
+  if(kind==='ad') {
+    $('advertiser-page').dataset.activePane=pane;
+    window.scrollTo({top:0,behavior:'instant'});
+  }
 }
 document.addEventListener('click',event=>{
   const ad=event.target.closest('[data-ad-go]'),help=event.target.closest('[data-help-go]');
@@ -225,6 +229,9 @@ function renderAdvertiser() {
   $('advertiser-balance').textContent = money(a.balance);
   const labels = { pending:'На модерации', approved:'Одобрена', rejected:'Отклонена', closed:'Завершена', subscribe:'Подписка', like:'Лайк', repost:'Репост', comment:'Комментарий', other:'Другое действие' };
   $('advertiser-wallet').value = a.depositAddress || 'Пополнение временно недоступно';
+  $('ad-payment-unavailable').classList.toggle('hidden',Boolean(a.depositAddress));
+  $('ad-payment-instructions').classList.toggle('hidden',!a.depositAddress);
+  $('topup-form').classList.toggle('hidden',!a.depositAddress);
   $('copy-advertiser-wallet').disabled = !a.depositAddress;
   $('topup-form').querySelector('button[type="submit"],button:not([type])').disabled = !a.depositAddress;
   $('topup-history').innerHTML = (a.topups || []).length
@@ -413,6 +420,7 @@ $('topup-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
   const button = form.querySelector('button[type="submit"],button:not([type])');
+  if(button.disabled||!state.advertiser?.depositAddress)return;
   const txId = $('topup-txid').value.trim().toLowerCase();
   if (!/^[a-f0-9]{64}$/.test(txId)) return showToast('TXID должен содержать 64 шестнадцатеричных символа.');
   button.disabled = true;
@@ -422,7 +430,7 @@ $('topup-form').addEventListener('submit', async event => {
     }) });
     showToast(result.message || 'TXID отправлен на проверку.'); form.reset(); await loadApp();
   } catch (error) { showToast(error.message); }
-  finally { button.disabled = false; }
+  finally { button.disabled = !state.advertiser?.depositAddress; }
 });
 
 $('campaign-form').addEventListener('submit', async event => {
@@ -533,6 +541,7 @@ function routeFromHash() {
     openMenuPage(menuRoutes[hash]);
     if (hash === '#withdraw-section') toggleWithdrawal(true);
     if(hash==='#advertiser-funds')selectWorkspace('ad','funds');
+    else if(menuRoutes[hash]==='advertiser-page'&&hash!=='#menu-advertiser-page')selectWorkspace('ad','overview');
     return;
   }
   activateTab(tabFromHash(), false);

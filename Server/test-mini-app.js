@@ -104,8 +104,29 @@ try {
   await user.click('.workspace-tabs [data-ad-go="campaigns"]');
   await user.fill('#campaign-search','несуществующая кампания');
   assert.match(await user.textContent('#campaign-history'),/Кампаний пока нет|Нет кампаний/);
-  await user.click('.workspace-tabs [data-ad-go="funds"]');
-  await user.locator('#topup-form').waitFor();
+  assert.equal(await user.locator('#advertiser-page [data-ad-go="funds"]').count(),1);
+  for(const width of [320,375,430]){
+    await user.setViewportSize({width,height:812});
+    await user.click('#ad-funds-tab');
+    await user.locator('#ad-funds-pane').waitFor();
+    assert.equal(await user.locator('#ad-funds-tab').getAttribute('aria-pressed'),'true');
+    assert.ok(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.ok(await user.locator('#advertiser-page .workspace-balance').evaluate(el=>el.getBoundingClientRect().height<120));
+    const address=await user.inputValue('#advertiser-wallet');
+    if(address==='Пополнение временно недоступно'){
+      await user.locator('#ad-payment-unavailable').waitFor();
+      await user.locator('#topup-form').waitFor({state:'hidden'});
+    }else{
+      await user.locator('#topup-form').waitFor();
+      assert.ok(await user.locator('#copy-advertiser-wallet').isEnabled());
+    }
+    await user.click('.workspace-tabs [data-ad-go="overview"]');
+  }
+  await user.setViewportSize({width:375,height:812});
+  await user.click('[data-tab="home"]');
+  await user.click('.home-actions a[href="#advertiser-funds"]');
+  await user.locator('#ad-funds-pane').waitFor();
+  await capture('13-advertiser-funds');
   await user.click('[data-tab="menu"]');
   await user.click('#menu-index a[href="#support"]');
   await user.locator('#support-form').waitFor();
