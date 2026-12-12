@@ -230,3 +230,61 @@ body{padding-bottom:calc(80px + env(safe-area-inset-bottom))!important}
 #achievement-list .achievement-card.unlocked{border-color:#c19465!important;box-shadow:inset 0 0 12px #ffd06b14!important}
 @media(max-width:350px){.balance-crystal.vilo-rendered{width:84px;height:94px;right:5px}.hero .balance-line{max-width:75%}.vilo-types button{padding:7px 9px}}
 @media(prefers-reduced-motion:reduce){.vilo-reward-flare.is-celebrating{animation:none!important;opacity:0}}
+
+/* Living Universe: individual emblems, rank card, community and invite experience. */
+.vilo-rank-hero{display:flex;align-items:center;gap:16px;padding:14px 17px!important;margin:0 0 14px;background:radial-gradient(ellipse at 13% 45%,#6d44934d,transparent 58%),linear-gradient(120deg,#272144,#191a31)!important;border-color:#956ac0!important;box-shadow:inset 0 0 14px #9750f21c!important}
+.vilo-rank-hero .vilo-art{width:75px;height:75px;filter:drop-shadow(0 0 9px #eab36955)}
+.vilo-rank-hero>div{min-width:0;display:grid;gap:5px}
+.vilo-rank-hero strong{font-size:21px;color:#ffe1a3;overflow-wrap:anywhere}
+.vilo-rank-hero small,.vilo-rank-hero .muted{font-size:12px}
+#achievement-list{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important;margin-bottom:20px}
+#achievement-list .achievement-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-width:0;text-align:center;border-radius:13px;border:1px solid #49415f;background:linear-gradient(160deg,#262139,#17192c);padding:9px 5px!important;gap:5px}
+#achievement-list .achievement-card.unlocked{background:radial-gradient(ellipse at 50% 20%,#74603444,transparent 70%),linear-gradient(160deg,#2b2442,#161c30)}
+#achievement-list .achievement-card.locked{opacity:1}
+.achievement-emblem{width:52px;height:52px;overflow:visible;color:#97a2d2}
+.emblem-shell{fill:#20273e;stroke:currentColor;stroke-width:2.5}
+.emblem-inner{fill:#151b2e;stroke:currentColor;stroke-width:1;opacity:.85}
+.emblem-symbol{fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.unlocked .achievement-emblem{color:#ffcf72;filter:drop-shadow(0 0 5px #ffc45c88)}
+.unlocked:nth-child(3n+2) .achievement-emblem{color:#62f8dd;filter:drop-shadow(0 0 5px #62f8dd66)}
+.unlocked:nth-child(3n+3) .achievement-emblem{color:#c698ff;filter:drop-shadow(0 0 5px #c698ff88)}
+.achievement-card h3{font-size:12px;line-height:1.25;margin:0;color:#f6f2ff;overflow-wrap:anywhere}
+.achievement-card p{font-size:10px;line-height:1.35;margin:0;color:#b7b4ce;overflow-wrap:anywhere;flex:1}
+.achievement-xp{font-size:11px;font-weight:800;color:#e7c98a}
+.achievement-state{font-size:9px;color:#a6a5ba}
+.unlocked .achievement-state{color:#58e4c3}
+.achievement-filters{margin-bottom:0}
+#achievement-list>.empty{grid-column:1/-1}
+#leaderboard-list{padding:4px 12px!important}
+.vilo-leader-row{display:grid;grid-template-columns:28px 35px minmax(0,1fr) auto;align-items:center;gap:9px;padding:11px 0;border-bottom:1px solid #51466055}
+.vilo-leader-row:last-child{border:0}
+.vilo-position{display:grid;place-items:center;width:25px;height:25px;border-radius:9px;background:#26263e;color:#c7c4dc;font-size:12px;font-weight:800}
+.vilo-position.medal-1{background:linear-gradient(145deg,#ffe29b,#d49839);color:#38210b;box-shadow:0 0 8px #efac3855}
+.vilo-position.medal-2{background:linear-gradient(145deg,#e0e9ff,#8e9dbb);color:#252a3b}
+.vilo-position.medal-3{background:linear-gradient(145deg,#ffc296,#b46d45);color:#382019}
+.vilo-user-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#43367c,#203c62);border:1px solid #7c76bc;color:#e9dcff;font-size:14px;font-weight:700}
+.vilo-leader-name{display:grid;gap:3px;min-width:0}
+.vilo-leader-name strong{font-size:13px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.vilo-leader-name small{font-size:10px;color:#b4b0cf}
+.vilo-leader-xp{font-size:12px;white-space:nowrap;color:#60ffe0}
+.vilo-profile-progress{width:min(100%,310px);display:grid;gap:7px;padding-top:6px}
+.vilo-profile-progress>div:first-child{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#c8c5db}
+.vilo-profile-progress strong{color:#e3ccff;font-size:13px}
+.vilo-profile-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:7px;margin-top:5px}
+.vilo-profile-shortcuts a{display:grid;place-items:center;min-height:36px;padding:5px;text-decoration:none;border-radius:10px;border:1px solid #5e517c;background:#26233f;font-size:12px;color:#e8dfff}
+.vilo-referral-hero{display:flex;align-items:center;gap:14px;padding:10px 0 14px;border-bottom:1px solid #51466088;margin-bottom:15px}
+.vilo-referral-hero .vilo-art{width:85px;height:85px;filter:drop-shadow(0 0 12px #726cff66)}
+.vilo-referral-hero h3{font-size:20px;margin:0 0 7px}
+.vilo-referral-hero p{font-size:12px;color:#c5c0dc;line-height:1.5;margin:0}
+#referral-section .copy-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+#referral-section .copy-row input{min-width:0;width:100%;font-size:12px}
+#referral-section .stats-grid{margin:12px 0;gap:8px}
+#referral-section .stat-card{padding:12px!important;min-width:0}
+#referral-section .stat-value{font-size:22px;overflow-wrap:anywhere}
+#share-referral{margin:0 0 9px}
+#share-referral:disabled{opacity:.55}
+.vilo-referral-team{border-top:1px solid #51466088;padding-top:14px;margin-top:14px}
+.vilo-referral-team .section-heading{margin-bottom:10px}
+.vilo-referral-team h2{font-size:17px!important}
+.vilo-referral-team .growth-row{gap:8px}
+@media(max-width:350px){#achievement-list{gap:5px!important}.achievement-card h3{font-size:11px}.achievement-emblem{width:46px;height:46px}.vilo-leader-row{grid-template-columns:24px 29px minmax(0,1fr) auto;gap:6px}.vilo-user-avatar{width:29px;height:29px}.vilo-leader-xp{font-size:11px}}
