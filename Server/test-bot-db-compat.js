@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { dbOne, dbMany, ensureTelegramUser, acknowledgeMenuCallback } from './bot.js';
+import { dbOne, dbMany, ensureTelegramUser, acknowledgeMenuCallback, BOT_BRAND, PUBLIC_COMMANDS, dashboardKeyboard, renderBotAvatar, configureBotIdentity } from './bot.js';
 
 const pgCalls = [];
 const postgres = {
@@ -76,3 +76,32 @@ await assert.rejects(acknowledgeMenuCallback({ async answerCallbackQuery() { thr
 const options = { text: 'Private chat only', show_alert: true };
 assert.equal(await acknowledgeMenuCallback({ async answerCallbackQuery(received) { assert.deepEqual(received, options); } }, options), true);
 console.log('Telegram menu callback acknowledgement tests passed.');
+
+const avatar=await renderBotAvatar();
+assert.equal(avatar[0],255);assert.equal(avatar[1],216);
+assert.ok(avatar.length>1000);
+const keyboard=dashboardKeyboard('abcdef123456').inline_keyboard;
+assert.equal(keyboard.flat().length,6);
+assert.equal(keyboard.flat().filter(x=>x.text.includes('рекламу')).length,1);
+assert.ok(keyboard.flat().every(x=>x.web_app.url.includes('ref=abcdef123456')));
+assert.ok(keyboard.flat().some(x=>x.web_app.url.endsWith('#advertiser-section')));
+assert.ok(keyboard.flat().some(x=>x.web_app.url.endsWith('#menu')));
+assert.ok(!PUBLIC_COMMANDS.some(x=>x.command==='channelpost'));
+let description='old',name='',short='',uploads=0;
+const fakeApi={
+ async getMyDescription(){return {description}},
+ async getMyName(){return {name}},
+ async getMyShortDescription(){return {short_description:short}},
+ async setMyName(v){name=v},
+ async setMyShortDescription(v){short=v},
+ async setMyDescription(v){description=v}
+};
+await configureBotIdentity(fakeApi,async()=>{uploads++});
+assert.equal(name,BOT_BRAND.name);
+assert.equal(description,BOT_BRAND.description);
+await configureBotIdentity(fakeApi,async()=>{uploads++});
+assert.equal(uploads,1,'do not upload the same avatar at each startup');
+description='previous';
+await assert.rejects(configureBotIdentity(fakeApi,async()=>{throw Error('upload failed')}),/upload failed/);
+assert.equal(description,'previous','failed avatar must leave branding marker unset');
+console.log('EARNVILO bot branding, menu, JPEG avatar and safe retry tests passed.');

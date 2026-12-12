@@ -427,7 +427,7 @@ app.post('/api/tasks/:id/check', auth, growthActionLimiter, async (req, res) => 
       return { already: false };
     })();
     if (result.already) return res.json({ ok: true, already: true, message: 'Это задание уже было засчитано.' });
-    notifyUser(req.user.telegram_id, 'Подписка подтверждена автоматически! На баланс NEON EARN начислено $' + Number(task.reward).toFixed(2) + '.');
+    notifyUser(req.user.telegram_id, 'Подписка подтверждена автоматически! На баланс EARNVILO начислено $' + Number(task.reward).toFixed(2) + '.');
     return res.json({ ok: true, message: 'Подписка подтверждена! Награда начислена на баланс.' });
   } catch (error) {
     console.error('Telegram task auto-check failed:', error instanceof Error ? error.message.replaceAll(process.env.BOT_TOKEN || '', '[REDACTED]') : 'Unknown error');
@@ -458,7 +458,7 @@ app.post('/api/tasks/:id/submit', auth, growthActionLimiter, (req, res) => {
 
     if (result.conflict) return res.status(409).json({ error: 'Ты уже отправил это задание на проверку' });
     if (result.full) return res.status(409).json({ error: 'Все места в этом задании уже заняты' });
-    notifyAdmin('NEON EARN: новое подтверждение задания. Telegram ID: ' + req.user.telegram_id + '. Задание: ' + task.title + '. Проверь его в панели администратора.');
+    notifyAdmin('EARNVILO: новое подтверждение задания. Telegram ID: ' + req.user.telegram_id + '. Задание: ' + task.title + '. Проверь его в панели администратора.');
     res.json({ ok: true, message: 'Подтверждение отправлено на проверку' });
   } catch (error) {
     console.error('Не удалось отправить задание на проверку:', error instanceof Error ? error.message : 'Unknown error');
@@ -493,7 +493,7 @@ app.post('/api/withdrawals', auth, (req, res) => {
 
   try {
     tx();
-    const fee=Math.round(amount*0.10*100)/100; const netAmount=Math.round((amount-fee)*100)/100; notifyAdmin('NEON EARN: заявка на вывод $'+amount.toFixed(2)+'. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Способ: '+method+'. Проверь реквизиты в панели администратора.'); res.json({ok:true,fee,netAmount,message:'Заявка отправлена. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+' (до комиссии платёжной сети).'});
+    const fee=Math.round(amount*0.10*100)/100; const netAmount=Math.round((amount-fee)*100)/100; notifyAdmin('EARNVILO: заявка на вывод $'+amount.toFixed(2)+'. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Способ: '+method+'. Проверь реквизиты в панели администратора.'); res.json({ok:true,fee,netAmount,message:'Заявка отправлена. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+' (до комиссии платёжной сети).'});
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -537,7 +537,7 @@ app.post('/api/admin/submissions/:id/review', admin, (req, res) => {
   try {
     tx();
     notifyUser(reviewedTelegramId, approved
-      ? 'Твоё задание одобрено. Вознаграждение начислено на баланс NEON EARN.'
+      ? 'Твоё задание одобрено. Вознаграждение начислено на баланс EARNVILO.'
       : 'Твоё задание отклонено. Исправь подтверждение и отправь его повторно.');
     res.json({ ok: true });
   } catch (error) {
@@ -653,7 +653,7 @@ app.post('/api/support', auth, (req,res) => {
   const message=String(req.body?.message||'').trim();
   if(subject.length<3||subject.length>120||message.length<5||message.length>2000) return res.status(400).json({error:'Укажи тему (3–120 символов) и вопрос (5–2000 символов)'});
   const result=db.prepare('INSERT INTO support_tickets (user_id,subject,message) VALUES (?,?,?)').run(req.user.id,subject,message);
-  notifyAdmin('NEON EARN: новое обращение в поддержку №'+result.lastInsertRowid+'. Telegram ID: '+req.user.telegram_id+'. Тема: '+subject);
+  notifyAdmin('EARNVILO: новое обращение в поддержку №'+result.lastInsertRowid+'. Telegram ID: '+req.user.telegram_id+'. Тема: '+subject);
   res.json({ok:true,id:result.lastInsertRowid,message:'Обращение отправлено. Ответ появится в разделе поддержки.'});
 });
 
@@ -666,7 +666,7 @@ app.post('/api/admin/support/:id/reply', admin, (req,res) => {
   const ticket=db.prepare("SELECT s.id,s.user_id,u.telegram_id FROM support_tickets s JOIN users u ON u.id=s.user_id WHERE s.id=?").get(req.params.id);
   if(!ticket) return res.status(404).json({error:'Обращение не найдено'});
   db.prepare("UPDATE support_tickets SET admin_reply=?,status='answered',replied_at=CURRENT_TIMESTAMP WHERE id=?").run(reply,ticket.id);
-  notifyUser(ticket.telegram_id,'Ответ поддержки NEON EARN на обращение №'+ticket.id+':\\n'+reply);
+  notifyUser(ticket.telegram_id,'Ответ поддержки EARNVILO на обращение №'+ticket.id+':\\n'+reply);
   res.json({ok:true});
 });
 
@@ -689,7 +689,7 @@ app.post('/api/deposits/verify', auth, (req,res) => {
   try {
     const result = db.prepare("INSERT INTO crypto_deposits (user_id,tx_id,amount,address,status) VALUES (?,?,?,?, 'pending')")
       .run(req.user.id, txId, amount, depositAddress);
-    notifyAdmin('NEON EARN: новая заявка на пополнение USDT TRC20. ID заявки: ' + result.lastInsertRowid + '. Сумма: ' + amount.toFixed(2) + ' USDT. Telegram ID: ' + req.user.telegram_id + '. TXID: ' + txId + '. Проверь поступление в Bybit и обработай в админке.');
+    notifyAdmin('EARNVILO: новая заявка на пополнение USDT TRC20. ID заявки: ' + result.lastInsertRowid + '. Сумма: ' + amount.toFixed(2) + ' USDT. Telegram ID: ' + req.user.telegram_id + '. TXID: ' + txId + '. Проверь поступление в Bybit и обработай в админке.');
     res.json({ ok:true, message:'Заявка отправлена. Баланс изменится только после твоего подтверждения администратором.' });
   } catch(error) {
     if (String(error.message).includes('UNIQUE')) return res.status(409).json({ error:'Этот TXID уже отправляли. Повторное зачисление запрещено.' });
@@ -751,7 +751,7 @@ app.post('/api/advertiser/topups', auth, (req,res) => {
   }
   const result = db.prepare('INSERT INTO advertiser_topups (user_id,amount,payment_details) VALUES (?,?,?)')
     .run(req.user.id, amount, details);
-  notifyAdmin('NEON EARN: заявка на пополнение рекламного баланса $' + amount.toFixed(2) +
+  notifyAdmin('EARNVILO: заявка на пополнение рекламного баланса $' + amount.toFixed(2) +
     '. Telegram ID: ' + req.user.telegram_id + '. Проверь в панели администратора.');
   res.json({ ok: true, id: result.lastInsertRowid, message: 'Заявка на пополнение отправлена администратору' });
 });
@@ -775,7 +775,7 @@ app.post('/api/advertiser/campaigns', auth, (req,res) => {
       db.prepare('UPDATE users SET advertiser_balance=advertiser_balance-? WHERE id=?').run(chargedTotal,req.user.id);
       return db.prepare('INSERT INTO advertiser_campaigns (user_id,title,description,task_type,reward,quantity,total_budget,platform_fee,charged_total,url) VALUES (?,?,?,?,?,?,?,?,?,?)').run(req.user.id,title,description,type,reward,quantity,total,platformFee,chargedTotal,safeUrl).lastInsertRowid;
     })();
-    notifyAdmin('NEON EARN: новая рекламная кампания. ID: '+campaignId+'. '+title+'. Бюджет: $'+total.toFixed(2)+'. Комиссия: $'+platformFee.toFixed(2)+'. Всего: $'+chargedTotal.toFixed(2)+'.');
+    notifyAdmin('EARNVILO: новая рекламная кампания. ID: '+campaignId+'. '+title+'. Бюджет: $'+total.toFixed(2)+'. Комиссия: $'+platformFee.toFixed(2)+'. Всего: $'+chargedTotal.toFixed(2)+'.');
     res.json({ok:true,id:campaignId,message:'Бюджет $'+total.toFixed(2)+' + комиссия 15% ($'+platformFee.toFixed(2)+') = $'+chargedTotal.toFixed(2)+'.'});
   } catch(error) { res.status(400).json({error:error.message}); }
 });
@@ -795,7 +795,7 @@ app.post('/api/admin/advertisers/topups/:id/review', admin, (req,res)=>{
       if(approved) db.prepare('UPDATE users SET advertiser_balance=advertiser_balance+? WHERE id=?').run(item.amount,item.user_id);
       db.prepare("UPDATE advertiser_topups SET status=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?").run(approved?'approved':'rejected',item.id);
     })();
-    notifyUser(telegramId,approved?'Пополнение рекламного баланса NEON EARN подтверждено.':'Заявка на пополнение рекламного баланса отклонена.');
+    notifyUser(telegramId,approved?'Пополнение рекламного баланса EARNVILO подтверждено.':'Заявка на пополнение рекламного баланса отклонена.');
     res.json({ok:true});
   }catch(error){res.status(400).json({error:error.message});}
 });
@@ -826,7 +826,7 @@ const server = app.listen(PORT, '0.0.0.0', () => {
 });
 
 function shutdown(signal) {
-  console.log(signal + ' received; shutting down NEON EARN.');
+  console.log(signal + ' received; shutting down EARNVILO.');
   stopTelegramBot();
   server.close(() => {
     db.close();
