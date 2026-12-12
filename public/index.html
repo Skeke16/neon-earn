@@ -12,9 +12,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
-  <link rel="stylesheet" href="/premium.css?v=2" />
+  <link rel="stylesheet" href="/premium.css?v=3" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/app.js?v=5"></script>
+  <script defer src="/app.js?v=6"></script>
   <script defer src="/games.js?v=1"></script>
 </head>
 <body>
@@ -31,11 +31,11 @@
 
     <div id="app-content" class="hidden">
       <section class="tab-page" id="home-page">
-        <div class="welcome-panel vilo-greeting"><svg class="vilo-art greeting-fox" aria-hidden="true"><use href="/vilo-art.svg#fox"></use></svg><span class="eyebrow"><span class="live-dot"></span> ТВОИ УСИЛИЯ. ТВОЯ НАГРАДА.</span><h1 id="home-greeting">Твой день, твои возможности</h1><p>Каждое действие имеет ценность.</p></div>
+        <div class="welcome-panel vilo-greeting"><img class="vilo-art greeting-fox vilo-rendered" src="/art/fox.webp" alt="" aria-hidden="true" decoding="async"><span class="eyebrow"><span class="live-dot"></span> ТВОИ УСИЛИЯ. ТВОЯ НАГРАДА.</span><h1 id="home-greeting">Твой день, твои возможности</h1><p>Каждое действие имеет ценность.</p></div>
 
 <section class="hero" id="balance-summary">
                 
-                <svg class="vilo-art balance-crystal" aria-hidden="true"><use href="/vilo-art.svg#crystal"></use></svg><div class="hero-orbit"></div><div class="eyebrow"><span class="live-dot"></span> ЛИЧНЫЙ КАБИНЕТ</div>
+                <img class="vilo-art balance-crystal vilo-rendered" src="/art/crystal.webp" alt="" aria-hidden="true" decoding="async"><div class="hero-orbit"></div><div class="eyebrow"><span class="live-dot"></span> ЛИЧНЫЙ КАБИНЕТ</div>
                 <p class="muted hero-label">Доступный баланс</p>
                 <div class="balance-line"><span class="currency">$</span><strong id="balance">0.00</strong></div>
                 <div class="hero-bottom"><span class="balance-caption">Доступно к выводу · USD</span><button class="icon-button" id="refresh-btn" aria-label="Обновить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"/></svg></button></div>
@@ -47,7 +47,7 @@
         <div class="growth-progress" role="progressbar" id="home-progress" aria-label="Прогресс уровня" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="home-progress-fill"></span></div>
         <a class="home-bonus-link" href="#growth-section"><span>✦ Ежедневный бонус XP</span><strong id="home-daily">Открыть →</strong></a>
       </section>
-      <div class="vilo-quick"><a href="#growth-section"><svg class="vilo-art " aria-hidden="true"><use href="/vilo-art.svg#gift"></use></svg><span>Ежедневный бонус</span></a><a href="#games-section"><svg class="vilo-art " aria-hidden="true"><use href="/vilo-art.svg#orbit"></use></svg><span>Мини-игры</span></a><a href="#referral-section"><svg class="vilo-art " aria-hidden="true"><use href="/vilo-art.svg#crystal"></use></svg><span>Пригласить друзей</span></a></div>
+      <div class="vilo-quick"><a href="#growth-section"><img class="vilo-art  vilo-rendered" src="/art/gift.webp" alt="" aria-hidden="true" decoding="async"><span>Ежедневный бонус</span></a><a href="#games-section"><svg class="vilo-art " aria-hidden="true"><use href="/vilo-art.svg#orbit"></use></svg><span>Мини-игры</span></a><a href="#referral-section"><img class="vilo-art  vilo-rendered" src="/art/crystal.webp" alt="" aria-hidden="true" decoding="async"><span>Пригласить друзей</span></a></div>
       <section class="section home-recommendations"><div class="section-heading"><div><span class="eyebrow">ВОЗМОЖНОСТИ</span><h2>Задания для тебя</h2></div><a href="#tasks-section">Все задания →</a></div><div id="home-task-list" class="task-list"></div></section>
 <section class="stats-grid" id="stats-section">
         <article class="stat-card"><span class="stat-icon purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.2 6.1L20 10l-5.8 2.1L12 18l-2.2-5.9L4 10l5.8-1.9L12 2Z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg></span><span class="stat-value" id="completed-count">0</span><span class="stat-label">Выполнено заданий</span></article>
@@ -57,7 +57,7 @@
 
       <section class="tab-page hidden" id="menu-page">
 <div class="menu-intro"><span class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</span><h1>Профиль</h1><p>Управляй аккаунтом и отслеживай свой прогресс.</p></div>
-<div id="menu-index" class="menu-index"><div class="panel vilo-profile"><svg class="vilo-art " aria-hidden="true"><use href="/vilo-art.svg#fox"></use></svg><strong id="profile-display-name">Пользователь</strong><span id="profile-display-level">Уровень 1</span></div><a class="menu-tile" href="#support"><span class="menu-tile-icon">?</span><span><strong>Поддержка</strong><small>Помощь и ответы на вопросы</small></span><b>›</b></a>
+<div id="menu-index" class="menu-index"><div class="panel vilo-profile"><img class="vilo-art  vilo-rendered" src="/art/fox.webp" alt="" aria-hidden="true" decoding="async"><strong id="profile-display-name">Пользователь</strong><span id="profile-display-level">Уровень 1</span></div><a class="menu-tile" href="#support"><span class="menu-tile-icon">?</span><span><strong>Поддержка</strong><small>Помощь и ответы на вопросы</small></span><b>›</b></a>
   <button class="menu-tile" data-open-menu="tasks-page"><span class="menu-tile-icon">⚡</span><span><strong>Задания</strong><small>Выполняй задания и получай награды</small></span><b>›</b></button>
   <button class="menu-tile" data-open-menu="balance-page"><span class="menu-tile-icon">💳</span><span><strong>Вывод средств</strong><small>Создать заявку на выплату</small></span><b>›</b></button>
   <button class="menu-tile" data-open-menu="advertiser-page"><span class="menu-tile-icon">📢</span><span><strong>Рекламодателям</strong><small>Пополнение, кампании и аналитика</small></span><b>›</b></button>
@@ -82,19 +82,19 @@
           <div class="panel form-panel growth-panel">
             <div class="growth-xp-line"><strong id="growth-xp">0 XP</strong><span id="growth-next">Ещё 100 XP до уровня 2</span></div>
             <div class="growth-progress"><span id="growth-progress-fill"></span></div>
-            <div class="growth-daily"><svg class="vilo-art daily-gift" aria-hidden="true"><use href="/vilo-art.svg#gift"></use></svg><div><strong>Ежедневный бонус</strong><p class="form-hint" id="daily-streak">Заходи каждый день и получай XP. Это опыт, не денежное начисление.</p></div><button class="btn btn-primary" id="daily-claim" type="button">Забрать XP</button></div><div id="vilo-week" class="vilo-week" aria-label="Текущая серия входов"></div>
+            <div class="growth-daily"><img class="vilo-art daily-gift vilo-rendered" src="/art/gift.webp" alt="" aria-hidden="true" decoding="async"><div><strong>Ежедневный бонус</strong><p class="form-hint" id="daily-streak">Заходи каждый день и получай XP. Это опыт, не денежное начисление.</p></div><button class="btn btn-primary" id="daily-claim" type="button">Забрать XP</button><div class="vilo-reward-flare" id="reward-flare" aria-hidden="true"></div></div><div id="vilo-week" class="vilo-week" aria-label="Текущая серия входов"></div>
           </div>
           <div class="section-heading"><div><span class="eyebrow">ЦЕЛИ</span><h2>Достижения</h2></div></div>
           <div id="achievement-list" class="task-list"></div>
           <div class="section-heading"><div><span class="eyebrow">СООБЩЕСТВО</span><h2>Топ игроков</h2></div></div>
-          <div id="leaderboard-list" class="panel growth-list"></div>
+          <p class="form-hint">Рейтинг по накопленному опыту XP, а не по денежному балансу.</p><div id="leaderboard-list" class="panel growth-list"></div>
           <div class="section-heading"><div><span class="eyebrow">ТВОЯ КОМАНДА</span><h2>Активность приглашённых</h2></div></div>
           <div id="referral-activity" class="panel growth-list"></div>
         </section>
 <section class="menu-group menu-subpage" id="tasks-page">
       <section class="section" id="tasks-section">
         <div class="section-heading"><div><span class="eyebrow">ЗАРАБАТЫВАЙ</span><h2>Доступные задания</h2></div><span class="count-pill" id="task-count">0</span></div>
-        <div class="task-filters"><label>Статус<select id="task-filter"><option value="all">Все задания</option><option value="available">Доступные</option><option value="pending">На проверке</option><option value="approved">Выполненные</option></select></label><label>Сортировка<select id="task-sort"><option value="new">Сначала новые</option><option value="reward">По вознаграждению</option></select></label></div><div id="tasks-list" class="task-list"></div>
+        <div class="task-filters"><label>Статус<select id="task-filter"><option value="all">Все задания</option><option value="available">Доступные</option><option value="pending">На проверке</option><option value="approved">Выполненные</option></select></label><label>Сортировка<select id="task-sort"><option value="new">Сначала новые</option><option value="reward">По вознаграждению</option></select></label></div><label class="task-search"><span>Поиск заданий</span><input id="task-search" type="search" placeholder="Название или описание" autocomplete="off"></label><div id="task-types" class="vilo-types" aria-label="Тип задания"><button type="button" data-type="all" aria-pressed="true">Все</button><button type="button" data-type="subscribe" aria-pressed="false">Подписки</button><button type="button" data-type="like" aria-pressed="false">Лайки</button><button type="button" data-type="comment" aria-pressed="false">Комментарии</button><button type="button" data-type="repost" aria-pressed="false">Репосты</button><button type="button" data-type="other" aria-pressed="false">Другие</button></div><div id="tasks-list" class="task-list"></div>
       </section>
 
       </section>
