@@ -1,0 +1,120 @@
+
+/* Reference fidelity: compact cinematic surfaces, real data, no simulated phone chrome. */
+:root{--text:#f7f6ff;--muted:#c4c6df;--green:#00f3ca}
+html,body{background:#080a17!important}
+body{background:radial-gradient(ellipse at 95% 12%,#42276a30,transparent 38%),radial-gradient(ellipse at 0 65%,#172b6233,transparent 50%),#080a17!important;font-family:Arial,system-ui,sans-serif!important}
+.shell{width:min(calc(100% - 26px),480px)!important}
+.topbar{height:46px!important;min-height:46px!important;margin:4px 0 8px!important}
+.brand{font-size:22px!important;letter-spacing:.2px!important;font-weight:800!important}
+.brand-mark.vilo-art{width:37px!important;height:37px!important}
+.profile-chip{background:#12172a!important;border-color:#34334f!important;padding:4px 8px!important}
+#home-page .vilo-greeting{padding:0 0 9px 0!important;min-height:0!important}
+#home-page .greeting-fox{display:none}
+#home-page .vilo-greeting .eyebrow{display:none}
+#home-page .vilo-greeting h1{font-size:20px!important;line-height:1.2!important;margin:0 0 4px!important;letter-spacing:-.4px!important}
+#home-page .vilo-greeting p{font-size:12px!important;margin:0!important;color:#d7d8ed!important}
+#home-page #balance-summary{min-height:140px!important;padding:19px 14px 12px!important;margin:4px 0 12px!important;border-radius:20px!important;border:1px solid transparent!important;background:radial-gradient(ellipse at 85% 70%,#662bd366,transparent 55%) padding-box,radial-gradient(ellipse at 0 0,#14687b88,transparent 65%) padding-box,linear-gradient(125deg,#102a44,#0a0e20 52%,#2b174c) padding-box,linear-gradient(140deg,#81daff 0%,#22bde7 26%,#2e5179 48%,#00b9ce 65%,#b94efb 90%,#f4a5ff) border-box!important;box-shadow:0 0 10px #0deeff55,4px 5px 13px #b140fb55,inset 0 0 20px #36c7e433!important}
+#balance-summary .balance-crystal{width:125px!important;height:132px!important;top:0!important;right:0!important;filter:drop-shadow(0 0 8px #a54aff)!important}
+#balance-summary .hero-label{font-size:14px!important;font-weight:500!important;color:#f3f1ff!important}
+#balance-summary .balance-line{max-width:74%;gap:5px!important;align-items:center!important}
+#balance-summary .balance-line strong{font-size:clamp(33px,9vw,43px)!important;font-weight:800!important;color:#fff!important;letter-spacing:-1px!important}
+#balance-summary .balance-line .currency{font-size:30px!important;color:#62ffe9!important}
+#balance-summary .hero-bottom{margin:6px 0 0!important;min-height:24px!important}
+#today-earned{font-size:12px!important;font-weight:700!important;color:#38ffe3!important;max-width:78%}
+#refresh-btn{width:28px!important;height:28px!important;min-height:28px!important;background:#131e37aa!important;border-radius:50%!important}
+#refresh-btn svg{width:16px!important;height:16px!important}
+.home-actions{grid-template-columns:1fr 1fr 1fr!important;gap:9px!important;margin:0 0 15px}
+.home-actions .btn{position:relative;display:flex!important;flex-direction:column;gap:6px;justify-content:center;align-items:center;min-height:66px!important;font-size:12px!important;line-height:1.15;text-align:center;padding:7px 3px!important;border-radius:13px!important;overflow:hidden}
+.home-actions .btn svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.btn-primary{background:linear-gradient(175deg,#a2ffec 0,#16f2cc 16%,#00cdb0 59%,#00b597 100%)!important;border-color:#72ffe4!important;box-shadow:inset 0 2px 3px #e3fff799,inset 0 -2px 5px #007e7455,0 0 12px #00dfc54d!important;color:#021f1d!important;text-shadow:0 1px 0 #abffe655!important;font-weight:700!important}
+.btn-secondary{background:linear-gradient(155deg,#2d2852,#171b34 70%)!important;border-color:#5b4d83!important;box-shadow:inset 0 1px 2px #b3a0f533,0 2px 5px #0005!important}
+.home-actions .vilo-action-purple{background:linear-gradient(155deg,#b76aff,#7338d8 32%,#472393 70%,#2e2554)!important;border-color:#c78cff!important;box-shadow:inset 0 1px 4px #e2baff99,0 0 10px #8e4af955!important;color:#fff!important}
+#home-page .home-progress{border:1px solid transparent!important;border-radius:15px!important;padding:13px 66px 10px 13px!important;margin-bottom:15px!important;background:linear-gradient(145deg,#2b225e,#17192d 58%,#302237) padding-box,linear-gradient(120deg,#9366ff,#564780,#b87457) border-box!important;box-shadow:inset 0 1px 4px #8e66ff44,0 0 7px #784ac833!important}
+#home-rank{font-size:13px!important;font-weight:700!important;color:#ffdc91!important;background:none!important;padding:0!important;border:0!important}
+#home-page .home-progress .home-progress-head{margin:0 0 7px!important;min-height:0!important}
+#home-page .home-progress .home-progress-head:last-of-type{margin:6px 0 0!important}
+#home-xp,#home-xp-next{font-size:11px!important;font-weight:500!important;color:#d2cee6!important}
+#home-page .rank-art{top:12px;width:58px;height:58px;right:7px;filter:drop-shadow(0 0 6px #ffaa4777)}
+.growth-progress{height:10px!important;border:1px solid #625381!important;background:#0a0b1b!important;box-shadow:inset 0 2px 5px #000b!important}
+.growth-progress span{background:linear-gradient(90deg,#7b39ff,#d458ff 56%,#ffdf85)!important;box-shadow:0 0 10px #c26bff,inset 0 1px 2px #fff8!important}
+#home-page .vilo-quick{margin:0 0 17px!important;gap:9px}
+#home-page .vilo-quick a{height:93px;gap:3px;background:radial-gradient(ellipse at 20% 0,#9e4aef55,transparent 75%),linear-gradient(145deg,#33225e,#19182d)!important;border-radius:15px;border:1px solid #8954b9;box-shadow:inset 0 1px 4px #c18eff40; font-size:11px!important}
+#home-page .vilo-quick a:nth-child(2){background:radial-gradient(ellipse at 50% 0,#6a42c46a,transparent 70%),#1c1938!important}
+#home-page .vilo-quick a:nth-child(3){background:radial-gradient(ellipse at 50% 0,#674ac661,transparent 70%),#191b35!important}
+#home-page .vilo-quick .vilo-art{width:53px!important;height:53px!important;filter:drop-shadow(0 0 6px #d28aff88)}
+.section-heading h2{font-size:21px!important;letter-spacing:-.5px!important;line-height:1.2!important}
+#home-page .home-recommendations .section-heading h2{font-size:16px!important}
+.recommended-task,.task-card{border:1px solid transparent!important;background:linear-gradient(150deg,#252e54,#171b35 70%) padding-box,linear-gradient(145deg,#7aaaff,#5949a2 50%,#3c426e) border-box!important;box-shadow:inset 0 1px 4px #6eabff55,0 2px 6px #0005!important}
+.recommended-task:nth-child(3n+2),.task-card:nth-child(3n+2){border:1px solid transparent!important;background:linear-gradient(135deg,#54294c,#221a35 70%) padding-box,linear-gradient(140deg,#fa9fba,#ad4e87,#56416c) border-box!important;box-shadow:inset 0 1px 4px #f393ba55!important}
+.recommended-task:nth-child(3n+3),.task-card:nth-child(3n+3){border:1px solid transparent!important;background:linear-gradient(135deg,#524039,#231d35 70%) padding-box,linear-gradient(140deg,#ffe0a0,#b78a57,#60436c) border-box!important;box-shadow:inset 0 1px 4px #ffd09d44!important}
+.task-type-icon{box-shadow:inset 0 1px 3px #fff8,0 0 9px #3fc9ff55!important;width:43px;height:43px}
+.task-type-icon.comment{background:radial-gradient(circle at 33% 24%,#ffe6a0,#ffad1e 50%,#bd6713)!important;color:#fff7cb;border-color:#ffe89a!important;box-shadow:inset 0 1px 4px #fff8,0 0 12px #ffc74f88!important}
+.reward{background:linear-gradient(145deg,#0b4147,#062a32)!important;border-color:#16dbb7!important;color:#58ffe3!important;box-shadow:0 0 6px #00ddc633,inset 0 1px 2px #a1ffea22!important}
+.vilo-filter-panel{margin-bottom:8px;font-size:11px;color:#d5d0ed}
+.vilo-filter-panel summary{padding:7px 0;cursor:pointer}
+.vilo-filter-panel .task-filters{margin:4px 0!important}
+.task-search{margin-bottom:8px!important}
+.task-search>span{display:none}
+.task-search input{min-height:37px!important;background:#161a30!important;border-color:#4e4774!important}
+.vilo-types{padding-bottom:10px!important}
+.vilo-types button{min-height:30px!important;padding:6px 13px!important}
+.vilo-types button[aria-pressed=true]{box-shadow:inset 0 1px 3px #efffffc0,0 0 10px #00efbf55!important}
+#tasks-page .task-card{padding:11px!important;border-radius:15px!important}
+#tasks-page .task-card h3{font-size:14px!important}
+#tasks-page .task-actions .btn{min-height:36px!important;font-size:11px!important;padding:7px 10px!important}
+#growth-section .vilo-rank-hero{border:1px solid transparent!important;background:linear-gradient(130deg,#312352,#181a30 65%) padding-box,linear-gradient(130deg,#ba8cff,#7e509c,#db9a65) border-box!important;box-shadow:inset 0 1px 6px #c38bff55,0 0 8px #944bd133!important}
+#growth-section .growth-panel{border:1px solid transparent!important;background:radial-gradient(ellipse at 85% 35%,#6c2cc966,transparent 62%) padding-box,linear-gradient(130deg,#30206b,#18182f) padding-box,linear-gradient(130deg,#b28cff,#6848a5,#4e94da) border-box!important;box-shadow:inset 0 1px 7px #ae7cff66,0 0 10px #793fea40!important;padding:13px!important}
+#growth-section .daily-gift{width:91px;height:91px;filter:drop-shadow(0 0 10px #ffad46aa)}
+#growth-section .growth-daily{grid-template-columns:1fr 91px!important}
+#growth-section .growth-daily>div:not(.vilo-reward-flare){font-size:14px}
+#growth-section .vilo-day{min-height:53px;font-size:10px;background:linear-gradient(145deg,#30264b,#1b1d35);box-shadow:inset 0 1px 2px #a894d133}
+#growth-section .vilo-day.is-done{background:linear-gradient(145deg,#17665f,#123034);border-color:#3fffd2}
+#growth-section .vilo-day.is-next{background:linear-gradient(145deg,#9e6c29,#56352c);border-color:#ffcf6b;box-shadow:0 0 8px #ffab4855}
+.vilo-podium{display:flex;align-items:flex-end;justify-content:center;gap:6px;min-height:155px;margin:5px 0 13px;padding:12px 7px 0;background:radial-gradient(ellipse at 50% 40%,#6633bc40,transparent 70%);overflow:hidden}
+.podium-person{width:30%;max-width:125px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;--metal:#aa97ee;--dark:#433e77;--light:#ebdfff}
+.podium-person.place-1{order:2;--metal:#ffb42d;--dark:#864b0f;--light:#fff0a8}
+.podium-person.place-2{order:1;--metal:#a9c1ff;--dark:#49547d;--light:#e9f3ff}
+.podium-person.place-3{order:3;--metal:#f89357;--dark:#813c2e;--light:#ffd8b5}
+.podium-avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--metal);display:grid;place-items:center;color:var(--light);background:radial-gradient(circle at 40% 20%,#6c589e,#18182e 75%);box-shadow:0 0 12px var(--metal),inset 0 0 6px #b4a3ff;font-size:22px;font-weight:800}
+.place-1 .podium-avatar{width:63px;height:63px}
+.podium-name{width:100%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.podium-xp{color:#56ffe6;font-size:11px;white-space:nowrap}
+.podium-base{width:100%;height:41px;display:grid;place-items:center;position:relative;border-radius:50% 50% 14% 14%/20% 20% 12% 12%;border:1px solid var(--metal);background:linear-gradient(90deg,var(--dark),var(--metal) 46%,var(--dark) 96%);box-shadow:0 0 10px var(--dark),inset 0 2px 3px var(--light);color:var(--light);font-size:23px;text-shadow:0 2px 3px var(--dark)}
+.place-1 .podium-base{height:64px;font-size:31px}
+.place-3 .podium-base{height:34px}
+#achievement-list .achievement-card{background:radial-gradient(ellipse at 50% 10%,#4d376f55,transparent 75%),linear-gradient(145deg,#202039,#13192d)!important;border-color:#55476e!important;box-shadow:inset 0 1px 3px #a48ed52b!important}
+#achievement-list .achievement-card.unlocked{background:radial-gradient(ellipse at 50% 18%,#6c4e344d,transparent 75%),linear-gradient(145deg,#28223c,#172035)!important;border-color:#be9c61!important}
+.achievement-emblem .emblem-shell{fill:#30294b;stroke-width:3}
+.achievement-emblem .emblem-inner{fill:#181a35}
+.unlocked .achievement-emblem{filter:drop-shadow(0 0 8px currentColor)}
+#balance-page .wallet-progress{min-height:130px;border:1px solid transparent!important;background:radial-gradient(ellipse at 90% 25%,#17697566,transparent 70%) padding-box,linear-gradient(130deg,#302358,#131c33) padding-box,linear-gradient(130deg,#9d6fff,#3a8da7,#30ebd6) border-box!important;box-shadow:inset 0 1px 5px #8b80ff55,0 0 8px #53bedb44!important}
+#balance-page .wallet-art{width:95px!important;height:95px!important;right:7px!important;opacity:1!important;filter:drop-shadow(0 0 8px #44ffe6)}
+#balance-page #wallet-available{font-size:33px!important;color:#61ffe3!important}
+#withdraw-form{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important}
+.vilo-payment-methods{display:grid;gap:6px}
+.vilo-payment-methods button{display:flex;align-items:center;gap:9px;min-height:41px;text-align:left;border:1px solid #41436a;border-radius:10px;background:linear-gradient(135deg,#24324a,#161b31);color:#f5f3ff;padding:6px 9px;font-size:12px;font-weight:600}
+.vilo-payment-methods button i{font-style:normal;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#315775;color:#fff;font-size:17px}
+.vilo-payment-methods button:first-child i{background:#159b8b}
+.vilo-payment-methods button:nth-child(2) i{background:#864ebc}
+.vilo-payment-methods button b{margin-left:auto;width:13px;height:13px;border:1px solid #adb4d1;border-radius:50%;flex-shrink:0}
+.vilo-payment-methods button[aria-pressed=true]{border-color:#35e9d1;background:linear-gradient(130deg,#164c50,#122d38);box-shadow:0 0 8px #21dab82b}
+.vilo-payment-methods button[aria-pressed=true] b{border-color:#69ffe2;background:#44e8c7;box-shadow:inset 0 0 0 3px #174f4b}
+.vilo-amounts{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.vilo-amounts button{min-height:36px;border-radius:9px;background:linear-gradient(145deg,#312d52,#1b2037);color:#fff;border:1px solid #625581;font-weight:700}
+#withdraw-form select{min-height:40px}
+#withdraw-form input,#withdraw-form textarea,#withdraw-form select{background:#191c34!important;border-color:#4f486f!important}
+#withdraw-form .btn-primary{min-height:46px!important}
+#menu-index .vilo-profile{padding:13px!important;background:transparent!important;border:0!important;box-shadow:none!important;margin:0!important}
+.vilo-profile .vilo-rendered{width:94px!important;height:94px!important;border:2px solid #b489ff;box-shadow:0 0 13px #9254ff88!important}
+#menu-index .menu-tile{background:linear-gradient(135deg,#27273d,#181a2e)!important;border-color:#48415f!important;box-shadow:inset 0 1px 2px #c2b1ef22!important;border-radius:12px!important}
+#referral-section .vilo-referral-hero{background:radial-gradient(ellipse at 50% 35%,#4b2cae55,transparent 75%)!important;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+#referral-section .vilo-referral-hero .vilo-art{width:120px;height:105px}
+#referral-section .vilo-referral-hero h3{font-size:20px}
+#bottom-nav:not(.hidden){height:64px!important;min-height:64px!important;max-height:64px!important;bottom:calc(6px + env(safe-area-inset-bottom))!important;border:1px solid transparent!important;background:linear-gradient(145deg,#252343f5,#121629f9) padding-box,linear-gradient(115deg,#48c8df,#4b4778 30%,#e17fff 56%,#4c5a86 80%,#2fbbd7) border-box!important;box-shadow:0 0 13px #7956fb77,0 0 8px #0ce3d640,inset 0 1px 4px #ad8bff33!important}
+#bottom-nav .nav-item span:not(.vilo-orb){font-size:10px!important}
+#bottom-nav .vilo-orb{width:48px;height:48px;top:-18px;border:2px solid #f1b1ff;box-shadow:0 0 10px #ba4dff,0 0 13px #3d91ff,inset 0 0 9px #7d55ed}
+#bottom-nav .vilo-orb .vilo-art{width:35px!important;height:35px!important}
+#bottom-nav .nav-item.vilo-center{padding-top:26px!important}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:350px){.home-actions .btn{font-size:10px!important}.home-actions{gap:6px!important}#balance-summary .balance-crystal{width:98px!important;height:110px!important}.podium-xp{font-size:10px}#bottom-nav .nav-item span:not(.vilo-orb){font-size:9px!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
