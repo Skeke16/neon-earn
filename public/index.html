@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/premium.css?v=4" /><link rel="stylesheet" href="/reference.css?v=1" /><link rel="stylesheet" href="/original.css?v=3" /><link rel="stylesheet" href="/fidelity.css?v=3" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/workspace.css?v=2"><script defer src="/app.js?v=16"></script>
+  <link rel="stylesheet" href="/workspace.css?v=3"><script defer src="/app.js?v=17"></script>
   <script defer src="/games.js?v=1"></script>
 </head>
 <body>
@@ -34,7 +34,7 @@
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="#home" aria-label="EARNVILO"><svg class="vilo-art hq-art brand-mark" viewBox="0 0 120 120" aria-hidden="true"><use href="#hq-fox"></use></svg><span>EARN<span class="brand-light">VILO</span></span></a>
-      <div class="profile-chip sr-only"><span class="avatar" id="avatar">N</span><span id="user-name">Гость</span></div><a class="header-history" href="#history-section" aria-label="История операций"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg></a><a id="admin-entry" class="btn btn-secondary hidden" href="/admin">Администратор</a>
+      <div class="profile-chip sr-only"><span class="avatar" id="avatar">N</span><span id="user-name">Гость</span></div><a id="admin-entry" class="btn btn-secondary hidden" href="/admin">Администратор</a>
     </header>
 
     <section id="loading" class="state-card"><div class="spinner"></div><p>Подключаем EARNVILO…</p></section>
@@ -67,14 +67,14 @@
 
       <section class="tab-page hidden" id="menu-page">
 <div class="menu-intro"><h1>Профиль</h1></div>
-<div id="menu-index" class="menu-index"><div class="panel vilo-profile"><svg class="vilo-art hq-art profile-fox" viewBox="0 0 120 120" aria-hidden="true"><use href="#hq-fox"></use></svg><strong id="profile-display-name">Пользователь</strong><span id="profile-display-level">Уровень 1</span><div class="vilo-profile-progress"><div><span>Твой опыт</span><strong id="profile-xp">0 XP</strong></div><div class="growth-progress" id="profile-progress" role="progressbar" aria-label="Опыт до следующего уровня" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="profile-progress-fill"></span></div></div><div class="vilo-profile-shortcuts"><a href="#withdraw-section">Кошелёк</a><a href="#referral-section">Друзья</a><a href="#achievements-section">Награды</a></div></div><button class="menu-tile" data-open-menu="balance-page"><span class="menu-tile-icon">💳</span><span><strong>Мой кошелёк</strong><small>Создать заявку на выплату</small></span><b>›</b></button>
-<button class="menu-tile" data-open-menu="referral-section"><span class="menu-tile-icon">🤝</span><span><strong>Реферальная программа</strong><small>Приглашай друзей и следи за бонусами</small></span><b>›</b></button>
-<button class="menu-tile" data-open-menu="achievements-section"><span class="menu-tile-icon">🏆</span><span><strong>Достижения</strong><small>Твоя коллекция наград</small></span><b>›</b></button>
-<button class="menu-tile" data-open-menu="history-page"><span class="menu-tile-icon">📊</span><span><strong>История операций</strong><small>Баланс, выплаты и заявки</small></span><b>›</b></button>
-<button class="menu-tile" data-open-menu="ranking-section"><span class="menu-tile-icon">♛</span><span><strong>Рейтинг</strong><small>Рейтинг участников по XP</small></span><b>›</b></button><button class="menu-tile" data-open-menu="growth-section"><span class="menu-tile-icon">✦</span><span><strong>Бонусы и опыт</strong><small>Ежедневный XP и прогресс</small></span><b>›</b></button>
-<button class="menu-tile" data-open-menu="tasks-page"><span class="menu-tile-icon">⚡</span><span><strong>Задания</strong><small>Выполняй задания и получай награды</small></span><b>›</b></button>
+<div id="menu-index" class="menu-index"><div class="panel vilo-profile"><svg class="vilo-art hq-art profile-fox" viewBox="0 0 120 120" aria-hidden="true"><use href="#hq-fox"></use></svg><strong id="profile-display-name">Пользователь</strong><span id="profile-display-level">Уровень 1</span><div class="vilo-profile-progress"><div><span>Твой опыт</span><strong id="profile-xp">0 XP</strong></div><div class="growth-progress" id="profile-progress" role="progressbar" aria-label="Опыт до следующего уровня" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="profile-progress-fill"></span></div></div></div>
+
+
+
+
+
 <button class="menu-tile" data-open-menu="advertiser-page"><span class="menu-tile-icon">📢</span><span><strong>Рекламодателям</strong><small>Пополнение, кампании и аналитика</small></span><b>›</b></button>
-<button class="menu-tile" data-open-menu="games-section"><span class="menu-tile-icon">🎮</span><span><strong>Мини-игры</strong><small>Викторина, память и угадай число</small></span><b>›</b></button>
+
 <a class="menu-tile" href="#support"><span class="menu-tile-icon">?</span><span><strong>Поддержка</strong><small>Помощь и ответы на вопросы</small></span><b>›</b></a>
 </div>
 <div id="menu-subpage-toolbar" class="menu-subpage-toolbar hidden"><button type="button" id="menu-back" class="btn btn-secondary">← Назад в меню</button><span id="menu-subpage-title">Раздел</span></div>
@@ -85,7 +85,7 @@
 <section class="section" id="achievements-section"><div class="section-heading"><div><h2>Достижения</h2></div><span class="min-pill" id="achievement-count">0 / 0</span></div><div class="vilo-types achievement-filters" id="achievement-filters" aria-label="Фильтр достижений"><button type="button" data-achievement="all" aria-pressed="true">Все</button><button type="button" data-achievement="unlocked" aria-pressed="false">Полученные</button><button type="button" data-achievement="locked" aria-pressed="false">В процессе</button></div>
           <div id="achievement-list" class="task-list"></div>
           </section>
-<div class="panel original-feature"><div><h3>Колесо игр</h3><p>Выбери случайную бесплатную мини-игру. Без ставок и денежных призов.</p></div><img id="game-wheel-art" class="vilo-art vilo-rendered" src="/art/wheel.webp" alt=""><button type="button" id="spin-game" class="btn btn-primary">Крутить бесплатно →</button><a class="original-all-games" href="#games-section">Все мини-игры</a></div>
+
 </section>
 <section class="section menu-subpage" id="ranking-section"><div class="section-heading"><h2>Рейтинг участников</h2></div><p class="form-hint">Топ-10 за всё время по накопленному опыту XP, а не по денежному балансу.</p><div id="leaderboard-podium" class="vilo-podium"></div><div id="leaderboard-list" class="panel growth-list"></div>
           </section>
@@ -152,7 +152,7 @@
 <section class="menu-group menu-subpage" id="games-section">
   <div class="section-heading"><div><span class="eyebrow">ИГРАЙ И ОТДЫХАЙ</span><h2>Мини-игры</h2></div><span class="min-pill">3 игры</span></div>
   <p class="games-note">Выбирай игру и проверяй себя. Игры развлекательные: они не списывают деньги и не меняют баланс или XP.</p>
-  <div class="games-grid">
+  <div class="panel original-feature"><div><h3>Колесо игр</h3><p>Выбери случайную бесплатную мини-игру. Без ставок и денежных призов.</p></div><img id="game-wheel-art" class="vilo-art vilo-rendered" src="/art/wheel.webp" alt=""><button type="button" id="spin-game" class="btn btn-primary">Крутить бесплатно →</button></div><div class="games-grid">
     <article class="panel game-card"><div class="game-emoji">🧠</div><h3>Викторина</h3><p>5 вопросов на логику и общие знания.</p><button class="btn btn-primary full" type="button" data-game-start="quiz">Играть</button></article>
     <article class="panel game-card"><div class="game-emoji">🃏</div><h3>Найди пару</h3><p>Открывай карточки и находи одинаковые символы.</p><button class="btn btn-primary full" type="button" data-game-start="memory">Играть</button></article>
     <article class="panel game-card"><div class="game-emoji">🔢</div><h3>Угадай число</h3><p>Найди число от 1 до 100 за 7 попыток.</p><button class="btn btn-primary full" type="button" data-game-start="guess">Играть</button></article>
@@ -161,12 +161,12 @@
 </section>
 </section>
 
-      <section class="tab-page hidden workspace" id="support-page"><div class="section-heading"><h2>Поддержка</h2><a href="#menu" class="workspace-help">Профиль</a></div>
+      <section class="tab-page hidden workspace" id="support-page"><div class="section-heading"><h2>Поддержка</h2></div>
 <div class="panel workspace-support-hero"><div><span class="eyebrow">EARNVILO HELP</span><h3>Чем помочь?</h3><p>Задай вопрос и следи за ответом в приложении.</p></div><svg class="vilo-art hq-art" viewBox="0 0 120 120" aria-hidden="true"><use href="#hq-fox"></use></svg></div>
 <div class="workspace-tabs support-tabs" role="group" aria-label="Разделы поддержки"><button type="button" data-help-go="new" aria-pressed="true">Новый вопрос</button><button type="button" data-help-go="tickets" aria-pressed="false">Обращения <span id="support-open-count">0</span></button><button type="button" data-help-go="faq" aria-pressed="false">FAQ</button></div>
 <section class="workspace-pane" data-help-pane="new"><form id="support-form" class="panel form-panel"><label for="support-topic">Категория</label><select id="support-topic"><option value="">Выбрать категорию</option><option>Задания и награды</option><option>Вывод средств</option><option>Реклама и пополнения</option><option>Реферальная программа</option><option>Техническая проблема</option><option>Другое</option></select><label for="support-subject">Тема вопроса</label><input id="support-subject" minlength="3" maxlength="120" required placeholder="Кратко опиши проблему"><label for="support-message">Сообщение</label><textarea id="support-message" rows="5" minlength="5" maxlength="2000" required placeholder="Что произошло? Укажи номер задания или заявки, если есть."></textarea><div class="workspace-counter" id="support-counter">0 / 2000</div><p class="form-hint">Не отправляй пароли, коды входа и приватные ключи.</p><button class="btn btn-primary full" type="submit">Отправить обращение</button></form></section>
 <section class="workspace-pane hidden" data-help-pane="tickets"><div class="section-heading"><h2>Мои обращения</h2><button id="support-refresh" type="button" class="btn btn-secondary">Обновить</button></div><div class="workspace-controls"><input id="support-search" type="search" placeholder="Тема или номер" aria-label="Поиск обращений"><select id="support-status" aria-label="Статус обращения"><option value="all">Все</option><option value="open">Ожидают ответа</option><option value="answered">Есть ответ</option></select></div><div id="support-history" class="task-list"></div></section>
-<section class="workspace-pane hidden workspace-faq" data-help-pane="faq"><details><summary>Почему не начислена награда?</summary><p>Награда за задание начисляется после подтверждения выполнения. Проверь статус в разделе «Задания».</p><a href="#tasks-section">Мои задания →</a></details><details><summary>Как вывести средства?</summary><p>Минимум $5. Комиссия EARNVILO — 10%. Заявки проверяются вручную.</p><a href="#balance-page">Кошелёк →</a></details><details><summary>Как пополнить рекламный баланс?</summary><p>Отправь USDT только в сети TRON (TRC20), затем передай TXID на ручную проверку.</p><a href="#advertiser-section">Рекламный кабинет →</a></details><details><summary>Как работают рефералы?</summary><p>Бонус 3% начисляется после проверки соответствующего депозита администратором.</p><a href="#referral-section">Моя ссылка →</a></details><button type="button" class="btn btn-primary full" data-help-go="new">Не нашёл ответ — написать</button></section></section>
+<section class="workspace-pane hidden workspace-faq" data-help-pane="faq"><details><summary>Почему не начислена награда?</summary><p>Награда за задание начисляется после подтверждения выполнения. Проверь статус в разделе «Задания».</p><a href="#tasks-section">Мои задания →</a></details><details><summary>Как вывести средства?</summary><p>Минимум $5. Комиссия EARNVILO — 10%. Заявки проверяются вручную.</p><a href="#balance-page">Кошелёк →</a></details><details><summary>Как пополнить рекламный баланс?</summary><p>Отправь USDT только в сети TRON (TRC20), затем передай TXID на ручную проверку.</p><a href="#advertiser-section">Рекламный кабинет →</a></details><details><summary>Как работают рефералы?</summary><p>Бонус 3% начисляется после проверки соответствующего депозита администратором.</p><a href="#referral-section">Моя ссылка →</a></details><p class="form-hint">Не нашёл ответ? Открой вкладку «Новый вопрос».</p></section></section>
 <footer>EARNVILO <span>•</span> Работает внутри Telegram</footer>
     </div>
   </main>
