@@ -75,7 +75,7 @@ try {
     assert.ok(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal page overflow');
   }
   await user.setViewportSize({width:375,height:812});
-  assert.equal(await user.locator('.home-actions a').count(),3);
+  assert.equal(await user.locator('.home-actions a').count(),2);
   assert.match(await user.textContent('#today-earned'), /\$0\.00/);
   assert.equal(await user.locator('#home-page .balance-crystal use').getAttribute('href'),'#hq-crystal');
   assert.equal(await user.locator('symbol#hq-crystal').count(),1);
@@ -92,8 +92,9 @@ try {
   await user.emulateMedia({reducedMotion:'no-preference'});
   await capture('01-home');
   await user.click('[data-tab="menu"]');
-  await user.click('[data-open-menu="advertiser-page"]');
+  await user.click('[data-tab="ads"]');
   await user.locator('[data-ad-pane="overview"]').waitFor();
+  assert.equal(await user.locator('[data-tab="ads"]').getAttribute('aria-current'),'page');
   await capture('09-advertiser-overview');
   await user.click('.workspace-tabs [data-ad-go="create"]');
   await user.fill('#campaign-reward','0.20');
@@ -124,7 +125,8 @@ try {
   }
   await user.setViewportSize({width:375,height:812});
   await user.click('[data-tab="home"]');
-  await user.click('.home-actions a[href="#advertiser-funds"]');
+  await user.click('[data-tab="ads"]');
+  await user.click('#ad-funds-tab');
   await user.locator('#ad-funds-pane').waitFor();
   await capture('13-advertiser-funds');
   await user.click('[data-tab="menu"]');
@@ -161,7 +163,8 @@ try {
   await admin.click('[data-admin-go="tasks"]');
   await user.click('[data-tab="home"]');
 
-  await user.click('[data-tab="bonuses"]');
+  await user.click('[data-tab="menu"]');
+  await user.click('[data-open-menu="growth-section"]');
   await user.locator('#growth-section').waitFor();
   assert.equal(await user.locator('#vilo-week .vilo-day').count(), 7);
   await capture('02-bonuses');
@@ -177,10 +180,13 @@ try {
   await user.click('#spin-game');
   await user.locator('#games-section').waitFor();
   await user.locator('#game-stage:not(.hidden)').waitFor();
-  await user.click('[data-tab="bonuses"]');
+  await user.click('[data-tab="menu"]');
+  await user.click('[data-open-menu="growth-section"]');
   await user.locator('#growth-section').waitFor();
 
   assert.match(await user.textContent('#growth-level'), /Bronze/);
+  await user.click('[data-tab="menu"]');
+  await user.click('[data-open-menu="achievements-section"]');
   await user.locator('#achievements-section').waitFor();
   assert.equal(await user.locator('#achievement-list .achievement-emblem').count(),6);
   await user.click('#achievement-filters [data-achievement=unlocked]');
@@ -191,8 +197,8 @@ try {
   assert.ok(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await user.setViewportSize({width:375,height:812});
   await capture('06-achievements');
-  await user.click('[data-tab="bonuses"]');
-  await user.click('.fidelity-ranking-link');
+  await user.click('[data-tab="menu"]');
+  await user.click('[data-open-menu="ranking-section"]');
   await user.locator('#ranking-section').waitFor();
   assert.ok(await user.locator('#leaderboard-list .vilo-leader-row').count()>0);
   assert.ok(await user.locator('#leaderboard-podium .podium-person').count()>0);
@@ -203,7 +209,18 @@ try {
   await user.click('[data-tab="menu"]');
   await user.locator('#menu-index').waitFor();
   assert.match(await user.textContent('#profile-xp'), /5 XP/);
-  assert.equal(await user.locator('#menu-index .menu-tile').count(),2);
+  assert.equal(await user.locator('#menu-index .menu-tile').count(),5);
+  assert.equal(await user.locator('#menu-index [data-open-menu="advertiser-page"]').count(),0);
+  for(const width of [320,375,430]){
+    await user.setViewportSize({width,height:812});
+    assert.ok(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.equal(await user.locator('#menu-index .hub-group').count(),3);
+  }
+  await user.setViewportSize({width:375,height:812});
+  await capture('04-vilo-hub');
+  await user.click('[data-open-menu="profile-page"]');
+  await user.locator('#profile-page').waitFor();
+  assert.match(await user.textContent('#hub-achievements'),/0 \/ 6/);
   assert.equal(await user.locator('.header-history,.vilo-profile-shortcuts,.original-all-games').count(),0);
   await user.click('[data-tab="home"]');
   await user.click('.vilo-quick a[href="#referral-section"]');
@@ -239,6 +256,8 @@ try {
   await user.locator('#withdraw-form').waitFor({state:'hidden'});
   await user.click('[data-tab="menu"]');
   await user.locator('#menu-index').waitFor();
+  await user.click('[data-open-menu="profile-page"]');
+  await user.locator('#profile-page').waitFor();
   await capture('04-profile');
   await user.click('[data-tab="tasks"]');
   await user.locator('#tasks-page').waitFor();
@@ -291,7 +310,8 @@ try {
   assert.equal(await user.textContent('#balance'), '0.29');
   assert.equal(await user.textContent('#completed-count'), '1');
   assert.equal(await user.locator('[data-submit]').count(), 0);
-  await user.click('[data-tab="bonuses"]');
+  await user.click('[data-tab="menu"]');
+  await user.click('[data-open-menu="achievements-section"]');
   await user.click('#achievement-filters [data-achievement=unlocked]');
   assert.ok(await user.locator('#achievement-list .unlocked').count()>=1);
   await user.click('#achievement-filters [data-achievement=all]');
