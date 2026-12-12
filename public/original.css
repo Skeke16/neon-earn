@@ -105,3 +105,25 @@ body:has(#menu-page:not(.hidden)) .topbar .brand-mark{width:25px!important;heigh
 #balance-page .wallet-art.vilo-rendered{width:106px!important;height:98px!important;top:2px;right:6px;filter:drop-shadow(0 0 7px #2effd955)}
 #home-page .vilo-quick a:nth-child(3) .vilo-art{filter:drop-shadow(0 0 8px #ffa34466)}
 .original-feature.original-awards .vilo-art{width:103px;height:90px;filter:drop-shadow(0 0 8px #ff9f4477)}
+
+/* Reference pages begin with their own title instead of a redundant global banner. */
+body:has(#menu-page:not(.hidden)) .topbar:not(:has(#admin-entry:not(.hidden))){display:none!important}
+body:has(#menu-page:not(.hidden)) .shell{padding-top:12px!important}
+#menu-index .vilo-profile{padding-top:2px!important}
+#menu-index .menu-tile{min-height:40px!important}
+#menu-index .menu-tile-icon{color:#d8e9f8!important}
+.original-feature .original-all-games{grid-column:1/-1;text-align:center;color:#b6c9ed;font-size:10px;text-decoration:none}
+#game-wheel-art{filter:drop-shadow(0 0 9px #f4b55488)}
+#referral-section .stat-card:before{display:block!important;position:static!important;content:"✧"!important;color:#c68aff;font-size:25px;line-height:1;height:25px;background:none!important;transform:none!important;opacity:1!important;box-shadow:none!important;border:0!important;width:auto!important}
+#referral-section .stat-card:nth-child(2):before{content:"$"!important;color:#ffcf71!important}
+#achievements-section .achievement-emblem{filter:drop-shadow(0 0 5px #8d80bd55)}
+#achievements-section .locked .emblem-shell{fill:#222139;stroke:#8988ad}
+#achievements-section .locked .emblem-inner{fill:#15182b}
+#achievements-section .locked .achievement-state{color:#c5c0d6}
+#achievements-section .achievement-card .achievement-state{background:#16192c;border:1px solid #4c486b;border-radius:8px;padding:3px 5px}
+#achievements-section .achievement-card.unlocked .achievement-state{background:#133e36;border-color:#43bda7;color:#6cffe1}
+#balance-page #withdraw-form label{margin:3px 0 1px!important}
+#balance-page #withdraw-form textarea{min-height:56px!important;max-height:110px;resize:vertical}
+#balance-page #withdraw-form .form-hint{font-size:11px!important;line-height:1.45!important}
+#balance-page #withdraw-form{gap:7px!important}
+#bottom-nav .nav-item:focus-visible{outline-offset:0}
