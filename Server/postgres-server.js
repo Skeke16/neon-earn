@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { registerViloAnalytics } from './vilo-analytics.js';
+import { query as analyticsQuery } from './db-postgres.js';
 import rateLimit from 'express-rate-limit';
 import { one, many, transaction, closeDatabase } from './db-postgres.js';
 import { registerPostgresGrowthRoutes } from './growth-postgres.js';
@@ -75,6 +77,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   // Every route with an :id parameter expects a numeric database id; reject anything else up front
   // instead of letting PostgreSQL fail with an "invalid input syntax" error.
   app.param('id',(_req,res,next,value)=>validId(value)?next():res.status(400).json({error:'Некорректный ID.'}));
+  registerViloAnalytics(app,{auth,admin,one,many,run:analyticsQuery,dialect:'postgres'});
   const growthLimiter=registerPostgresGrowthRoutes(app,auth);
   const actionLimiter=rateLimit({windowMs:10*60*1000,limit:15,standardHeaders:'draft-7',legacyHeaders:false,message:{error:'Слишком много попыток. Подожди 10 минут и попробуй снова.'}});
   const depositAddress=String(process.env.DEPOSIT_ADDRESS||'').trim();

@@ -35,7 +35,7 @@ try {
     'users', 'tasks', 'submissions', 'ledger', 'withdrawals',
     'support_tickets', 'crypto_deposits', 'advertiser_topups', 'crypto_tx_registry',
     'advertiser_campaigns', 'referral_commissions', 'daily_claims',
-    'user_achievements', 'referral_xp_awards', 'app_migrations'
+    'user_achievements', 'referral_xp_awards', 'app_migrations', 'vilo_activity'
   ];
   const result = await client.query(
     'SELECT table_name FROM information_schema.tables WHERE table_schema = $1 AND table_type = $2',

@@ -55,6 +55,20 @@ try {
   const profile = await me.json();
   assert.equal(profile.id,'900000001');
 
+  assert.equal((await fetch(base+'/api/admin/vilo-ai',{headers})).status,401);
+  assert.equal((await fetch(base+'/api/activity',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind:'view',section:'home'})})).status,401);
+  const activityHeaders={...headers,'content-type':'application/json'};
+  assert.equal((await fetch(base+'/api/activity',{method:'POST',headers:activityHeaders,body:JSON.stringify({kind:'view',section:'password'})})).status,400);
+  for(const kind of ['visit','view','heartbeat']){
+    assert.equal((await fetch(base+'/api/activity',{method:'POST',headers:activityHeaders,body:JSON.stringify({kind,section:'tasks',userId:'spoofed'})})).status,200);
+  }
+  const analytics=await fetch(base+'/api/admin/vilo-ai?days=7',{headers:{'x-admin-key':process.env.ADMIN_KEY}});
+  assert.equal(analytics.status,200);
+  const analyticsData=await analytics.json();
+  assert.equal(analyticsData.mode,'rules-free');
+  assert.ok(analyticsData.totals.online>=1);
+  assert.ok(analyticsData.pages.some(x=>x.section==='tasks'));
+  assert.ok(analyticsData.recent.every(x=>x.userId!=='spoofed'));
   const tasks = await fetch(base + '/api/tasks',{headers});
   assert.equal(tasks.status,200);
   assert.ok(Array.isArray(await tasks.json()));
