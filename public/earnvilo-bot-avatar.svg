@@ -2,7 +2,7 @@
 <defs>
 <radialGradient id="bg" cx=".5" cy=".45" r=".72"><stop stop-color="#392568"/><stop offset=".57" stop-color="#141b3d"/><stop offset="1" stop-color="#080c1c"/></radialGradient>
 <linearGradient id="rim" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#bd56ff"/><stop offset=".47" stop-color="#5988ff"/><stop offset="1" stop-color="#59ffe0"/></linearGradient>
-<linearGradient id="logo" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#c36aff"/><stop offset=".48" stop-color="#6b9aff"/><stop offset="1" stop-color="#b4fff0"/></linearGradient>
+<linearGradient id="logo" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#b05bff"/><stop offset=".32" stop-color="#9878ff"/><stop offset=".55" stop-color="#62b9ff"/><stop offset=".83" stop-color="#36e9dd"/><stop offset="1" stop-color="#e1fff8"/></linearGradient>
 <radialGradient id="inner"><stop stop-color="#46477e"/><stop offset="1" stop-color="#141832"/></radialGradient>
 <linearGradient id="facet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#72dfff" stop-opacity=".32"/><stop offset="1" stop-color="#a452fc" stop-opacity=".12"/></linearGradient>
 <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -17,6 +17,7 @@
 <path d="M0-166 8-35 155 78M-150-76-43 42-148 82M42 73 0 168" fill="none" stroke="#7ab9ff" stroke-opacity=".45" stroke-width="2"/>
 </g>
 <g transform="translate(106 102) scale(3.03)" filter="url(#glow)">
+<path d="M34 19H92L79 32H43L35 41H77L65 54H25L18 66Q16 71 24 71H65L53 84H20Q-2 83 8 63L25 29Q28 22 34 19Z" transform="translate(0 2.5)" fill="#160b40" stroke="#8267cc" stroke-width="2.5" stroke-linejoin="round"/>
 <path d="M34 19H92L79 32H43L35 41H77L65 54H25L18 66Q16 71 24 71H65L53 84H20Q-2 83 8 63L25 29Q28 22 34 19Z" fill="url(#logo)" stroke="#c5fff7" stroke-width="1.2" stroke-linejoin="round"/>
 </g>
 <g fill="#b8faff"><circle cx="117" cy="115" r="3"/><circle cx="395" cy="116" r="3"/><circle cx="401" cy="392" r="2.5"/><circle cx="115" cy="392" r="2.5"/></g>
