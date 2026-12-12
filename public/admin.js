@@ -10,8 +10,8 @@ const $ = id => document.getElementById(id);
 const statusLabel = value => ({pending:'На проверке',approved:'Одобрено',paid:'Выплачено',rejected:'Отклонено',closed:'Завершена',subscribe:'Подписка',like:'Лайк',repost:'Репост',comment:'Комментарий',other:'Другое действие'}[value] || 'Неизвестно');
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function selectAdminPane(pane){document.querySelectorAll('[data-admin-pane]').forEach(el=>el.classList.toggle('hidden',el.dataset.adminPane!==pane));document.querySelectorAll('[data-admin-go]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.adminGo===pane)));}
-document.querySelectorAll('[data-admin-go]').forEach(el=>el.addEventListener('click',()=>selectAdminPane(el.dataset.adminGo)));
-$('admin-refresh').addEventListener('click',load);
+document.querySelectorAll('[data-admin-go]').forEach(el=>el.addEventListener('click',()=>{selectAdminPane(el.dataset.adminGo);if(el.dataset.adminGo==='ai')loadViloAI();}));
+$('admin-refresh').addEventListener('click',()=>{if(document.querySelector('[data-admin-go="ai"][aria-pressed="true"]'))loadViloAI();else load();});
 function renderAdminSupport(){
  const query=$('admin-support-search').value.trim().toLowerCase(),filter=$('admin-support-status').value,open=adminTickets.filter(t=>t.status==='open').length;
  $('admin-open-count').textContent=open;
@@ -78,3 +78,29 @@ $('task-form').addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
+
+const viloLabels={home:'Главная',tasks:'Задания',ads:'Реклама',wallet:'Кошелёк',menu:'Мой центр',profile:'Профиль',support:'Поддержка',history:'История',referrals:'Рефералы',bonuses:'Бонусы',achievements:'Достижения',ranking:'Рейтинг',games:'Игры',withdraw:'Вывод'};
+let viloRequest=0;
+async function loadViloAI(){
+ const request=++viloRequest;
+ const status=$('vilo-ai-status');status.textContent='Загрузка…';
+ const button=$('vilo-ai-refresh');button.disabled=true;
+ try{
+   const data=await call('/api/admin/vilo-ai?days='+encodeURIComponent($('vilo-ai-period').value));
+   if(request!==viloRequest)return;
+   const metric=(label,value)=>'<article class="stat-card"><span class="stat-value">'+esc(value)+'</span><span class="stat-label">'+esc(label)+'</span></article>';
+   const t=data.totals,b=data.business;
+   $('vilo-ai-metrics').innerHTML=[['Онлайн ≈',t.online],['Всего пользователей',t.total],['Новые за период',t.new_users],['Активные за период',t.active],['24 часа',t.daily],['7 дней',t.weekly],['30 дней',t.monthly],['Открытия',t.visits]].map(x=>metric(...x)).join('');
+   $('vilo-ai-actions').innerHTML=[['Отправлено заданий',b.submissions],['Одобрено из них',b.approved],['Заявки на вывод',b.withdrawals],['Заявки на депозит',b.deposits],['Кампании',b.campaigns],['Обращения',b.tickets]].map(x=>metric(...x)).join('');
+   $('vilo-ai-advice').innerHTML=data.advice.map(x=>'<p class="form-hint">✦ '+esc(x)+'</p>').join('');
+   $('vilo-ai-pages').innerHTML=data.pages.map(x=>'<div class="history-row"><strong>'+esc(viloLabels[x.section]||x.section)+'</strong><span>'+esc(x.views)+' · '+esc(x.people)+' чел.</span></div>').join('')||'<p class="empty">Пока нет событий</p>';
+   $('vilo-ai-recent').innerHTML=data.recent.map(x=>'<div class="history-row"><div><strong>№'+esc(x.userId)+' · '+esc(viloLabels[x.section]||x.section)+'</strong><small>'+esc(x.kind==='visit'?'Открытие приложения':'Переход')+'</small></div><small>'+esc(new Date(x.seenAt*1000).toLocaleString('ru-RU'))+'</small></div>').join('')||'<p class="empty">Пока нет событий</p>';
+   status.textContent='Данные обновлены: '+new Date(data.generatedAt*1000).toLocaleTimeString('ru-RU');
+ }catch(error){
+   if(request!==viloRequest)return;
+   for(const id of ['vilo-ai-metrics','vilo-ai-actions','vilo-ai-advice','vilo-ai-pages','vilo-ai-recent'])$(id).replaceChildren();
+   status.textContent=error.message;
+ }finally{if(request===viloRequest)button.disabled=false;}
+}
+$('vilo-ai-refresh').addEventListener('click',loadViloAI);
+$('vilo-ai-period').addEventListener('change',loadViloAI);
