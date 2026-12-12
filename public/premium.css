@@ -288,3 +288,11 @@ body{padding-bottom:calc(80px + env(safe-area-inset-bottom))!important}
 .vilo-referral-team h2{font-size:17px!important}
 .vilo-referral-team .growth-row{gap:8px}
 @media(max-width:350px){#achievement-list{gap:5px!important}.achievement-card h3{font-size:11px}.achievement-emblem{width:46px;height:46px}.vilo-leader-row{grid-template-columns:24px 29px minmax(0,1fr) auto;gap:6px}.vilo-user-avatar{width:29px;height:29px}.vilo-leader-xp{font-size:11px}}
+
+/* Screenshot review: keep money and stats legible on every legacy panel. */
+#referral-section .stat-card .stat-value,#stats-section .stat-value,.stats-grid .stat-value{color:#f6f5ff!important;-webkit-text-fill-color:#f6f5ff!important;opacity:1!important;text-shadow:none!important}
+#referral-section #referral-earned{color:#60ffe0!important;-webkit-text-fill-color:#60ffe0!important}
+.vilo-rank-hero #growth-level{background:none!important;border:0!important;padding:0!important;color:#ffe1a3!important}
+#menu-subpage-toolbar:has(+ #referral-section:not(.hidden)) #menu-subpage-title{display:none}
+#referral-section .vilo-referral-hero{background:radial-gradient(ellipse at 10% 50%,#643eb228,transparent 75%)}
+#referral-section .vilo-referral-hero .vilo-art{filter:drop-shadow(0 0 14px #726cff88)}
