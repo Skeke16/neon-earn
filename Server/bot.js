@@ -50,10 +50,14 @@ let botUsername = process.env.BOT_USERNAME || '';
 
 export function getBotUsername() { return botUsername; }
 
-function appLink(section = '', referralCode = '') {
-  const base = appUrl.replace(/\/$/, '');
-  const query = referralCode ? '?ref=' + encodeURIComponent(referralCode) : '';
-  return base + query + (section ? (query ? '#' : '/#') + section : (query ? '' : '/'));
+export function appLink(section = '', referralCode = '') {
+  // Telegram owns the URL fragment (tgWebAppData, tgWebAppVersion, etc.).
+  // Keep the requested destination in the query string instead.
+  const base=appUrl.replace(/\/$/,'');
+  const params=new URLSearchParams();
+  if(section)params.set('section',section);
+  if(referralCode)params.set('ref',referralCode);
+  return base+'/'+(params.size?'?'+params.toString():'');
 }
 
 export const BOT_BRAND = Object.freeze({

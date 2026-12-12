@@ -309,7 +309,7 @@ async function loadApp() {
     if (referralCodeFromUrl) {
       try { await api('/api/referrals/claim', { method:'POST', body:JSON.stringify({ code:referralCodeFromUrl }) }); }
       catch (claimError) { console.warn('Referral attribution was not applied:', claimError.message); }
-      const cleanUrl = new URL(window.location.href); cleanUrl.searchParams.delete('ref'); window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.hash);
+      const cleanUrl = new URL(window.location.href); cleanUrl.searchParams.delete('ref'); window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
     }
     const [me, tasks, ledger, withdrawals, advertiser, support, referrals, growth, leaderboard, advertiserAnalytics] = await Promise.all([
       api('/api/me'), api('/api/tasks'), api('/api/ledger'), api('/api/withdrawals'), api('/api/advertiser'), api('/api/support'), api('/api/referrals'),
@@ -573,6 +573,18 @@ $('spin-game').addEventListener('click', async () => {
 document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); activateTab('home'); });
 window.addEventListener('hashchange', routeFromHash);
 document.addEventListener('visibilitychange',()=>document.body.classList.toggle('motion-paused',document.hidden));
+// Read the initial route after the Telegram SDK captured its own fragment.
+// Consume it once so normal navigation and reloads do not reopen the launch page.
+function applyLaunchSection(){
+  const url=new URL(location.href);
+  const section=url.searchParams.get('section');
+  if(section===null)return;
+  const allowed=new Set(['home','tasks-section','advertiser-section','advertiser-funds','balance-page','menu','support','withdraw-section','referral-section','growth-section','achievements-section','ranking-section','games-section','profile-page','history-section']);
+  url.searchParams.delete('section');
+  url.hash=allowed.has(section)?section:'home';
+  history.replaceState(null,'',url.pathname+url.search+url.hash);
+}
+applyLaunchSection();
 routeFromHash();
 if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#080b19'); tg.setBackgroundColor?.('#080b19'); }
 loadApp();
