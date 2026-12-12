@@ -167,7 +167,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         return {already:false};
       });
       if(result.already)return res.json({ok:true,already:true,message:'Это задание уже было засчитано.'});
-      await notifyUser(req.user.telegram_id,'Подписка подтверждена автоматически! На баланс NEON EARN начислено $'+Number(task.reward).toFixed(2)+'.');
+      await notifyUser(req.user.telegram_id,'Подписка подтверждена автоматически! На баланс EARNVILO начислено $'+Number(task.reward).toFixed(2)+'.');
       res.json({ok:true,message:'Подписка подтверждена! Награда начислена на баланс.'});
     }catch(error){console.error('Telegram subscription verification failed:',error instanceof Error?error.message:'unknown error');res.status(400).json({error:error.message||'Не удалось подтвердить задание.'});}
   });
@@ -186,7 +186,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         else await tx.query('INSERT INTO submissions(user_id,task_id,proof) VALUES($1,$2,$3)',[req.user.id,task.id,proof]);
         return task;
       });
-      await notifyAdmin('NEON EARN: новое подтверждение задания. Telegram ID: '+req.user.telegram_id+'. Задание: '+result.title+'. Проверь его в панели администратора.');
+      await notifyAdmin('EARNVILO: новое подтверждение задания. Telegram ID: '+req.user.telegram_id+'. Задание: '+result.title+'. Проверь его в панели администратора.');
       res.json({ok:true,message:'Подтверждение отправлено на проверку'});
     }catch(error){res.status(error.status||500).json({error:error.message||'Не удалось отправить подтверждение.'});}
   });
@@ -205,7 +205,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         if(money(Number(user.balance)-Number(pending.n))<amount)throw new Error('Недостаточно средств для вывода');
         await tx.query('INSERT INTO withdrawals(user_id,amount,fee,net_amount,method,details) VALUES($1,$2,$3,$4,$5,$6)',[req.user.id,amount,fee,netAmount,method,details]);
       });
-      await notifyAdmin('NEON EARN: заявка на вывод $'+amount.toFixed(2)+'. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Способ: '+method+'.');
+      await notifyAdmin('EARNVILO: заявка на вывод $'+amount.toFixed(2)+'. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Способ: '+method+'.');
       res.json({ok:true,fee,netAmount,message:'Заявка отправлена. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+' (до комиссии платёжной сети).'});
     }catch(error){res.status(400).json({error:error.message});}
   });
@@ -221,7 +221,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         await tx.query("INSERT INTO crypto_tx_registry(tx_id,payment_type,payment_id) VALUES($1,'user_deposit',$2)",[txId,row.id]);
         return row;
       });
-      await notifyAdmin('NEON EARN: новая заявка на пополнение USDT TRC20. ID: '+result.id+'. Сумма: '+amount.toFixed(2)+' USDT. Telegram ID: '+req.user.telegram_id+'. TXID: '+txId+'. Проверь поступление вручную.');
+      await notifyAdmin('EARNVILO: новая заявка на пополнение USDT TRC20. ID: '+result.id+'. Сумма: '+amount.toFixed(2)+' USDT. Telegram ID: '+req.user.telegram_id+'. TXID: '+txId+'. Проверь поступление вручную.');
       res.json({ok:true,message:'Заявка отправлена. Баланс изменится только после подтверждения администратором.'});
     }catch(error){if(error.status===409||error.code==='23505')return res.status(409).json({error:'Этот TXID уже использован. Повторное зачисление запрещено.'});res.status(500).json({error:'Не удалось отправить заявку на проверку.'});}
   });
@@ -242,7 +242,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         await tx.query("INSERT INTO crypto_tx_registry(tx_id,payment_type,payment_id) VALUES($1,'advertiser_topup',$2)",[txId,topup.id]);
         return topup;
       });
-      await notifyAdmin('NEON EARN: пополнение рекламного баланса. Заявка №'+row.id+'. Сумма: '+amount.toFixed(2)+' USDT. Telegram ID: '+req.user.telegram_id+'. TXID: '+txId+'. Проверь в TronScan, что перевод USDT TRC20 поступил на '+advertiserDepositAddress+'.');
+      await notifyAdmin('EARNVILO: пополнение рекламного баланса. Заявка №'+row.id+'. Сумма: '+amount.toFixed(2)+' USDT. Telegram ID: '+req.user.telegram_id+'. TXID: '+txId+'. Проверь в TronScan, что перевод USDT TRC20 поступил на '+advertiserDepositAddress+'.');
       res.json({ok:true,id:row.id,message:'TXID отправлен администратору. Рекламный баланс пополнится только после проверки поступления.'});
     }catch(error){if(error.code==='23505')return res.status(409).json({error:'Этот TXID уже использован. Повторное зачисление запрещено.'});res.status(500).json({error:'Не удалось отправить оплату на проверку.'});}
   });
@@ -261,7 +261,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         const c=await tx.one('INSERT INTO advertiser_campaigns(user_id,title,description,task_type,reward,quantity,total_budget,platform_fee,charged_total,url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id',[req.user.id,title,description,type,reward,quantity,total,fee,charged,url]);
         return c.id;
       });
-      await notifyAdmin('NEON EARN: новая рекламная кампания №'+id+'. '+title+'. Всего с комиссией: $'+charged.toFixed(2));
+      await notifyAdmin('EARNVILO: новая рекламная кампания №'+id+'. '+title+'. Всего с комиссией: $'+charged.toFixed(2));
       res.json({ok:true,id,message:'Бюджет $'+total.toFixed(2)+' + комиссия 15% ($'+fee.toFixed(2)+') = $'+charged.toFixed(2)+'.'});
     }catch(error){res.status(400).json({error:error.message});}
   });
@@ -270,7 +270,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     const subject=String(req.body?.subject||'').trim(),message=String(req.body?.message||'').trim();
     if(subject.length<3||subject.length>120||message.length<5||message.length>2000)return res.status(400).json({error:'Укажи тему (3–120 символов) и вопрос (5–2000 символов)'});
     const row=await one('INSERT INTO support_tickets(user_id,subject,message) VALUES($1,$2,$3) RETURNING id',[req.user.id,subject,message]);
-    await notifyAdmin('NEON EARN: новое обращение в поддержку №'+row.id+'. Telegram ID: '+req.user.telegram_id+'. Тема: '+subject);
+    await notifyAdmin('EARNVILO: новое обращение в поддержку №'+row.id+'. Telegram ID: '+req.user.telegram_id+'. Тема: '+subject);
     res.json({ok:true,id:row.id,message:'Обращение отправлено. Ответ появится в разделе поддержки.'});
   });
 
@@ -296,7 +296,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
           if(campaign&&campaign.status==='closed')await tx.query('UPDATE users SET advertiser_balance=advertiser_balance+$1 WHERE id=$2',[money(Number(campaign.reward)*campaignChargeRatio(campaign)),campaign.user_id]);
         }
       });
-      await notifyUser(telegramId,approved?'Твоё задание одобрено. Вознаграждение начислено на баланс NEON EARN.':'Твоё задание отклонено. Исправь подтверждение и отправь его повторно.');
+      await notifyUser(telegramId,approved?'Твоё задание одобрено. Вознаграждение начислено на баланс EARNVILO.':'Твоё задание отклонено. Исправь подтверждение и отправь его повторно.');
       res.json({ok:true});
     }catch(error){res.status(400).json({error:error.message});}
   });
@@ -430,7 +430,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   app.post('/api/admin/support/:id/reply',admin,async(req,res)=>{
     const reply=String(req.body?.reply||'').trim();if(reply.length<2||reply.length>2000)return res.status(400).json({error:'Ответ должен содержать от 2 до 2000 символов'});
     const row=await one("UPDATE support_tickets SET admin_reply=$1,status='answered',replied_at=CURRENT_TIMESTAMP WHERE id=$2 RETURNING user_id,id",[reply,req.params.id]);if(!row)return res.status(404).json({error:'Обращение не найдено'});
-    const u=await one('SELECT telegram_id FROM users WHERE id=$1',[row.user_id]);await notifyUser(u.telegram_id,'Ответ поддержки NEON EARN на обращение №'+row.id+':\n'+reply);res.json({ok:true});
+    const u=await one('SELECT telegram_id FROM users WHERE id=$1',[row.user_id]);await notifyUser(u.telegram_id,'Ответ поддержки EARNVILO на обращение №'+row.id+':\n'+reply);res.json({ok:true});
   });
   // Express 5 forwards rejected async route handlers here. Keep internal errors out of client responses.
   app.use((error,_req,res,next)=>{
@@ -439,7 +439,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     res.status(500).json({error:'Внутренняя ошибка сервера. Попробуй позже.'});
   });
   const server=app.listen(port,'0.0.0.0',()=>{console.log('NEON EARN listening on '+port+'; database: PostgreSQL');startTelegramBot(app,{query:async(sql,values=[])=>{const {query}=await import('./db-postgres.js');return query(sql.replace(/\?/g,((()=>{let i=0;return()=>'$'+(++i);})())),values);}});});
-  const shutdown=signal=>{console.log(signal+' received; shutting down NEON EARN.');stopTelegramBot();server.close(async()=>{await closeDatabase();process.exit(0);});setTimeout(()=>process.exit(1),10000).unref();};
+  const shutdown=signal=>{console.log(signal+' received; shutting down EARNVILO.');stopTelegramBot();server.close(async()=>{await closeDatabase();process.exit(0);});setTimeout(()=>process.exit(1),10000).unref();};
   process.once('SIGTERM',()=>shutdown('SIGTERM'));process.once('SIGINT',()=>shutdown('SIGINT'));
   return server;
 }

@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
-import { Bot, webhookCallback } from 'grammy';
+import { Bot, InputFile, webhookCallback } from 'grammy';
+import { readFile } from 'node:fs/promises';
+import sharp from 'sharp';
 import { retryWithBackoff } from './retry.js';
 
 const token = process.env.BOT_TOKEN || '';
@@ -54,26 +56,64 @@ function appLink(section = '', referralCode = '') {
   return base + query + (section ? (query ? '#' : '/#') + section : (query ? '' : '/'));
 }
 
-function dashboardKeyboard(referralCode = '') {
-  return {
-    inline_keyboard: [
-      [{ text: '🚀 Открыть приложение', web_app: { url: appLink('', referralCode) } }],
-      [
-        { text: '💰 Мой баланс', callback_data: 'menu:balance' },
-        { text: '📊 Моя статистика', callback_data: 'menu:stats' }
-      ],
-      [{ text: '🎯 Доступные задания', callback_data: 'menu:tasks' }],
-      [
-        { text: '👥 Пригласить друга', callback_data: 'menu:referrals' },
-        { text: '📣 Рекламодателям', callback_data: 'menu:advertiser' }
-      ],
-      [
-        { text: '💸 Вывод средств', callback_data: 'menu:withdraw' },
-        { text: '🆘 Поддержка', callback_data: 'menu:support' }
-      ],
-      [{ text: 'ℹ️ Помощь и команды', callback_data: 'menu:help' }]
-    ]
-  };
+export const BOT_BRAND = Object.freeze({
+  name:'EARNVILO',
+  description:'EARNVILO — твои усилия, твоя награда. Выполняй задания, получай вознаграждения после проверки, развивай свой профиль VILO и размещай рекламу. Открой приложение, чтобы начать.',
+  shortDescription:'EARNVILO • Задания, вознаграждения, реклама и VILO HUB в Telegram.'
+});
+export const PUBLIC_COMMANDS = [
+  {command:'start',description:'Открыть меню EARNVILO'},
+  {command:'tasks',description:'Доступные задания'},
+  {command:'advertise',description:'Разместить рекламу'},
+  {command:'wallet',description:'Кошелёк и выплаты'},
+  {command:'hub',description:'Мой центр VILO HUB'},
+  {command:'support',description:'Техническая поддержка'},
+  {command:'help',description:'Помощь и команды'}
+];
+export function dashboardKeyboard(referralCode = '') {
+  const open=(text,section='')=>({text,web_app:{url:appLink(section,referralCode)}});
+  return {inline_keyboard:[
+    [open('✦ Запустить EARNVILO')],
+    [open('🎯 Задания','tasks-section'),open('📣 Разместить рекламу','advertiser-section')],
+    [open('💳 Кошелёк','balance-page'),open('✦ VILO HUB','menu')],
+    [open('🎧 Поддержка','support')]
+  ]};
+}
+const avatarSource=new URL('../public/earnvilo-bot-avatar.svg',import.meta.url);
+const coverSource=new URL('../public/neon-earn-cover.svg',import.meta.url);
+let coverPromise;
+export async function renderBotAvatar(){
+  return sharp(await readFile(avatarSource)).resize(512,512).flatten({background:'#0b1024'}).jpeg({quality:94,chromaSubsampling:'4:4:4'}).toBuffer();
+}
+async function welcomeCover(){
+  if(!coverPromise)coverPromise=readFile(coverSource).then(data=>sharp(data).resize(1200,560).flatten({background:'#0b1024'}).jpeg({quality:92}).toBuffer()).catch(error=>{coverPromise=undefined;throw error;});
+  return coverPromise;
+}
+// Telegram's native profile photo method expects a freshly uploaded JPEG.
+async function uploadBotAvatar(){
+  const bytes=await renderBotAvatar();
+  const form=new FormData();
+  form.set('photo',JSON.stringify({type:'static',photo:'attach://avatar'}));
+  form.set('avatar',new Blob([bytes],{type:'image/jpeg'}),'earnvilo-avatar.jpg');
+  const response=await fetch('https://api.telegram.org/bot'+token+'/setMyProfilePhoto',{method:'POST',body:form,signal:AbortSignal.timeout(20000)});
+  const result=await response.json();
+  if(!response.ok||result.ok!==true)throw Error('Telegram profile photo: '+(result.description||response.status));
+}
+// The exact current description is the version marker. Only set it after the
+// photo succeeds, so failed uploads are retried without adding a photo on every restart.
+export async function configureBotIdentity(api,uploadPhoto){
+  const current=await api.getMyDescription();
+  for(const language_code of ['', 'ru']){
+    await api.setMyName(BOT_BRAND.name,{language_code});
+    await api.setMyShortDescription(BOT_BRAND.shortDescription,{language_code});
+  }
+  if(current.description!==BOT_BRAND.description){
+    await uploadPhoto();
+    await api.setMyDescription(BOT_BRAND.description);
+  }
+  await api.setMyDescription(BOT_BRAND.description,{language_code:'ru'});
+  const [name,description,short]=await Promise.all([api.getMyName(),api.getMyDescription(),api.getMyShortDescription()]);
+  if(name.name!==BOT_BRAND.name||description.description!==BOT_BRAND.description||short.short_description!==BOT_BRAND.shortDescription)throw Error('Telegram branding verification mismatch');
 }
 
 export async function dbOne(db, sql, ...values) {
@@ -130,7 +170,7 @@ async function balanceText(db, user) {
   const earnedRow = await dbOne(db, 'SELECT COALESCE(SUM(amount),0) AS n FROM ledger WHERE user_id=? AND amount>0', user.id);
   const earned = Number(earnedRow?.n || 0);
   return [
-    '💰 ТВОЙ БАЛАНС',
+    '💳 EARNVILO · БАЛАНС',
     '',
     'Доступно: $' + available.toFixed(2),
     'Всего заработано: $' + earned.toFixed(2),
@@ -146,7 +186,7 @@ async function statsText(db, user) {
     dbOne(db, 'SELECT COUNT(*) AS n FROM users WHERE referred_by=?', user.id)
   ]);
   return [
-    '📊 ТВОЯ СТАТИСТИКА',
+    '✦ EARNVILO · МОЯ СТАТИСТИКА',
     '',
     '✅ Выполнено заданий: ' + completedRow.n,
     '⏳ На проверке: ' + pendingRow.n,
@@ -167,23 +207,33 @@ async function tasksText(db, user) {
     ORDER BY t.id DESC LIMIT 8
   `, user.id, user.id);
   if (!tasks.length) return '🎯 Сейчас нет доступных заданий. Открой приложение позже — новые задания могут появиться.';
-  return '🎯 ДОСТУПНЫЕ ЗАДАНИЯ\n\n' + tasks.map((t,i) => (i+1)+'. '+t.title+' — $'+Number(t.reward).toFixed(2)+(t.url?'\n'+t.url:'')).join('\n\n') + '\n\nЧтобы выполнить задание и отправить подтверждение, открой раздел «Задания».';
+  return '🎯 EARNVILO · ЗАДАНИЯ\n\n' + tasks.map((t,i) => (i+1)+'. '+t.title+' — $'+Number(t.reward).toFixed(2)+(t.url?'\n'+t.url:'')).join('\n\n') + '\n\nЧтобы выполнить задание и отправить подтверждение, открой раздел «Задания».';
 }
 
 async function sendWelcome(ctx, referralCode = '') {
-  const firstName = ctx.from.first_name || 'друг';
-  const caption = `Привет, ${firstName}! 👋\n\nДобро пожаловать в EARNVILO — площадку с заданиями и вознаграждениями.\n\n🎯 Выполняй задания и отправляй подтверждения.\n📊 Следи за выполнением и своей статистикой.\n💰 Проверяй баланс и историю операций.\n\nВыбери нужный раздел ниже. Вознаграждения начисляются после проверки.`;
-  const photoUrl = 'https://images.weserv.nl/?url=' + encodeURIComponent(appUrl.replace(/\/$/, '') + '/neon-earn-cover.svg') + '&w=1200&h=560&fit=cover&output=jpg';
-  try {
-    await ctx.replyWithPhoto(photoUrl, { caption, reply_markup: dashboardKeyboard(referralCode) });
-  } catch (error) {
-    console.error('Telegram welcome photo failed:', safeTelegramError(error));
-    await ctx.reply(caption, { reply_markup: dashboardKeyboard(referralCode) });
+  const firstName=ctx.from.first_name||'друг';
+  const caption=[
+    '✦ EARNVILO | ТВОИ УСИЛИЯ. ТВОЯ НАГРАДА.',
+    '',
+    'Привет, '+firstName+'! Добро пожаловать в EARNVILO.',
+    '',
+    '🎯 Задания — выполняй и получай награды после проверки.',
+    '📣 Реклама — создавай кампании и привлекай аудиторию.',
+    '✦ VILO HUB — развивай профиль, собирай достижения и XP.',
+    '💳 Кошелёк — следи за балансом и заявками на вывод.',
+    '',
+    'Выбери раздел или запусти приложение.'
+  ].join('\n');
+  try{
+    await ctx.replyWithPhoto(new InputFile(await welcomeCover(),'earnvilo-cover.jpg'),{caption,reply_markup:dashboardKeyboard(referralCode)});
+  }catch(error){
+    console.error('Telegram EARNVILO welcome cover failed:',safeTelegramError(error));
+    await ctx.reply(caption,{reply_markup:dashboardKeyboard(referralCode)});
   }
 }
 
 function sendSection(ctx, title, section) {
-  return ctx.reply(title, { reply_markup: { inline_keyboard: [[{ text: 'Открыть раздел', web_app: { url: appLink(section) } }], [{ text: 'Главное меню', callback_data: 'menu:home' }]] } });
+  return ctx.reply(title, { reply_markup: { inline_keyboard: [[{ text: '✦ Открыть в EARNVILO', web_app: { url: appLink(section) } }], [{ text: '← Меню EARNVILO', callback_data: 'menu:home' }]] } });
 }
 
 export function startTelegramBot(app, db) {
@@ -221,8 +271,12 @@ export function startTelegramBot(app, db) {
     await sendWelcome(ctx, match ? match[1].toLowerCase() : '');
   });
 
+  privateBot.command('advertise',ctx=>sendSection(ctx,'📣 EARNVILO · Рекламный кабинет\n\nСоздавай кампании и оплачивай подтверждённые выполнения.','advertiser-section'));
+  privateBot.command('wallet',ctx=>sendSection(ctx,'💳 EARNVILO · Кошелёк','balance-page'));
+  privateBot.command('hub',ctx=>sendSection(ctx,'✦ VILO HUB · Личный центр','menu'));
+  privateBot.command('support',ctx=>sendSection(ctx,'🎧 EARNVILO · Поддержка\n\nОтправь обращение и отслеживай ответ в приложении.','support'));
   privateBot.command('balance', async (ctx) => ctx.reply(await balanceText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: dashboardKeyboard() }));
-  privateBot.command('tasks', async (ctx) => ctx.reply(await tasksText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: { inline_keyboard: [[{ text: 'Открыть задания', web_app: { url: appLink('tasks-section') } }], [{ text: 'Главное меню', callback_data: 'menu:home' }]] } }));
+  privateBot.command('tasks', async (ctx) => ctx.reply(await tasksText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: { inline_keyboard: [[{ text: 'Открыть задания', web_app: { url: appLink('tasks-section') } }], [{ text: '← Меню EARNVILO', callback_data: 'menu:home' }]] } }));
   privateBot.command('stats', async (ctx) => ctx.reply(await statsText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: dashboardKeyboard() }));
   privateBot.command('id', (ctx) => ctx.reply('Твой Telegram ID: ' + ctx.from.id));
 
@@ -233,19 +287,19 @@ export function startTelegramBot(app, db) {
     const user = await userByTelegramId(db, ctx.from.id);
     if (action === 'balance') return ctx.reply(await balanceText(db, user), { reply_markup: dashboardKeyboard() });
     if (action === 'stats') return ctx.reply(await statsText(db, user), { reply_markup: dashboardKeyboard() });
-    if (action === 'tasks') return ctx.reply(await tasksText(db, user), { reply_markup: { inline_keyboard: [[{ text: '🎯 Перейти к заданиям', web_app: { url: appLink('tasks-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
+    if (action === 'tasks') return ctx.reply(await tasksText(db, user), { reply_markup: { inline_keyboard: [[{ text: '🎯 Перейти к заданиям', web_app: { url: appLink('tasks-section') } }], [{ text: '← Меню EARNVILO', callback_data: 'menu:home' }]] } });
     if (action === 'referrals') {
       if (!user) return ctx.reply('Сначала нажми /start, чтобы зарегистрироваться.');
       const code = user.referral_code || '';
       const link = botUsername && code ? 'https://t.me/' + botUsername + '?start=ref_' + code : '';
       const invitedRow = await dbOne(db, 'SELECT COUNT(*) AS n FROM users WHERE referred_by=?', user.id);
       const invited = invitedRow.n;
-      return ctx.reply('👥 РЕФЕРАЛЬНАЯ ПРОГРАММА\n\nПриглашай друзей по своей ссылке. За подтверждённый депозит приглашённого начисляется реферальный бонус 3%.\n\nПриглашено: ' + invited + (link ? '\n\nТвоя ссылка: ' + link : '\n\nСсылка пока недоступна — попробуй позже.'), { reply_markup: { inline_keyboard: [[{ text: '📋 Скопировать ссылку', copy_text: { text: link || 'Ссылка пока недоступна' } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
+      return ctx.reply('👥 EARNVILO · РЕФЕРАЛЫ\n\nПриглашай друзей по своей ссылке. За подтверждённый депозит приглашённого начисляется реферальный бонус 3%.\n\nПриглашено: ' + invited + (link ? '\n\nТвоя ссылка: ' + link : '\n\nСсылка пока недоступна — попробуй позже.'), { reply_markup: { inline_keyboard: [[{ text: '📋 Скопировать ссылку', copy_text: { text: link || 'Ссылка пока недоступна' } }], [{ text: '← Меню EARNVILO', callback_data: 'menu:home' }]] } });
     }
-    if (action === 'advertiser') return ctx.reply('📣 РАЗМЕЩЕНИЕ РЕКЛАМЫ\n\nВ приложении можно создать рекламную кампанию, указать тип задания, вознаграждение и количество выполнений. Кампания отправляется администратору на проверку.', { reply_markup: { inline_keyboard: [[{ text: '📣 Открыть кабинет рекламодателя', web_app: { url: appLink('advertiser-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
-    if (action === 'withdraw') return ctx.reply('💸 ВЫВОД СРЕДСТВ\n\nЗдесь можно оформить заявку на вывод доступного баланса. Условия и доступные способы смотри в приложении.', { reply_markup: { inline_keyboard: [[{ text: '💸 Оформить вывод', web_app: { url: appLink('withdraw-section') } }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
-    if (action === 'support') return ctx.reply('🆘 ПОДДЕРЖКА EARNVILO\n\nНапиши нам, если возникла проблема. Можно открыть форму обращения в приложении или написать администратору.', { reply_markup: { inline_keyboard: [[{ text: '📝 Написать в поддержку', web_app: { url: appLink('support') } }], [{ text: 'Связаться с администратором', url: 'https://t.me/AD9392' }], [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] } });
-    if (action === 'help') return ctx.reply('ℹ️ ПОМОЩЬ\n\n/start — главное меню\n/balance — текущий баланс\n/tasks — доступные задания\n/stats — статистика\n/id — твой Telegram ID\n/help — помощь', { reply_markup: dashboardKeyboard() });
+    if (action === 'advertiser') return ctx.reply('📣 EARNVILO · РЕКЛАМА\n\nВ приложении можно создать рекламную кампанию, указать тип задания, вознаграждение и количество выполнений. Кампания отправляется администратору на проверку.', { reply_markup: { inline_keyboard: [[{ text: '📣 Открыть кабинет рекламодателя', web_app: { url: appLink('advertiser-section') } }], [{ text: '← Меню EARNVILO', callback_data: 'menu:home' }]] } });
+    if (action === 'withdraw') return ctx.reply('💳 EARNVILO · ВЫВОД\n\nЗдесь можно оформить заявку на вывод доступного баланса. Условия и доступные способы смотри в приложении.', { reply_markup: { inline_keyboard: [[{ text: '💸 Оформить вывод', web_app: { url: appLink('withdraw-section') } }], [{ text: '← Меню EARNVILO', callback_data: 'menu:home' }]] } });
+    if (action === 'support') return ctx.reply('🎧 EARNVILO · ПОДДЕРЖКА\n\nНапиши нам, если возникла проблема. Открой форму обращения в приложении и следи за ответом.', { reply_markup: { inline_keyboard: [[{ text: '📝 Написать в поддержку', web_app: { url: appLink('support') } }], [{ text: '← Меню EARNVILO', callback_data: 'menu:home' }]] } });
+    if (action === 'help') return ctx.reply('✦ EARNVILO · ПОМОЩЬ\n\n/start — меню\n/tasks — задания\n/advertise — реклама\n/wallet — кошелёк\n/hub — личный центр\n/support — поддержка\n/help — команды', { reply_markup: dashboardKeyboard() });
     if (action === 'home') return ctx.reply('Главное меню EARNVILO. Выбери нужное действие:', { reply_markup: dashboardKeyboard() });
   });
 
@@ -263,7 +317,7 @@ export function startTelegramBot(app, db) {
       'Начать: https://t.me/NeonEarnOfficialBot',
       'Канал: https://t.me/NEON_EARN',
       '',
-      'Важно: балансы и история операций хранятся в Neon PostgreSQL. Сервер на бесплатном тарифе может временно засыпать или быть недоступен. Пополнения сейчас отключены до настройки и проверки кошелька. Выводы обрабатываются администратором вручную; одобрение заявки само по себе не отправляет деньги.'
+      'Вознаграждения начисляются после проверки. Рекламные пополнения и выводы обрабатываются по правилам приложения; выплаты отправляются вручную.'
     ].join('\n');
     try {
       await bot.api.sendMessage(channelId, message, { disable_web_page_preview: true });
@@ -274,29 +328,23 @@ export function startTelegramBot(app, db) {
     }
   });
 
-  privateBot.command('help', (ctx) => ctx.reply(
-    'Команды EARNVILO:\n/start — главное меню\n/balance — мой баланс\n/tasks — задания и выполнение\n/stats — статистика\n/id — мой Telegram ID\n/help — помощь' +
-    (adminTelegramId && String(ctx.from.id) === adminTelegramId ? '\n/admin — панель администратора' : ''),
-    { reply_markup: dashboardKeyboard() }
-  ));
+  privateBot.command('help',ctx=>ctx.reply('✦ EARNVILO · ПОМОЩЬ\n\n'+PUBLIC_COMMANDS.map(item=>'/'+item.command+' — '+item.description).join('\n')+'\n\n/balance — баланс в чате\n/stats — статистика в чате\n/id — Telegram ID'+(adminTelegramId&&String(ctx.from.id)===adminTelegramId?'\n/admin — админ-панель':''),
+    {reply_markup:dashboardKeyboard()}));
 
   privateBot.command('admin', async (ctx) => {
     if (!adminTelegramId || String(ctx.from.id) !== adminTelegramId) return ctx.reply('Эта команда доступна только администратору.');
     await ctx.reply('Панель администратора EARNVILO:', { reply_markup: { inline_keyboard: [[{ text: '🔐 Открыть админ-панель', web_app: { url: appUrl.replace(/\/$/, '') + '/admin' } }]] } });
   });
 
-  runStartupTask('configure bot commands', () => bot.api.setMyCommands([
-    { command: 'start', description: 'Главное меню EARNVILO' },
-    { command: 'balance', description: 'Мой баланс' },
-    { command: 'tasks', description: 'Задания и выполнение' },
-    { command: 'stats', description: 'Моя статистика' },
-    { command: 'help', description: 'Помощь' },
-    { command: 'id', description: 'Показать мой Telegram ID' },
-    { command: 'channelpost', description: 'Опубликовать объявление в канале (админ)' }
-  ]));
-
-  runStartupTask('configure the Mini App menu button', () => bot.api.setChatMenuButton({
-    menu_button: { type: 'web_app', text: 'Открыть приложение', web_app: { url: appUrl } }
+  runStartupTask('configure EARNVILO bot identity and avatar',()=>configureBotIdentity(bot.api,uploadBotAvatar));
+  runStartupTask('configure bot commands',async()=>{
+    for(const language_code of ['', 'ru']){
+      await bot.api.setMyCommands(PUBLIC_COMMANDS,{language_code});
+      if(adminTelegramId)await bot.api.setMyCommands([...PUBLIC_COMMANDS,{command:'admin',description:'Панель администратора'},{command:'channelpost',description:'Публикация в канале'}],{language_code,scope:{type:'chat',chat_id:adminTelegramId}});
+    }
+  });
+  runStartupTask('configure the Mini App menu button',()=>bot.api.setChatMenuButton({
+    menu_button:{type:'web_app',text:'✦ EARNVILO',web_app:{url:appUrl}}
   }));
 
   if (webhookSecret) {
