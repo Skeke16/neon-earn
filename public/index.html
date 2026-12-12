@@ -12,9 +12,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
-  <link rel="stylesheet" href="/premium.css?v=3" />
+  <link rel="stylesheet" href="/premium.css?v=4" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/app.js?v=6"></script>
+  <script defer src="/app.js?v=7"></script>
   <script defer src="/games.js?v=1"></script>
 </head>
 <body>
@@ -57,7 +57,7 @@
 
       <section class="tab-page hidden" id="menu-page">
 <div class="menu-intro"><span class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</span><h1>Профиль</h1><p>Управляй аккаунтом и отслеживай свой прогресс.</p></div>
-<div id="menu-index" class="menu-index"><div class="panel vilo-profile"><img class="vilo-art  vilo-rendered" src="/art/fox.webp" alt="" aria-hidden="true" decoding="async"><strong id="profile-display-name">Пользователь</strong><span id="profile-display-level">Уровень 1</span></div><a class="menu-tile" href="#support"><span class="menu-tile-icon">?</span><span><strong>Поддержка</strong><small>Помощь и ответы на вопросы</small></span><b>›</b></a>
+<div id="menu-index" class="menu-index"><div class="panel vilo-profile"><img class="vilo-art  vilo-rendered" src="/art/fox.webp" alt="" aria-hidden="true" decoding="async"><strong id="profile-display-name">Пользователь</strong><span id="profile-display-level">Уровень 1</span><div class="vilo-profile-progress"><div><span>Твой опыт</span><strong id="profile-xp">0 XP</strong></div><div class="growth-progress" id="profile-progress" role="progressbar" aria-label="Опыт до следующего уровня" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="profile-progress-fill"></span></div></div><div class="vilo-profile-shortcuts"><a href="#withdraw-section">Кошелёк</a><a href="#referral-section">Друзья</a><a href="#growth-section">Награды</a></div></div><a class="menu-tile" href="#support"><span class="menu-tile-icon">?</span><span><strong>Поддержка</strong><small>Помощь и ответы на вопросы</small></span><b>›</b></a>
   <button class="menu-tile" data-open-menu="tasks-page"><span class="menu-tile-icon">⚡</span><span><strong>Задания</strong><small>Выполняй задания и получай награды</small></span><b>›</b></button>
   <button class="menu-tile" data-open-menu="balance-page"><span class="menu-tile-icon">💳</span><span><strong>Вывод средств</strong><small>Создать заявку на выплату</small></span><b>›</b></button>
   <button class="menu-tile" data-open-menu="advertiser-page"><span class="menu-tile-icon">📢</span><span><strong>Рекламодателям</strong><small>Пополнение, кампании и аналитика</small></span><b>›</b></button>
@@ -70,24 +70,24 @@
 <section class="section menu-subpage" id="referral-section">
         <div class="section-heading"><div><span class="eyebrow">ПРИГЛАШАЙ ДРУЗЕЙ</span><h2>Реферальная программа</h2></div><span class="min-pill">3%</span></div>
         <div class="panel form-panel">
-          <p>🤝 Приглашай друзей в EARNVILO и получай ещё больше бонусов за их активность!</p>
+          <div class="vilo-referral-hero"><svg class="vilo-art" aria-hidden="true"><use href="/vilo-art.svg#orbit"></use></svg><div><h3>Вместе — больше</h3><p>Приглашай друзей в EARNVILO. Получай бонус только по действующим условиям программы.</p></div></div>
           <label for="referral-link">Твоя ссылка-приглашение</label>
           <div class="copy-row"><input id="referral-link" type="text" readonly value="Загрузка ссылки…"><button class="btn btn-secondary" id="copy-referral-link" type="button">Копировать</button></div>
           <div class="stats-grid"><article class="stat-card"><span class="stat-value" id="referral-count">0</span><span class="stat-label">Приглашено</span></article><article class="stat-card"><span class="stat-value" id="referral-earned">$0.00</span><span class="stat-label">Заработано с рефералов</span></article></div>
-          <p class="form-hint">Бонус начисляется автоматически только после ручной проверки депозита администратором. За ожидающие и отклонённые заявки начислений нет.</p>
+          <button type="button" class="btn btn-primary full" id="share-referral" disabled>Поделиться приглашением ↗</button><p class="form-hint">Бонус 3% начисляется только после ручной проверки соответствующего депозита администратором. За ожидающие и отклонённые заявки начислений нет.</p><div class="vilo-referral-team"><div class="section-heading"><h2>Моя команда</h2><span id="referral-active-count" class="min-pill">0 активных</span></div><div id="referral-team-list" class="growth-list"></div></div>
         </div>
       </section>
 <section class="section menu-subpage" id="growth-section">
-          <div class="section-heading"><div><span class="eyebrow">ТВОЙ ПРОГРЕСС</span><h2>Уровень и опыт</h2></div><span class="min-pill" id="growth-level">Новичок · ур. 1</span></div>
+          <div class="section-heading"><div><span class="eyebrow">ТВОЙ ПРОГРЕСС</span><h2>Награды и прогресс</h2></div></div><div class="panel vilo-rank-hero"><svg class="vilo-art" aria-hidden="true"><use href="/vilo-art.svg#badge"></use></svg><div><span class="muted">Твой ранг</span><strong id="growth-level">Bronze · ур. 1</strong><small id="rank-next" class="muted">Следующий ранг: Silver</small></div></div>
           <div class="panel form-panel growth-panel">
             <div class="growth-xp-line"><strong id="growth-xp">0 XP</strong><span id="growth-next">Ещё 100 XP до уровня 2</span></div>
             <div class="growth-progress"><span id="growth-progress-fill"></span></div>
             <div class="growth-daily"><img class="vilo-art daily-gift vilo-rendered" src="/art/gift.webp" alt="" aria-hidden="true" decoding="async"><div><strong>Ежедневный бонус</strong><p class="form-hint" id="daily-streak">Заходи каждый день и получай XP. Это опыт, не денежное начисление.</p></div><button class="btn btn-primary" id="daily-claim" type="button">Забрать XP</button><div class="vilo-reward-flare" id="reward-flare" aria-hidden="true"></div></div><div id="vilo-week" class="vilo-week" aria-label="Текущая серия входов"></div>
           </div>
-          <div class="section-heading"><div><span class="eyebrow">ЦЕЛИ</span><h2>Достижения</h2></div></div>
+          <div class="section-heading"><div><span class="eyebrow">ЦЕЛИ</span><h2>Достижения</h2></div><span class="min-pill" id="achievement-count">0 / 0</span></div><div class="vilo-types achievement-filters" id="achievement-filters" aria-label="Фильтр достижений"><button type="button" data-achievement="all" aria-pressed="true">Все</button><button type="button" data-achievement="unlocked" aria-pressed="false">Полученные</button><button type="button" data-achievement="locked" aria-pressed="false">В процессе</button></div>
           <div id="achievement-list" class="task-list"></div>
-          <div class="section-heading"><div><span class="eyebrow">СООБЩЕСТВО</span><h2>Топ игроков</h2></div></div>
-          <p class="form-hint">Рейтинг по накопленному опыту XP, а не по денежному балансу.</p><div id="leaderboard-list" class="panel growth-list"></div>
+          <div class="section-heading"><div><span class="eyebrow">СООБЩЕСТВО</span><h2>Рейтинг участников</h2></div></div>
+          <p class="form-hint">Топ-10 за всё время по накопленному опыту XP, а не по денежному балансу.</p><div id="leaderboard-list" class="panel growth-list"></div>
           <div class="section-heading"><div><span class="eyebrow">ТВОЯ КОМАНДА</span><h2>Активность приглашённых</h2></div></div>
           <div id="referral-activity" class="panel growth-list"></div>
         </section>
