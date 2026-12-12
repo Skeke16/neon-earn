@@ -89,11 +89,11 @@ function renderDashboard() {
   const rank = rankName(g.level);
   $('home-rank').textContent = 'Уровень '+g.level+' — '+rank;
   $('profile-display-name').textContent = me.firstName || me.username || 'Пользователь';
-  $('profile-display-level').textContent = rank + ' · уровень ' + g.level;
+  $('profile-display-level').textContent = 'Уровень '+g.level+' — '+rank;
   $('profile-xp').textContent = g.xp + ' XP';
   $('profile-progress-fill').style.width = Math.max(0,Math.min(100,Number(g.levelProgress)||0))+'%';
   $('profile-progress').setAttribute('aria-valuenow',Math.max(0,Math.min(100,Number(g.levelProgress)||0)));
-  $('home-xp').textContent = g.xp + ' XP';
+  $('home-xp').textContent = g.xp + ' / ' + (Number(g.xp)+Number(g.xpToNext)) + ' XP';
   $('home-xp-next').textContent = 'Ещё ' + g.xpToNext + ' XP';
   const progress = Math.max(0, Math.min(100, Number(g.levelProgress) || 0));
   $('home-progress-fill').style.width = progress + '%';
@@ -183,9 +183,11 @@ function renderGrowth() {
   $('leaderboard-podium').innerHTML=podium.map(row=>{
     const rank=Number(row.rank);
     const name=String(row.name||'Участник');
-    return '<article class="podium-person place-'+rank+'"><div class="podium-avatar"><span>'+escapeHtml(Array.from(name)[0]||'?')+'</span></div><strong class="podium-name">'+escapeHtml(name)+'</strong><span class="podium-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</span><div class="podium-base"><strong>'+rank+'</strong></div></article>';
+    return '<article class="podium-person place-'+rank+'"><svg class="podium-crown" viewBox="0 0 48 26" aria-hidden="true"><path d="M5 4 15 13 24 2 33 13 43 4 38 23H10Z"/><circle cx="5" cy="4" r="2"/><circle cx="24" cy="2" r="2"/><circle cx="43" cy="4" r="2"/></svg><div class="podium-avatar"><span>'+escapeHtml(Array.from(name)[0]||'?')+'</span></div><strong class="podium-name">'+escapeHtml(name)+'</strong><span class="podium-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</span><div class="podium-base"><strong>'+rank+'</strong></div></article>';
   }).join('');
   $('leaderboard-podium').classList.toggle('hidden', !podium.length);
+  // Keep all actual ranks in the accessible list, visually omit the top three duplicates.
+  $('leaderboard-list').classList.toggle('podium-listed',podium.length>0);
   const members = Array.isArray(g.referrals)?g.referrals:[];
   $('referral-active-count').textContent = members.filter(row=>row.active).length+' активных в списке';
   const team = members.length ? members.map(row=>
@@ -229,8 +231,9 @@ $('campaign-reward').addEventListener('input', updateCampaignTotal);
 $('campaign-quantity').addEventListener('input', updateCampaignTotal);
 
 function renderLedger(items) {
-  const today = new Date().toISOString().slice(0,10);
-  const total = items.reduce((sum,item)=>{const t=new Date(item.createdAt);const amount=Number(item.amount);return Number.isFinite(t.getTime())&&t.toISOString().slice(0,10)===today&&Number.isFinite(amount)&&amount>0?sum+amount:sum;},0);
+  const localDate = value => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(value);
+  const today = localDate(new Date());
+  const total = items.reduce((sum,item)=>{const t=new Date(item.createdAt);const amount=Number(item.amount);return Number.isFinite(t.getTime())&&localDate(t)===today&&Number.isFinite(amount)&&amount>0?sum+amount:sum;},0);
   $('today-earned').textContent='Поступления сегодня: +$'+money(total);
   $('ledger-list').innerHTML = items.length ? items.map(item =>
     '<div class="history-row"><div class="history-main"><strong>' + escapeHtml(item.description) + '</strong><small>' +
@@ -431,7 +434,7 @@ $('refresh-btn').addEventListener('click', loadApp);
 $('retry-btn').addEventListener('click', loadApp);
 
 const tabTargets = { home:'home-page', menu:'menu-page', support:'support-page' };
-const menuPageTitles = {'tasks-page':'Задания','balance-page':'Вывод средств','advertiser-page':'Рекламодателям','history-page':'История операций','referral-section':'Реферальная программа','growth-section':'Уровень и достижения','games-section':'Мини-игры'};
+const menuPageTitles = {'tasks-page':'Задания','balance-page':'Вывод средств','advertiser-page':'Рекламодателям','history-page':'История операций','referral-section':'Реферальная программа','growth-section':'Бонусы','achievements-section':'Достижения','ranking-section':'Рейтинг','games-section':'Мини-игры'};
 function openMenuPage(pageId) {
   if (!menuPageTitles[pageId]) return;
   $('menu-index').classList.add('hidden');
@@ -439,10 +442,10 @@ function openMenuPage(pageId) {
   document.querySelectorAll('.menu-subpage').forEach(page => page.classList.toggle('hidden', page.id !== pageId));
   $('menu-subpage-toolbar').classList.remove('hidden');
   $('menu-subpage-title').textContent = menuPageTitles[pageId];
-  $('menu-subpage-toolbar').classList.toggle('vilo-primary-page', ['tasks-page','growth-section','balance-page'].includes(pageId));
-  updateNav(({ 'tasks-page':'tasks', 'growth-section':'bonuses', 'balance-page':'wallet', 'history-page':'wallet' })[pageId] || 'menu');
+  $('menu-subpage-toolbar').classList.toggle('vilo-primary-page', ['tasks-page','growth-section','balance-page','ranking-section'].includes(pageId));
+  updateNav(({ 'tasks-page':'tasks', 'growth-section':'bonuses', 'ranking-section':'ranking', 'balance-page':'menu', 'history-page':'menu' })[pageId] || 'menu');
   history.replaceState(null, '', '#menu-' + pageId);
-  window.scrollTo({ top:0, behavior:'smooth' });
+  window.scrollTo({ top:0, behavior:'instant' });
 }
 function showMenuIndex(updateHash = true) {
   document.querySelectorAll('.menu-subpage').forEach(page => page.classList.add('hidden'));
@@ -451,7 +454,7 @@ function showMenuIndex(updateHash = true) {
   $('menu-subpage-toolbar').classList.add('hidden');
   if (updateHash) updateNav('menu');
   if (updateHash) history.replaceState(null, '', '#menu');
-  window.scrollTo({ top:0, behavior:'smooth' });
+  window.scrollTo({ top:0, behavior:'instant' });
 }
 document.querySelectorAll('[data-open-menu]').forEach(button => button.addEventListener('click', () => openMenuPage(button.dataset.openMenu)));
 $('menu-back').addEventListener('click', () => showMenuIndex());
@@ -468,7 +471,7 @@ function activateTab(name, updateHash = true) {
   updateNav(tab === 'support' ? 'menu' : tab);
   if (tab === 'menu') showMenuIndex(false);
   if (updateHash) history.replaceState(null, '', {home:'#home',menu:'#menu',support:'#support'}[tab]);
-  window.scrollTo({ top:0, behavior:'smooth' });
+  window.scrollTo({ top:0, behavior:'instant' });
 }
 function tabFromHash() {
   const hash = location.hash;
@@ -476,7 +479,7 @@ function tabFromHash() {
   if (hash === '#menu' || hash.startsWith('#menu-') || [
     '#tasks-section','#tasks-page','#withdraw-section','#balance-page','#balance-section',
     '#history-section','#history-page','#advertiser-section','#advertiser-page',
-    '#referral-section','#growth-section','#games-section'
+    '#referral-section','#growth-section','#games-section','#achievements-section','#ranking-section'
   ].includes(hash)) return 'menu';
   return 'home';
 }
@@ -488,7 +491,7 @@ function routeFromHash() {
     '#advertiser-section':'advertiser-page', '#advertiser-page':'advertiser-page', '#menu-advertiser-page':'advertiser-page',
     '#history-section':'history-page', '#history-page':'history-page', '#menu-history-page':'history-page',
     '#referral-section':'referral-section', '#menu-referral-section':'referral-section',
-    '#growth-section':'growth-section', '#menu-growth-section':'growth-section',
+    '#growth-section':'growth-section', '#menu-growth-section':'growth-section', '#achievements-section':'achievements-section','#menu-achievements-section':'achievements-section','#ranking-section':'ranking-section','#menu-ranking-section':'ranking-section',
     '#games-section':'games-section', '#menu-games-section':'games-section'
   };
   if (menuRoutes[hash]) {
