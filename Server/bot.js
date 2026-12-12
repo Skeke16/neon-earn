@@ -74,7 +74,7 @@ export function dashboardKeyboard(referralCode = '') {
   const open=(text,section='')=>({text,web_app:{url:appLink(section,referralCode)}});
   return {inline_keyboard:[
     [open('✦ Запустить EARNVILO')],
-    [open('🎯 Задания','tasks-section'),open('📣 Разместить рекламу','advertiser-section')],
+    [open('🎯 Задания','tasks-section'),open('📣 Реклама','advertiser-section')],
     [open('💳 Кошелёк','balance-page'),open('✦ VILO HUB','menu')],
     [open('🎧 Поддержка','support')]
   ]};
@@ -271,6 +271,24 @@ function sendSection(ctx, title, section) {
   return ctx.reply(title, { reply_markup: { inline_keyboard: [[{ text: '✦ Открыть в EARNVILO', web_app: { url: appLink(section) } }], [{ text: '← Меню EARNVILO', callback_data: 'menu:home' }]] } });
 }
 
+// Register a native command and a plain-text fallback before the generic chat
+// reply. Some clients/proxies omit the bot_command entity.
+export function registerChatCommand(composer,command,handler){
+  composer.command(command,handler);
+  composer.hears(new RegExp('^/'+command+'(?:@([a-zA-Z0-9_]+))?(?:\\s+([\\s\\S]*))?$','i'),async(ctx,next)=>{
+    const [,address,args]=ctx.match;
+    if(address&&address.toLowerCase()!==String(ctx.me?.username||'').toLowerCase())return next();
+    ctx.match=args||'';
+    return handler(ctx);
+  });
+}
+export async function configureAppMenu(api,chatId){
+  const menu_button={type:'web_app',text:'EARNVILO',web_app:{url:appUrl}};
+  const scope=chatId===undefined?{}:{chat_id:chatId};
+  await api.setChatMenuButton({...scope,menu_button});
+  const actual=await api.getChatMenuButton(scope);
+  if(actual.type!=='web_app'||actual.text!==menu_button.text||actual.web_app?.url!==appUrl)throw Error('Telegram returned a different Mini App menu button');
+}
 export function startTelegramBot(app, db) {
   if (!token) {
     console.warn('Telegram bot is disabled: BOT_TOKEN is not configured. The API will continue running.');
@@ -298,24 +316,33 @@ export function startTelegramBot(app, db) {
     await acknowledgeMenuCallback(ctx, { text: 'Открой EARNVILO в личном чате с ботом.', show_alert: true });
   });
 
-  bot.command('start', async (ctx) => {
-    if (ctx.chat.type !== 'private') return ctx.reply('Открой EARNVILO в личном чате с ботом.');
-    const match = /^ref_([a-f0-9]{12})$/i.exec(String(ctx.match || '').trim());
-    await ensureTelegramUser(db, ctx.from, match ? match[1].toLowerCase() : '');
-    await sendWelcome(ctx, match ? match[1].toLowerCase() : '');
+  // All private commands must live in the private composer, ahead of its
+  // catch-all reply. A parent-level /start was unreachable for private chats.
+  registerChatCommand(privateBot,'start',async ctx=>{
+    const match=/^ref_([a-f0-9]{12})$/i.exec(String(ctx.match||'').trim());
+    const referralCode=match?match[1].toLowerCase():'';
+    await ensureTelegramUser(db,ctx.from,referralCode);
+    try{
+      await configureAppMenu(ctx.api,ctx.chat.id);
+      console.log('EARNVILO private chat Mini App menu verified.');
+    }catch(error){
+      console.warn('Could not configure private chat Mini App menu:',safeTelegramError(error));
+    }
+    await sendWelcome(ctx,referralCode);
   });
+  bot.command('start',ctx=>ctx.reply('Открой EARNVILO в личном чате с ботом.'));
 
-  privateBot.command('menu',ctx=>ctx.reply('✦ EARNVILO · Главное меню',{reply_markup:dashboardKeyboard()}));
-  privateBot.command('advertise',ctx=>sendSection(ctx,'📣 EARNVILO · Рекламный кабинет\n\nСоздавай кампании: бюджет заданий и комиссия платформы 15%.','advertiser-section'));
-  privateBot.command('withdraw',ctx=>sendSection(ctx,'💳 EARNVILO · Вывод\n\nМинимальная сумма $5, комиссия 10%. Заявки проверяются вручную.','withdraw-section'));
-  privateBot.command('referrals',async ctx=>sendReferrals(ctx,db,await userByTelegramId(db,ctx.from.id)));
-  privateBot.command('wallet',ctx=>sendSection(ctx,'💳 EARNVILO · Кошелёк','balance-page'));
-  privateBot.command('hub',ctx=>sendSection(ctx,'✦ VILO HUB · Личный центр','menu'));
-  privateBot.command('support',ctx=>sendSection(ctx,'🎧 EARNVILO · Поддержка\n\nОтправь обращение и отслеживай ответ в приложении.','support'));
-  privateBot.command('balance', async (ctx) => ctx.reply(await balanceText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: dashboardKeyboard() }));
-  privateBot.command('tasks', async (ctx) => ctx.reply(await tasksText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: { inline_keyboard: [[{ text: 'Открыть задания', web_app: { url: appLink('tasks-section') } }], [{ text: '← Меню EARNVILO', callback_data: 'menu:home' }]] } }));
-  privateBot.command('stats', async (ctx) => ctx.reply(await statsText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: dashboardKeyboard() }));
-  privateBot.command('id', (ctx) => ctx.reply('Твой Telegram ID: ' + ctx.from.id));
+  registerChatCommand(privateBot,'menu',ctx=>ctx.reply('✦ EARNVILO · Главное меню',{reply_markup:dashboardKeyboard()}));
+  registerChatCommand(privateBot,'advertise',ctx=>sendSection(ctx,'📣 EARNVILO · Рекламный кабинет\n\nСоздавай кампании: бюджет заданий и комиссия платформы 15%.','advertiser-section'));
+  registerChatCommand(privateBot,'withdraw',ctx=>sendSection(ctx,'💳 EARNVILO · Вывод\n\nМинимальная сумма $5, комиссия 10%. Заявки проверяются вручную.','withdraw-section'));
+  registerChatCommand(privateBot,'referrals',async ctx=>sendReferrals(ctx,db,await userByTelegramId(db,ctx.from.id)));
+  registerChatCommand(privateBot,'wallet',ctx=>sendSection(ctx,'💳 EARNVILO · Кошелёк','balance-page'));
+  registerChatCommand(privateBot,'hub',ctx=>sendSection(ctx,'✦ VILO HUB · Личный центр','menu'));
+  registerChatCommand(privateBot,'support',ctx=>sendSection(ctx,'🎧 EARNVILO · Поддержка\n\nОтправь обращение и отслеживай ответ в приложении.','support'));
+  registerChatCommand(privateBot,'balance', async (ctx) => ctx.reply(await balanceText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: dashboardKeyboard() }));
+  registerChatCommand(privateBot,'tasks', async (ctx) => ctx.reply(await tasksText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: { inline_keyboard: [[{ text: 'Открыть задания', web_app: { url: appLink('tasks-section') } }], [{ text: '← Меню EARNVILO', callback_data: 'menu:home' }]] } }));
+  registerChatCommand(privateBot,'stats', async (ctx) => ctx.reply(await statsText(db, await userByTelegramId(db, ctx.from.id)), { reply_markup: dashboardKeyboard() }));
+  registerChatCommand(privateBot,'id', (ctx) => ctx.reply('Твой Telegram ID: ' + ctx.from.id));
 
 
   privateBot.callbackQuery(/^menu:(.+)$/, async (ctx) => {
@@ -333,7 +360,7 @@ export function startTelegramBot(app, db) {
     if (action === 'home') return ctx.reply('Главное меню EARNVILO. Выбери нужное действие:', { reply_markup: dashboardKeyboard() });
   });
 
-  privateBot.command('channelpost', async (ctx) => {
+  registerChatCommand(privateBot,'channelpost', async (ctx) => {
     if (!adminTelegramId || String(ctx.from.id) !== adminTelegramId) {
       return ctx.reply('Эта команда доступна только администратору.');
     }
@@ -358,9 +385,9 @@ export function startTelegramBot(app, db) {
     }
   });
 
-  privateBot.command('help',ctx=>ctx.reply(helpText(String(ctx.from.id)===adminTelegramId),{reply_markup:dashboardKeyboard()}));
+  registerChatCommand(privateBot,'help',ctx=>ctx.reply(helpText(String(ctx.from.id)===adminTelegramId),{reply_markup:dashboardKeyboard()}));
 
-  privateBot.command('admin', async (ctx) => {
+  registerChatCommand(privateBot,'admin', async (ctx) => {
     if (!adminTelegramId || String(ctx.from.id) !== adminTelegramId) return ctx.reply('Эта команда доступна только администратору.');
     await ctx.reply('Панель администратора EARNVILO:', { reply_markup: { inline_keyboard: [[{ text: '🔐 Открыть админ-панель', web_app: { url: appUrl.replace(/\/$/, '') + '/admin' } }]] } });
   });
@@ -374,9 +401,7 @@ export function startTelegramBot(app, db) {
       if(adminTelegramId)await bot.api.setMyCommands([...PUBLIC_COMMANDS,{command:'admin',description:'Панель администратора'},{command:'channelpost',description:'Публикация в канале'}],{language_code,scope:{type:'chat',chat_id:adminTelegramId}});
     }
   });
-  runStartupTask('configure the Mini App menu button',()=>bot.api.setChatMenuButton({
-    menu_button:{type:'web_app',text:'✦ EARNVILO',web_app:{url:appUrl}}
-  }));
+  runStartupTask('configure the Mini App menu button',()=>configureAppMenu(bot.api));
 
   if (webhookSecret) {
     if (!app) throw new Error('Express app is required when Telegram webhook mode is enabled.');
