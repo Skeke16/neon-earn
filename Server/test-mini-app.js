@@ -74,6 +74,8 @@ try {
     assert.ok(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal page overflow');
   }
   await user.setViewportSize({width:375,height:812});
+  assert.equal(await user.locator('.home-actions a').count(),3);
+  assert.match(await user.textContent('#today-earned'), /\$0\.00/);
   await capture('01-home');
   await user.click('[data-tab="bonuses"]');
   await user.locator('#growth-section').waitFor();
@@ -92,6 +94,7 @@ try {
   await capture('06-achievements');
   await user.locator('#leaderboard-list').scrollIntoViewIfNeeded();
   assert.ok(await user.locator('#leaderboard-list .vilo-leader-row').count()>0);
+  assert.ok(await user.locator('#leaderboard-podium .podium-person').count()>0);
   await capture('07-ranking');
   await user.click('[data-tab="menu"]');
   await user.locator('#menu-index').waitFor();
@@ -109,12 +112,18 @@ try {
   await user.click('[data-tab="wallet"]');
   await user.locator('#balance-page').waitFor();
   assert.match(await user.locator('#wallet-available').innerText(), /\$\d/);
+  await user.click('[data-method="USDT (TRC20)"]');
+  assert.equal(await user.inputValue('#withdraw-method'),'USDT (TRC20)');
+  await user.click('[data-amount="10"]');
+  assert.equal(await user.inputValue('#withdraw-amount'),'10');
+  await user.locator('#withdraw-form').evaluate(form=>form.reset());
   await capture('03-wallet');
   await user.click('[data-tab="menu"]');
   await user.locator('#menu-index').waitFor();
   await capture('04-profile');
   await user.click('[data-tab="tasks"]');
   await user.locator('#tasks-page').waitFor();
+  await user.locator('.vilo-filter-panel summary').click();
   await user.selectOption('#task-filter','available');
   await user.selectOption('#task-sort','reward');
   await user.selectOption('#task-filter','all');
@@ -128,6 +137,7 @@ try {
   assert.equal(await user.locator('[data-submit]').count(),1);
   await user.click('#task-types [data-type=all]');
   await user.fill('#task-search','');
+  await user.locator('.vilo-filter-panel summary').click();
   await capture('05-tasks');
 
   // Exercise both SQLite's numeric IDs and the text IDs returned by PostgreSQL.

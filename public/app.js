@@ -87,7 +87,7 @@ function renderDashboard() {
   if (!g || !me) return;
   $('home-greeting').textContent = 'Привет, ' + (me.firstName || me.username || 'друг') + '!';
   const rank = rankName(g.level);
-  $('home-rank').textContent = rank + ' · ур. ' + g.level;
+  $('home-rank').textContent = 'Уровень '+g.level+' — '+rank;
   $('profile-display-name').textContent = me.firstName || me.username || 'Пользователь';
   $('profile-display-level').textContent = rank + ' · уровень ' + g.level;
   $('profile-xp').textContent = g.xp + ' XP';
@@ -178,6 +178,14 @@ function renderGrowth() {
     const medal=rank>=1&&rank<=3?' medal-'+rank:'';
     return '<div class="vilo-leader-row"><span class="vilo-position'+medal+'">'+rank+'</span><span class="vilo-user-avatar" aria-hidden="true">'+escapeHtml(Array.from(name)[0]||'?')+'</span><div class="vilo-leader-name"><strong>'+escapeHtml(name)+'</strong><small>'+rankName(Number(row.level))+' · ур. '+Number(row.level||1)+'</small></div><strong class="vilo-leader-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</strong></div>';
   }).join('') : '<p class="empty">Пока нет участников рейтинга.</p>';
+  // Only actual ranked users are displayed; never fabricate competitors.
+  const podium = state.leaderboard.slice(0,3);
+  $('leaderboard-podium').innerHTML=podium.map(row=>{
+    const rank=Number(row.rank);
+    const name=String(row.name||'Участник');
+    return '<article class="podium-person place-'+rank+'"><div class="podium-avatar"><span>'+escapeHtml(Array.from(name)[0]||'?')+'</span></div><strong class="podium-name">'+escapeHtml(name)+'</strong><span class="podium-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</span><div class="podium-base"><strong>'+rank+'</strong></div></article>';
+  }).join('');
+  $('leaderboard-podium').classList.toggle('hidden', !podium.length);
   const members = Array.isArray(g.referrals)?g.referrals:[];
   $('referral-active-count').textContent = members.filter(row=>row.active).length+' активных в списке';
   const team = members.length ? members.map(row=>
@@ -221,6 +229,9 @@ $('campaign-reward').addEventListener('input', updateCampaignTotal);
 $('campaign-quantity').addEventListener('input', updateCampaignTotal);
 
 function renderLedger(items) {
+  const today = new Date().toISOString().slice(0,10);
+  const total = items.reduce((sum,item)=>{const t=new Date(item.createdAt);const amount=Number(item.amount);return Number.isFinite(t.getTime())&&t.toISOString().slice(0,10)===today&&Number.isFinite(amount)&&amount>0?sum+amount:sum;},0);
+  $('today-earned').textContent='Поступления сегодня: +$'+money(total);
   $('ledger-list').innerHTML = items.length ? items.map(item =>
     '<div class="history-row"><div class="history-main"><strong>' + escapeHtml(item.description) + '</strong><small>' +
     escapeHtml(new Date(item.createdAt).toLocaleString('ru-RU')) + '</small></div><span class="history-amount ' +
@@ -327,6 +338,19 @@ $('withdraw-form').addEventListener('submit', async event => {
   finally { button.disabled = false; }
 });
 
+function syncPaymentMethods() {
+  document.querySelectorAll('[data-method]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.method===$('withdraw-method').value)));
+}
+document.querySelectorAll('[data-method]').forEach(button=>button.addEventListener('click',()=>{
+  $('withdraw-method').value=button.dataset.method;syncPaymentMethods();
+}));
+$('withdraw-method').addEventListener('change',syncPaymentMethods);
+$('withdraw-form').addEventListener('reset',()=>queueMicrotask(syncPaymentMethods));
+document.querySelectorAll('[data-amount]').forEach(button=>button.addEventListener('click',()=>{
+  $('withdraw-amount').value=button.dataset.amount;
+  $('withdraw-amount').dispatchEvent(new Event('input',{bubbles:true}));
+}));
+syncPaymentMethods();
 $('copy-referral-link').addEventListener('click', async () => {
   const link = state.referrals?.link || '';
   if (!link) return showToast('Реферальная ссылка пока недоступна.');
