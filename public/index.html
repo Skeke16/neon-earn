@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/premium.css?v=4" /><link rel="stylesheet" href="/reference.css?v=1" /><link rel="stylesheet" href="/original.css?v=3" /><link rel="stylesheet" href="/fidelity.css?v=3" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/app.js?v=13"></script>
+  <link rel="stylesheet" href="/workspace.css?v=1"><script defer src="/app.js?v=14"></script>
   <script defer src="/games.js?v=1"></script>
 </head>
 <body>
@@ -122,9 +122,16 @@
 
       </section>
 
-      <section class="menu-group menu-subpage" id="advertiser-page" data-anchor="advertiser-section">
-        <div class="welcome-panel"><span class="eyebrow">ДЛЯ БИЗНЕСА</span><h1>Рекламодателям</h1><p>Создавай задания, привлекай аудиторию и оплачивай только подтверждённые выполнения. Бюджет резервируется перед модерацией.</p><div class="balance-line"><span class="currency">$</span><strong id="advertiser-balance">0.00</strong></div><p>Доступный рекламный баланс</p></div>
-        <section class="section"><div class="section-heading"><div><span class="eyebrow">ОПЛАТА USDT TRC20</span><h2>Пополнить рекламный баланс</h2></div></div>
+      <section class="menu-group menu-subpage workspace" id="advertiser-page" data-anchor="advertiser-section">
+<div class="section-heading"><h2>Рекламный кабинет</h2><a class="workspace-help" href="#support">Помощь</a></div>
+<div class="panel workspace-balance"><div><span>Доступный рекламный баланс</span><strong><small>$</small> <span id="advertiser-balance">0.00</span></strong><small>Отдельно от личного кошелька</small></div><svg class="vilo-art hq-art" viewBox="0 0 120 120" aria-hidden="true"><use href="#hq-wallet"></use></svg><button type="button" class="btn btn-primary" data-ad-go="funds">＋ Пополнить</button></div>
+<div class="workspace-tabs" role="group" aria-label="Разделы рекламного кабинета"><button type="button" data-ad-go="overview" aria-pressed="true">Обзор</button><button type="button" data-ad-go="create" aria-pressed="false">Создать</button><button type="button" data-ad-go="campaigns" aria-pressed="false">Кампании</button><button type="button" data-ad-go="funds" aria-pressed="false">Оплаты</button></div>
+<section class="workspace-pane" data-ad-pane="overview"><div class="workspace-shortcuts"><button type="button" data-ad-go="create"><b>＋</b><strong>Создать задание</strong><small>Новая кампания</small></button><button type="button" data-ad-go="campaigns"><b>▤</b><strong>Мои кампании</strong><small id="ad-campaign-summary">Нет кампаний</small></button></div><section class="section"><div class="section-heading"><div><span class="eyebrow">АНАЛИТИКА</span><h2>Эффективность рекламы</h2></div></div><div id="advertiser-analytics" class="panel growth-list"><p class="empty">Загрузка статистики…</p></div></section><div class="panel workspace-guide"><h3>Как запустить рекламу</h3><p>1. Пополни рекламный баланс.</p><p>2. Укажи задание, количество выполнений и оплату.</p><p>3. Отправь кампанию на модерацию.</p></div></section>
+<section class="section workspace-pane hidden" data-ad-pane="create"><div class="section-heading"><div><span class="eyebrow">НОВАЯ РЕКЛАМА</span><h2>Создать задание</h2></div></div>
+          <form id="campaign-form" class="panel form-panel"><label for="campaign-title">Название</label><input id="campaign-title" required minlength="3" placeholder="Например, Подпишись на канал"><label for="campaign-type">Тип задания</label><select id="campaign-type"><option value="subscribe">Подписаться</option><option value="like">Поставить лайк</option><option value="repost">Сделать репост</option><option value="comment">Оставить комментарий</option><option value="other">Другое действие</option></select><label for="campaign-description">Что должен сделать исполнитель</label><textarea id="campaign-description" rows="3" required minlength="5" placeholder="Подробные условия выполнения"></textarea><label for="campaign-url">Ссылка на канал или публикацию</label><input id="campaign-url" type="url" placeholder="https://..."><label for="campaign-reward">Оплата за одно выполнение, USD</label><input id="campaign-reward" type="number" min="0.01" max="1000" step="0.01" required value="0.10"><label for="campaign-quantity">Количество выполнений</label><input id="campaign-quantity" type="number" min="1" max="100000" step="1" required value="100"><p class="form-hint" id="campaign-total">Бюджет заданий: $10.00 · комиссия 15%: $1.50 · всего: $11.50</p><p class="form-hint">Комиссия EARNVILO — 15% сверху бюджета заданий. Средства резервируются сразу. Кампания публикуется только после модерации. Оплата исполнителям — после проверки подтверждений.</p><button class="btn btn-primary full">Отправить на модерацию</button></form>
+          <div id="campaign-affordability" class="form-hint" role="status"></div></section>
+<section class="section workspace-pane hidden" data-ad-pane="campaigns"><div class="section-heading"><h2>Мои кампании</h2><button type="button" class="btn btn-secondary" data-ad-go="create">＋ Новая</button></div><div class="workspace-controls"><input id="campaign-search" type="search" placeholder="Поиск по названию" aria-label="Поиск кампаний"><select id="campaign-status" aria-label="Статус кампании"><option value="all">Все статусы</option><option value="pending">На модерации</option><option value="approved">Одобрены</option><option value="closed">Завершены</option><option value="rejected">Отклонены</option></select></div><div id="campaign-history" class="task-list"></div></section>
+<section class="section workspace-pane hidden" data-ad-pane="funds"><div class="section-heading"><div><span class="eyebrow">ОПЛАТА USDT TRC20</span><h2>Пополнить рекламный баланс</h2></div></div>
           <div class="panel form-panel">
             <p class="form-hint">1. Переведи USDT строго по сети TRON (TRC20) на адрес ниже. Не используй ERC20, BEP20 или другую сеть.</p>
             <label for="advertiser-wallet">Адрес получения USDT TRC20</label>
@@ -134,14 +141,8 @@
           </div>
           <form id="topup-form" class="panel form-panel"><label for="topup-amount">Сумма перевода, USDT</label><input id="topup-amount" type="number" min="1" max="100000" step="0.01" required placeholder="Например, 25.00"><label for="topup-txid">TXID транзакции</label><textarea id="topup-txid" rows="3" required minlength="64" maxlength="64" spellcheck="false" autocapitalize="off" placeholder="64 символа TXID из сети TRON"></textarea><p class="form-hint">Заявка не зачисляет деньги автоматически. Баланс изменится только после ручной проверки реального поступления администратором.</p><button class="btn btn-primary full">Отправить TXID на проверку</button></form>
           <div id="topup-history" class="task-list"></div>
-        </section>
-        <section class="section"><div class="section-heading"><div><span class="eyebrow">НОВАЯ РЕКЛАМА</span><h2>Создать задание</h2></div></div>
-          <form id="campaign-form" class="panel form-panel"><label for="campaign-title">Название</label><input id="campaign-title" required minlength="3" placeholder="Например, Подпишись на канал"><label for="campaign-type">Тип задания</label><select id="campaign-type"><option value="subscribe">Подписаться</option><option value="like">Поставить лайк</option><option value="repost">Сделать репост</option><option value="comment">Оставить комментарий</option><option value="other">Другое действие</option></select><label for="campaign-description">Что должен сделать исполнитель</label><textarea id="campaign-description" rows="3" required minlength="5" placeholder="Подробные условия выполнения"></textarea><label for="campaign-url">Ссылка на канал или публикацию</label><input id="campaign-url" type="url" placeholder="https://..."><label for="campaign-reward">Оплата за одно выполнение, USD</label><input id="campaign-reward" type="number" min="0.01" max="1000" step="0.01" required value="0.10"><label for="campaign-quantity">Количество выполнений</label><input id="campaign-quantity" type="number" min="1" max="100000" step="1" required value="100"><p class="form-hint" id="campaign-total">Бюджет заданий: $10.00 · комиссия 15%: $1.50 · всего: $11.50</p><p class="form-hint">Комиссия EARNVILO — 15% сверху бюджета заданий. Средства резервируются сразу. Кампания публикуется только после модерации. Оплата исполнителям — после проверки подтверждений.</p><button class="btn btn-primary full">Отправить на модерацию</button></form>
-          <div id="campaign-history" class="task-list"></div>
-          <section class="section"><div class="section-heading"><div><span class="eyebrow">АНАЛИТИКА</span><h2>Эффективность рекламы</h2></div></div><div id="advertiser-analytics" class="panel growth-list"><p class="empty">Загрузка статистики…</p></div></section>
-        </section>
-      </section>
-      <section class="menu-group menu-subpage" id="history-page">
+        </section></section>
+<section class="menu-group menu-subpage" id="history-page">
       <section class="section" id="history-section">
         <div class="section-heading"><div><span class="eyebrow">АКТИВНОСТЬ</span><h2>История</h2></div></div>
         <div class="panel history-panel"><div class="history-title">Операции</div><div id="ledger-list" class="history-list"><p class="empty">Пока операций нет</p></div><div class="history-title second-title">Заявки на вывод</div><div id="withdrawals-list" class="history-list"><p class="empty">Заявок пока нет</p></div></div>
@@ -160,20 +161,13 @@
 </section>
 </section>
 
-      <section class="tab-page hidden" id="support-page">
-        <section class="section">
-          <div class="section-heading"><div><span class="eyebrow">МЫ ПОМОЖЕМ</span><h2>Помощь и поддержка</h2></div></div>
-          <form id="support-form" class="panel form-panel">
-            <label for="support-subject">Тема вопроса</label><input id="support-subject" minlength="3" maxlength="120" required placeholder="Например, не начислили награду">
-            <label for="support-message">Опиши вопрос</label><textarea id="support-message" rows="4" minlength="5" maxlength="2000" required placeholder="Расскажи, что произошло и в чём нужна помощь"></textarea>
-            <button class="btn btn-primary full" type="submit">Отправить обращение</button>
-            <p class="form-hint">Не отправляй пароли, коды входа и приватные ключи.</p>
-          </form>
-          <div class="section-heading"><div><span class="eyebrow">ОБРАТНАЯ СВЯЗЬ</span><h2>Мои обращения</h2></div></div>
-          <div id="support-history" class="task-list"><p class="empty">Загрузка обращений…</p></div>
-        </section>
-      </section>
-      <footer>EARNVILO <span>•</span> Работает внутри Telegram</footer>
+      <section class="tab-page hidden workspace" id="support-page"><div class="section-heading"><h2>Поддержка</h2><a href="#menu" class="workspace-help">Профиль</a></div>
+<div class="panel workspace-support-hero"><div><span class="eyebrow">EARNVILO HELP</span><h3>Чем помочь?</h3><p>Задай вопрос и следи за ответом в приложении.</p></div><svg class="vilo-art hq-art" viewBox="0 0 120 120" aria-hidden="true"><use href="#hq-fox"></use></svg></div>
+<div class="workspace-tabs support-tabs" role="group" aria-label="Разделы поддержки"><button type="button" data-help-go="new" aria-pressed="true">Новый вопрос</button><button type="button" data-help-go="tickets" aria-pressed="false">Обращения <span id="support-open-count">0</span></button><button type="button" data-help-go="faq" aria-pressed="false">FAQ</button></div>
+<section class="workspace-pane" data-help-pane="new"><form id="support-form" class="panel form-panel"><label for="support-topic">Категория</label><select id="support-topic"><option value="">Выбрать категорию</option><option>Задания и награды</option><option>Вывод средств</option><option>Реклама и пополнения</option><option>Реферальная программа</option><option>Техническая проблема</option><option>Другое</option></select><label for="support-subject">Тема вопроса</label><input id="support-subject" minlength="3" maxlength="120" required placeholder="Кратко опиши проблему"><label for="support-message">Сообщение</label><textarea id="support-message" rows="5" minlength="5" maxlength="2000" required placeholder="Что произошло? Укажи номер задания или заявки, если есть."></textarea><div class="workspace-counter" id="support-counter">0 / 2000</div><p class="form-hint">Не отправляй пароли, коды входа и приватные ключи.</p><button class="btn btn-primary full" type="submit">Отправить обращение</button></form></section>
+<section class="workspace-pane hidden" data-help-pane="tickets"><div class="section-heading"><h2>Мои обращения</h2><button id="support-refresh" type="button" class="btn btn-secondary">Обновить</button></div><div class="workspace-controls"><input id="support-search" type="search" placeholder="Тема или номер" aria-label="Поиск обращений"><select id="support-status" aria-label="Статус обращения"><option value="all">Все</option><option value="open">Ожидают ответа</option><option value="answered">Есть ответ</option></select></div><div id="support-history" class="task-list"></div></section>
+<section class="workspace-pane hidden workspace-faq" data-help-pane="faq"><details><summary>Почему не начислена награда?</summary><p>Награда за задание начисляется после подтверждения выполнения. Проверь статус в разделе «Задания».</p><a href="#tasks-section">Мои задания →</a></details><details><summary>Как вывести средства?</summary><p>Минимум $5. Комиссия EARNVILO — 10%. Заявки проверяются вручную.</p><a href="#balance-page">Кошелёк →</a></details><details><summary>Как пополнить рекламный баланс?</summary><p>Отправь USDT только в сети TRON (TRC20), затем передай TXID на ручную проверку.</p><a href="#advertiser-section">Рекламный кабинет →</a></details><details><summary>Как работают рефералы?</summary><p>Бонус 3% начисляется после проверки соответствующего депозита администратором.</p><a href="#referral-section">Моя ссылка →</a></details><button type="button" class="btn btn-primary full" data-help-go="new">Не нашёл ответ — написать</button></section></section>
+<footer>EARNVILO <span>•</span> Работает внутри Telegram</footer>
     </div>
   </main>
 
