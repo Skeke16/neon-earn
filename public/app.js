@@ -85,7 +85,7 @@ function activeStreak(daily) {
 function renderDashboard() {
   const g = state.growth, me = state.user;
   if (!g || !me) return;
-  $('home-greeting').textContent = 'Привет, ' + (me.firstName || me.username || 'друг') + '!';
+  $('home-greeting').textContent = 'Привет, ' + (me.firstName || me.username || 'друг') + '! 👋';
   const rank = rankName(g.level);
   $('home-rank').textContent = 'Уровень '+g.level+' — '+rank;
   $('profile-display-name').textContent = me.firstName || me.username || 'Пользователь';
@@ -126,16 +126,9 @@ function renderSupport() {
   ).join('') : '<p class="empty">Ты ещё не отправлял обращения.</p>';
 }
 function achievementArt(key) {
-  const glyphs = {
-    first_task:'<path d="m22 39 10 10 20-23"/>',
-    tasks_10:'<path d="m35 15 5 15 16 1-13 10 4 15-12-9-13 9 5-15-13-10 16-1Z"/>',
-    tasks_50:'<path d="m39 14-18 26h13l-3 17 20-28H38z"/>',
-    referral_1:'<circle cx="35" cy="25" r="8"/><path d="M20 50c0-17 30-17 30 0M51 23v12m-6-6h12"/>',
-    referral_5:'<circle cx="35" cy="25" r="7"/><circle cx="19" cy="32" r="5"/><circle cx="51" cy="32" r="5"/><path d="M23 50c0-13 24-13 24 0M8 50c0-10 10-13 16-8m22 0c6-5 16-2 16 8"/>',
-    streak_7:'<path d="M36 14c-7 13 3 16 1 24 5-3 7-8 7-12 13 15 11 29-9 29-18 0-21-16-7-29-2 9 4 9 8-12Z"/>'
-  };
-  const shape = Object.hasOwn(glyphs,key) ? glyphs[key] : glyphs.tasks_10;
-  return '<svg viewBox="0 0 70 70" class="achievement-emblem" aria-hidden="true"><path class="emblem-shell" d="M35 3 63 19 63 51 35 67 7 51 7 19Z"/><path class="emblem-inner" d="M35 9 57 22 57 48 35 61 13 48 13 22Z"/><g class="emblem-symbol">'+shape+'</g></svg>';
+  const art = {first_task:'check',tasks_10:'star',tasks_50:'bolt',referral_1:'team',referral_5:'team',streak_7:'flame'};
+  const id = Object.hasOwn(art,key) ? art[key] : 'star';
+  return '<svg class="achievement-emblem hq-art" viewBox="0 0 120 120" aria-hidden="true"><use href="/art/hq.svg#'+id+'"></use></svg>';
 }
 function renderAchievements() {
   const items = state.growth?.achievements || [];
@@ -163,7 +156,7 @@ function renderGrowth() {
   $('growth-next').textContent = 'Ещё ' + g.xpToNext + ' XP до уровня ' + (g.level + 1);
   $('growth-progress-fill').style.width = g.levelProgress + '%';
   const streak = activeStreak(g.daily);
-  $('daily-streak').textContent = 'Текущая серия: ' + streak + ' дн. · бонус начисляет опыт, не деньги. Уже полученный XP сохраняется.';
+  $('daily-streak').textContent = 'Получай XP каждый день. Серия: '+streak+' дн. · XP не деньги.';
   const dailyButton = $('daily-claim');
   dailyButton.disabled = g.daily.claimedToday;
   dailyButton.textContent = g.daily.claimedToday ? 'Уже получено' : 'Забрать XP';
@@ -186,6 +179,7 @@ function renderGrowth() {
     return '<article class="podium-person place-'+rank+'"><svg class="podium-crown" viewBox="0 0 48 26" aria-hidden="true"><path d="M5 4 15 13 24 2 33 13 43 4 38 23H10Z"/><circle cx="5" cy="4" r="2"/><circle cx="24" cy="2" r="2"/><circle cx="43" cy="4" r="2"/></svg><div class="podium-avatar"><span>'+escapeHtml(Array.from(name)[0]||'?')+'</span></div><strong class="podium-name">'+escapeHtml(name)+'</strong><span class="podium-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</span><div class="podium-base"><strong>'+rank+'</strong></div></article>';
   }).join('');
   $('leaderboard-podium').classList.toggle('hidden', !podium.length);
+  $('leaderboard-podium').dataset.count=String(podium.length);
   // Keep all actual ranks in the accessible list, visually omit the top three duplicates.
   $('leaderboard-list').classList.toggle('podium-listed',podium.length>0);
   const members = Array.isArray(g.referrals)?g.referrals:[];
@@ -341,6 +335,7 @@ $('withdraw-form').addEventListener('submit', async event => {
   finally { button.disabled = false; }
 });
 
+$('open-withdraw').addEventListener('click',()=>{const form=$('withdraw-form');form.classList.toggle('hidden');if(!form.classList.contains('hidden'))form.scrollIntoView({block:'start',behavior:'smooth'});});
 function syncPaymentMethods() {
   document.querySelectorAll('[data-method]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.method===$('withdraw-method').value)));
 }
@@ -437,15 +432,19 @@ const tabTargets = { home:'home-page', menu:'menu-page', support:'support-page' 
 const menuPageTitles = {'tasks-page':'Задания','balance-page':'Вывод средств','advertiser-page':'Рекламодателям','history-page':'История операций','referral-section':'Реферальная программа','growth-section':'Бонусы','achievements-section':'Достижения','ranking-section':'Рейтинг','games-section':'Мини-игры'};
 function openMenuPage(pageId) {
   if (!menuPageTitles[pageId]) return;
+  const anchor = pageId === 'achievements-section' || pageId === 'referral-section' ? pageId : null;
+  if (pageId === 'achievements-section') pageId = 'growth-section';
+  if (pageId === 'referral-section') pageId = 'balance-page';
   $('menu-index').classList.add('hidden');
   document.querySelector('.menu-intro')?.classList.add('hidden');
   document.querySelectorAll('.menu-subpage').forEach(page => page.classList.toggle('hidden', page.id !== pageId));
   $('menu-subpage-toolbar').classList.remove('hidden');
   $('menu-subpage-title').textContent = menuPageTitles[pageId];
   $('menu-subpage-toolbar').classList.toggle('vilo-primary-page', ['tasks-page','growth-section','balance-page','ranking-section'].includes(pageId));
-  updateNav(({ 'tasks-page':'tasks', 'growth-section':'bonuses', 'ranking-section':'ranking', 'balance-page':'menu', 'history-page':'menu' })[pageId] || 'menu');
-  history.replaceState(null, '', '#menu-' + pageId);
+  updateNav(({ 'tasks-page':'tasks', 'growth-section':'bonuses', 'ranking-section':'bonuses', 'balance-page':'wallet', 'history-page':'wallet' })[pageId] || 'menu');
+  history.replaceState(null, '', '#menu-' + (anchor || pageId));
   window.scrollTo({ top:0, behavior:'instant' });
+  if (anchor) requestAnimationFrame(() => $(anchor).scrollIntoView({block:'start',behavior:'instant'}));
 }
 function showMenuIndex(updateHash = true) {
   document.querySelectorAll('.menu-subpage').forEach(page => page.classList.add('hidden'));
@@ -497,6 +496,7 @@ function routeFromHash() {
   if (menuRoutes[hash]) {
     activateTab('menu', false);
     openMenuPage(menuRoutes[hash]);
+    if (hash === '#withdraw-section') { $('withdraw-form').classList.remove('hidden'); requestAnimationFrame(()=>$('withdraw-form').scrollIntoView({block:'start',behavior:'instant'})); }
     return;
   }
   activateTab(tabFromHash(), false);
