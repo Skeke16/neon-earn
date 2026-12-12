@@ -4,6 +4,7 @@ import { one, many, transaction, closeDatabase } from './db-postgres.js';
 import { registerPostgresGrowthRoutes } from './growth-postgres.js';
 import { startTelegramBot, notifyAdmin, notifyUser, stopTelegramBot, getBotUsername } from './bot.js';
 import { isCentAmount } from './amounts.js';
+import { channelLinkError, channelUsernameFromUrl } from './telegram-channel.js';
 
 function safeEqual(a,b) {
   const aa=Buffer.from(String(a)); const bb=Buffer.from(String(b));
@@ -68,7 +69,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         if(process.env.ADMIN_TELEGRAM_ID&&String(tg.id)===String(process.env.ADMIN_TELEGRAM_ID)){req.adminTelegramUser=tg;return next();}
       }
     } catch {}
-    if(process.env.ADMIN_KEY&&safeEqual(req.get('x-admin-key')||'',process.env.ADMIN_KEY)) return next();
+    if(process.env.ADMIN_KEY?.length>=32&&safeEqual(req.get('x-admin-key')||'',process.env.ADMIN_KEY)) return next();
     return res.status(401).json({error:'Открой админ-панель из Telegram под аккаунтом администратора.'});
   };
   // Every route with an :id parameter expects a numeric database id; reject anything else up front
@@ -136,9 +137,8 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     if(task.owner_id!==null&&task.owner_id!==undefined&&String(task.owner_id)===String(req.user.id))return res.status(403).json({error:'Нельзя выполнять задания собственной рекламной кампании.'});
     if(task.task_type!=='subscribe')return res.status(400).json({error:'Автоматическая проверка доступна только для подписки на Telegram-канал.'});
     if(!process.env.BOT_TOKEN)return res.status(503).json({error:'Проверка Telegram временно недоступна.'});
-    let channel='';
-    try{const u=new URL(String(task.url||''));if(['t.me','www.t.me'].includes(u.hostname.toLowerCase()))channel=u.pathname.split('/').filter(Boolean)[0]||'';}catch{}
-    if(!/^[A-Za-z0-9_]{5,}$/.test(channel)||['joinchat','share','addstickers'].includes(channel.toLowerCase()))return res.status(400).json({error:'Для автопроверки укажи публичную ссылку канала вида https://t.me/channel_name.'});
+    const channel = channelUsernameFromUrl(task.url);
+    if (!channel) return res.status(400).json({ error: channelLinkError });
     try{
       let response,data;
       try {
@@ -212,7 +212,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   app.post('/api/deposits/verify',auth,actionLimiter,async(req,res)=>{
     if(!depositAddress)return res.status(503).json({error:'Пополнение временно недоступно: адрес кошелька не настроен администратором.'});
     const amount=Number(req.body?.amount),txId=String(req.body?.txId||'').trim().toLowerCase();
-    if(!Number.isFinite(amount)||amount<=0||amount>100000||!isCentAmount(amount))return res.status(400).json({error:'Укажи корректную сумму USDT с точностью до двух знаков.'});
+    if(!Number.isFinite(amount)||amount<0.01||amount>100000||!isCentAmount(amount))return res.status(400).json({error:'Укажи корректную сумму USDT с точностью до двух знаков.'});
     if(!/^[a-f0-9]{64}$/.test(txId))return res.status(400).json({error:'TXID должен содержать 64 шестнадцатеричных символа.'});
     try{
       const result=await transaction(async tx=>{
@@ -250,6 +250,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     const title=String(req.body?.title||'').trim(),description=String(req.body?.description||'').trim(),type=String(req.body?.taskType||''),reward=Number(req.body?.reward),quantity=Number(req.body?.quantity),rawUrl=String(req.body?.url||'').trim();
     if(title.length<3||description.length<5||!['subscribe','like','repost','comment','other'].includes(type)||!Number.isFinite(reward)||reward<.01||reward>1000||!isCentAmount(reward)||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000)return res.status(400).json({error:'Проверь название, описание, тип, оплату и количество'});
     let url=null;if(rawUrl){try{const u=new URL(rawUrl);if(!['http:','https:'].includes(u.protocol))throw Error();url=u.toString();}catch{return res.status(400).json({error:'Ссылка должна начинаться с HTTP или HTTPS'});}}
+    if (type === 'subscribe' && !channelUsernameFromUrl(url)) return res.status(400).json({ error: channelLinkError });
     if(!url&&type!=='other')return res.status(400).json({error:'Добавь ссылку на канал или публикацию'});
     const total=money(reward*quantity),fee=money(total*.15),charged=money(total+fee);
     try{
@@ -363,8 +364,9 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   app.get('/api/admin/tasks',admin,async(_req,res)=>res.json(await many("SELECT t.id,t.title,t.description,t.reward,t.url,t.active,t.created_at AS \"createdAt\",COALESCE(ac.task_type,t.task_type,'other') AS task_type,(SELECT COUNT(*)::int FROM submissions s WHERE s.task_id=t.id AND s.status='approved') AS completed FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.task_id=t.id ORDER BY t.id DESC LIMIT 200")));
   app.post('/api/admin/tasks',admin,async(req,res)=>{
     const title=String(req.body?.title||'').trim(),description=String(req.body?.description||'').trim(),reward=Number(req.body?.reward),raw=String(req.body?.url||'').trim(),type=String(req.body?.taskType||'other');
-    if(!['subscribe','like','repost','comment','other'].includes(type)||title.length<3||description.length<5||!Number.isFinite(reward)||reward<=0||reward>1000||!isCentAmount(reward))return res.status(400).json({error:'Проверь название, описание и вознаграждение.'});
+    if(!['subscribe','like','repost','comment','other'].includes(type)||title.length<3||description.length<5||!Number.isFinite(reward)||reward<0.01||reward>1000||!isCentAmount(reward))return res.status(400).json({error:'Проверь название, описание и вознаграждение.'});
     let url=null;if(raw){try{const u=new URL(raw);if(!['http:','https:'].includes(u.protocol))throw Error();url=u.toString();}catch{return res.status(400).json({error:'Ссылка должна начинаться с HTTP или HTTPS'});}}
+    if (type === 'subscribe' && !channelUsernameFromUrl(url)) return res.status(400).json({ error: channelLinkError });
     const row=await one('INSERT INTO tasks(title,description,reward,url,task_type) VALUES($1,$2,$3,$4,$5) RETURNING id',[title,description,reward,url,type]);res.json({ok:true,id:row.id});
   });
   app.delete('/api/admin/tasks/:id',admin,async(req,res)=>{

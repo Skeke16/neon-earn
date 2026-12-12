@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import rateLimit from 'express-rate-limit';
 import { registerGrowthRoutes } from './growth.js';
 import { isCentAmount } from './amounts.js';
+import { channelLinkError, channelUsernameFromUrl } from './telegram-channel.js';
 import { startTelegramBot, notifyAdmin, notifyUser, stopTelegramBot, getBotUsername } from './bot.js';
 
 const app = express();
@@ -21,6 +22,10 @@ if (process.env.RENDER && process.env.DATABASE_DRIVER !== 'postgres') {
   throw new Error('Production configuration error: set DATABASE_DRIVER=postgres and configure DATABASE_URL in Render. SQLite is disabled on Render to protect user data.');
 }
 const allowedOrigins = (process.env.WEB_ORIGIN || '').split(',').map((value) => value.trim()).filter(Boolean);
+if (DEMO_MODE && !process.env.RENDER) {
+  // A local browser sends Origin even on same-origin form submissions.
+  allowedOrigins.push('http://localhost:' + PORT, 'http://127.0.0.1:' + PORT);
+}
 const webAppUrl = process.env.WEB_APP_URL || (process.env.RENDER_EXTERNAL_HOSTNAME ? `https://${process.env.RENDER_EXTERNAL_HOSTNAME}` : '');
 
 if (!DEMO_MODE) {
@@ -71,6 +76,9 @@ const apiLimiter = rateLimit({
 const adminLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,
+  // Each dashboard refresh reads six lists. Keep counting failed logins and all writes.
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req, res) => req.method === 'GET' && res.statusCode < 400,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'Слишком много запросов к панели администратора. Попробуй позже.' }
@@ -305,7 +313,7 @@ function admin(req, res, next) {
     // Invalid or expired Telegram Web App data must not grant admin access.
   }
   const key = req.get('x-admin-key') || '';
-  if (process.env.ADMIN_KEY && safeEqual(key, process.env.ADMIN_KEY)) return next();
+  if (process.env.ADMIN_KEY?.length >= 32 && safeEqual(key, process.env.ADMIN_KEY)) return next();
   return res.status(401).json({ error: 'Открой админ-панель из Telegram под аккаунтом администратора.' });
 }
 
@@ -382,14 +390,8 @@ app.post('/api/tasks/:id/check', auth, growthActionLimiter, async (req, res) => 
   if (!task) return res.status(404).json({ error: 'Задание не найдено или уже неактивно.' });
   if (task.task_type !== 'subscribe') return res.status(400).json({ error: 'Автоматическая проверка доступна только для подписки на Telegram-канал.' });
   if (!process.env.BOT_TOKEN) return res.status(503).json({ error: 'Проверка Telegram временно недоступна.' });
-  let channelUsername = '';
-  try {
-    const channelUrl = new URL(String(task.url || ''));
-    if (channelUrl.hostname.toLowerCase() === 't.me' || channelUrl.hostname.toLowerCase() === 'www.t.me') channelUsername = channelUrl.pathname.split('/').filter(Boolean)[0] || '';
-  } catch {}
-  if (!/^[A-Za-z0-9_]{5,}$/.test(channelUsername) || ['joinchat','share','addstickers'].includes(channelUsername.toLowerCase())) {
-    return res.status(400).json({ error: 'Для автопроверки укажи публичную ссылку канала вида https://t.me/channel_name.' });
-  }
+  const channelUsername = channelUsernameFromUrl(task.url);
+  if (!channelUsername) return res.status(400).json({ error: channelLinkError });
   try {
     const chatId = '@' + channelUsername;
     let telegramResponse;
@@ -475,7 +477,7 @@ app.post('/api/withdrawals', auth, (req, res) => {
   const method = String(req.body?.method || '').trim();
   const details = String(req.body?.details || '').trim();
 
-  if (!Number.isFinite(amount) || amount < 5 || amount > 10000 || Math.round(amount * 100) !== amount * 100) {
+  if (!Number.isFinite(amount) || amount < 5 || amount > 10000 || !isCentAmount(amount)) {
     return res.status(400).json({ error: 'Сумма вывода должна быть от $5.00 до $10,000.00, не более двух знаков после запятой' });
   }
   if (method.length < 2 || details.length < 4 || details.length > 500) {
@@ -485,7 +487,7 @@ app.post('/api/withdrawals', auth, (req, res) => {
   const tx = db.transaction(() => {
     const user = db.prepare('SELECT balance FROM users WHERE id=?').get(req.user.id);
     const pending = db.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM withdrawals WHERE user_id=? AND status='pending'").get(req.user.id).n;
-    if (user.balance - pending < amount) throw new Error('Недостаточно средств для вывода');
+    if (Math.round((user.balance - pending) * 100) < Math.round(amount * 100)) throw new Error('Недостаточно средств для вывода');
     const fee=Math.round(amount*0.10*100)/100; const netAmount=Math.round((amount-fee)*100)/100; db.prepare('INSERT INTO withdrawals (user_id,amount,fee,net_amount,method,details) VALUES (?,?,?,?,?,?)').run(req.user.id,amount,fee,netAmount,method,details);
   });
 
@@ -619,10 +621,11 @@ app.post('/api/admin/tasks', admin, (req, res) => {
 
   if (!['subscribe','like','repost','comment','other'].includes(taskType)) return res.status(400).json({ error: 'Выбери корректный тип задания.' });
   if (title.length < 3 || description.length < 5 || !Number.isFinite(reward) ||
-      reward <= 0 || reward > 1000 || Math.round(reward * 100) !== reward * 100) {
+      reward < 0.01 || reward > 1000 || !isCentAmount(reward)) {
     return res.status(400).json({ error: 'Укажи название, описание и вознаграждение от $0.01 до $1,000.00, не более двух знаков после запятой' });
   }
 
+  if (taskType === 'subscribe' && !channelUsernameFromUrl(safeUrl)) return res.status(400).json({ error: channelLinkError });
   const result = db.prepare('INSERT INTO tasks (title,description,reward,url,task_type) VALUES (?,?,?,?,?)')
     .run(title, description, reward, safeUrl, taskType);
   res.json({ ok: true, id: result.lastInsertRowid });
@@ -675,8 +678,9 @@ app.get('/api/advertiser', auth, (req,res) => {
 app.post('/api/deposits/verify', auth, (req,res) => {
   const amount = Number(req.body?.amount);
   const txId = String(req.body?.txId || '').trim().toLowerCase();
-  const depositAddress = 'TR2HurMCrVHwvHVwVSYSEQ94oA76ojrnU5';
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000 || Math.round(amount * 100) !== amount * 100) {
+  const depositAddress = String(process.env.DEPOSIT_ADDRESS || '').trim();
+  if (!depositAddress) return res.status(503).json({ error: 'Пополнение временно недоступно: адрес кошелька не настроен администратором.' });
+  if (!Number.isFinite(amount) || amount < 0.01 || amount > 100000 || !isCentAmount(amount)) {
     return res.status(400).json({ error: 'Укажи корректную сумму USDT с точностью до двух знаков.' });
   }
   if (!/^[a-f0-9]{64}$/.test(txId)) {
@@ -742,7 +746,7 @@ app.post('/api/advertiser/topups', auth, (req,res) => {
   const amount = Number(req.body?.amount);
   const details = String(req.body?.paymentDetails || '').trim();
   if (!Number.isFinite(amount) || amount < 1 || amount > 100000 ||
-      Math.round(amount * 100) !== amount * 100 || details.length < 4 || details.length > 1000) {
+      !isCentAmount(amount) || details.length < 4 || details.length > 1000) {
     return res.status(400).json({ error: 'Укажи сумму от $1 и информацию об оплате' });
   }
   const result = db.prepare('INSERT INTO advertiser_topups (user_id,amount,payment_details) VALUES (?,?,?)')
@@ -761,6 +765,7 @@ app.post('/api/advertiser/campaigns', auth, (req,res) => {
   if(title.length<3||description.length<5||!['subscribe','like','repost','comment','other'].includes(type)||!Number.isFinite(reward)||reward<0.01||reward>1000||!isCentAmount(reward)||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000) return res.status(400).json({error:'Проверь название, описание, тип, оплату и количество'});
   let safeUrl=null;
   if(rawUrl){try{const parsed=new URL(rawUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error();safeUrl=parsed.toString();}catch{return res.status(400).json({error:'Ссылка должна начинаться с HTTP или HTTPS'});}}
+  if (type === 'subscribe' && !channelUsernameFromUrl(safeUrl)) return res.status(400).json({ error: channelLinkError });
   if(!safeUrl&&type!=='other') return res.status(400).json({error:'Добавь ссылку на канал или публикацию'});
   const total=Math.round(reward*quantity*100)/100; const platformFee=Math.round(total*0.15*100)/100; const chargedTotal=Math.round((total+platformFee)*100)/100;
   try {

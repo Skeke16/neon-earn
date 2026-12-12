@@ -125,6 +125,9 @@ jobs:
           curl --silent --show-error --fail -H 'x-demo-user: local-preview' http://127.0.0.1:3100/api/tasks > /tmp/neon-earn-tasks.json
           node -e "const fs=require('node:fs'); if (!Array.isArray(JSON.parse(fs.readFileSync('/tmp/neon-earn-tasks.json','utf8')))) process.exit(1)"
           curl --silent --show-error --fail http://127.0.0.1:3100/admin | grep -q 'Панель администратора'
+      - name: Test Mini App task submission and moderation in Chrome
+        working-directory: Server
+        run: npm run test:ui
       - name: Install Vite client dependencies
         working-directory: client
         run: npm install --no-audit --no-fund

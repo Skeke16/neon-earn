@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node index.js",
     "start": "node index.js",
-    "db:init": "node init-postgres.js"
+    "db:init": "node init-postgres.js",
+    "test:ui": "node test-mini-app.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
@@ -15,6 +16,9 @@
     "express-rate-limit": "^7.5.0",
     "grammy": "^1.35.0",
     "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "playwright-core": "1.53.2"
   },
   "optionalDependencies": {
     "better-sqlite3": "^11.8.1"

@@ -95,6 +95,14 @@ try {
   const user = await one('SELECT id FROM users WHERE telegram_id=$1',['900000001']);
   userId = user?.id;
   const adminHeaders = {'x-admin-key':process.env.ADMIN_KEY,'content-type':'application/json'};
+  const adminKey = process.env.ADMIN_KEY;
+  try {
+    process.env.ADMIN_KEY = 'too-short';
+    const invalidKey = await fetch(base + '/api/admin/tasks', {headers: {'x-admin-key': 'too-short'}});
+    assert.equal(invalidKey.status, 401, 'a disabled fallback key cannot grant access');
+  } finally {
+    process.env.ADMIN_KEY = adminKey;
+  }
   // Every endpoint loaded by the admin dashboard must respond before its panels can render.
   const adminBootstrap = await Promise.all([
     fetch(base + '/api/admin/submissions',{headers:adminHeaders}),
@@ -107,6 +115,20 @@ try {
   assert.ok(adminBootstrap.every(response=>response.status===200),'all admin dashboard bootstrap endpoints must return HTTP 200');
   const adminAdvertiserData=await adminBootstrap[3].json();
   assert.ok(Array.isArray(adminAdvertiserData.topups)&&Array.isArray(adminAdvertiserData.campaigns));
+
+  const subscription = {title:'CI subscription', description:'Channel link validation', reward:0.29, taskType:'subscribe'};
+  for (const url of ['', 'https://example.com/channel', 'https://t.me/+invitation']) {
+    const invalidTask = await fetch(base + '/api/admin/tasks', {
+      method:'POST', headers:adminHeaders, body:JSON.stringify({...subscription, url})
+    });
+    assert.equal(invalidTask.status, 400, 'a subscription task needs a public Telegram channel');
+  }
+  const invalidCampaign = await fetch(base + '/api/advertiser/campaigns', {
+    method:'POST', headers:{...headers, 'content-type':'application/json'},
+    body:JSON.stringify({...subscription, url:'https://example.com/channel', quantity:1})
+  });
+  assert.equal(invalidCampaign.status, 400);
+  assert.match((await invalidCampaign.json()).error, /t\.me/);
 
   const createdTask = await fetch(base + '/api/admin/tasks',{method:'POST',headers:adminHeaders,body:JSON.stringify({title:'CI transaction task',description:'Verify PostgreSQL approval',reward:2.5,taskType:'other'})});
   assert.equal(createdTask.status,200);

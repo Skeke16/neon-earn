@@ -38,7 +38,7 @@ function renderTasks() {
       ? '<a class="btn btn-secondary" href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">Открыть задание ↗</a>' : '';
     return '<article class="task-card"><div class="task-top"><div><h3>' + escapeHtml(task.title) + '</h3><p>' + escapeHtml(task.description) + '</p></div><div class="reward">+$' + money(task.reward) + '</div></div><div class="task-actions"><span class="task-status ' + escapeHtml(status) + '">' + statusText + '</span><div style="display:flex;gap:7px">' + link + action + '</div></div></article>';
   }).join('');
-  document.querySelectorAll('[data-submit]').forEach(btn => btn.addEventListener('click', () => openProof(Number(btn.dataset.submit))));
+  document.querySelectorAll('[data-submit]').forEach(btn => btn.addEventListener('click', () => openProof(btn.dataset.submit)));
   document.querySelectorAll('[data-check]').forEach(btn => btn.addEventListener('click', async () => {
     btn.disabled = true;
     const oldText = btn.textContent; btn.textContent = 'Проверяем…';
@@ -88,7 +88,7 @@ function renderAdvertiserAnalytics() {
 function renderAdvertiser() {
   const a = state.advertiser || {};
   $('advertiser-balance').textContent = money(a.balance);
-  const labels = { pending:'На модерации', approved:'Одобрена', rejected:'Отклонена', closed:'Завершена', subscribe:'Подписка', like:'Лайк', repost:'Репост', other:'Другое действие' };
+  const labels = { pending:'На модерации', approved:'Одобрена', rejected:'Отклонена', closed:'Завершена', subscribe:'Подписка', like:'Лайк', repost:'Репост', comment:'Комментарий', other:'Другое действие' };
   $('advertiser-wallet').value = a.depositAddress || 'Пополнение временно недоступно';
   $('copy-advertiser-wallet').disabled = !a.depositAddress;
   $('topup-form').querySelector('button[type="submit"],button:not([type])').disabled = !a.depositAddress;
@@ -132,8 +132,13 @@ async function loadApp() {
   setVisible('error-state', false); setVisible('browser-notice', false);
   setVisible('app-content', false); setVisible('bottom-nav', false);
   try {
-    const health = await fetch('/api/health').then(r => r.json());
+    const response = await fetch('/api/health');
+    if (!response.ok) throw new Error('Сервис временно недоступен. Попробуй ещё раз чуть позже.');
+    const health = await response.json();
     state.demo = Boolean(health.demoMode);
+    if (!state.demo && health.telegramBotEnabled === false) {
+      throw new Error('Вход через Telegram временно недоступен. Попробуй ещё раз позже.');
+    }
     if (!tg?.initData && !state.demo) {
       setVisible('loading', false); setVisible('browser-notice', true); return;
     }
@@ -164,7 +169,8 @@ async function loadApp() {
 }
 
 function openProof(taskId) {
-  const task = state.tasks.find(t => t.id === taskId);
+  // PostgreSQL returns BIGINT as text. Keep the full ID even beyond Number.MAX_SAFE_INTEGER.
+  const task = state.tasks.find(t => String(t.id) === taskId);
   if (!task) return;
   state.selectedTask = task;
   $('proof-title').textContent = task.title;
@@ -173,6 +179,7 @@ function openProof(taskId) {
   proofLabel.textContent = task.task_type === 'comment' ? 'Твой комментарий' : 'Что ты сделал?';
   $('proof-text').placeholder = task.task_type === 'comment' ? 'Напиши комментарий, который оставил под публикацией…' : 'Опиши выполнение задания или добавь ссылку на подтверждение';
   $('proof-text').value = '';
+  $('proof-error').textContent = '';
   $('proof-dialog').showModal();
 }
 
@@ -180,13 +187,18 @@ $('proof-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (!state.selectedTask) return;
   const proof = $('proof-text').value.trim();
-  if (proof.length < 4) return showToast('Добавь подтверждение выполнения (минимум 4 символа).');
+  const errorMessage = $('proof-error');
+  errorMessage.textContent = '';
+  if (proof.length < 4) {
+    errorMessage.textContent = 'Добавь подтверждение выполнения (минимум 4 символа).';
+    return;
+  }
   const button = $('proof-form').querySelector('[type="submit"]');
   button.disabled = true;
   try {
     await api('/api/tasks/' + state.selectedTask.id + '/submit', { method:'POST', body:JSON.stringify({ proof }) });
     $('proof-dialog').close(); showToast('Подтверждение отправлено на проверку.'); await loadApp();
-  } catch (error) { showToast(error.message); }
+  } catch (error) { errorMessage.textContent = error.message; }
   finally { button.disabled = false; }
 });
 $('close-dialog').addEventListener('click', () => $('proof-dialog').close());
