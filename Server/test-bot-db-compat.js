@@ -56,8 +56,11 @@ assert.ok(registrationCalls[0].sql.includes('ON CONFLICT(telegram_id) DO UPDATE'
 assert.equal(registrationCalls[0].values[0], '123456789');
 assert.equal(registrationCalls[1].sql, 'SELECT id FROM users WHERE referral_code=$1');
 assert.deepEqual(registrationCalls[1].values, ['abcdef123456']);
-assert.equal(registrationCalls[2].sql, 'UPDATE users SET referred_by=$1 WHERE id=$2 AND referred_by IS NULL RETURNING *');
-assert.deepEqual(registrationCalls[2].values, [7, 21]);
+assert.equal(registrationCalls[2].sql, 'UPDATE users SET referred_by=$1 WHERE id=$2 AND referred_by IS NULL AND NOT EXISTS (SELECT 1 FROM crypto_deposits WHERE user_id=$3) RETURNING *');
+assert.deepEqual(registrationCalls[2].values, [7, 21, 21]);
+const depositLockedDb={async query(sql,values){if(sql.startsWith('UPDATE users SET referred_by')){assert.match(sql,/NOT EXISTS.*crypto_deposits/);return {rows:[]};}return registrationDb.query(sql,values);}};
+const existingDepositor=await ensureTelegramUser(depositLockedDb,{id:123456789,first_name:'Test'},'abcdef123456');
+assert.equal(existingDepositor.referred_by,null);
 
 console.log('Telegram bot database compatibility and /start registration tests passed.');
 
@@ -156,3 +159,13 @@ assert.equal(menuCalls[0].menu_button.text,'EARNVILO');
 assert.equal(menuCalls[1].chat_id,200);
 await assert.rejects(configureAppMenu({...mockMenuApi,async getChatMenuButton(){return {type:'commands'}}},200),/different Mini App/);
 console.log('Private /start routing, entity-less commands and per-chat menu readback passed.');
+
+// Verify canonical root URLs and real raw named-parameter API shape.
+const menuRawCalls=[];
+const rawApi={
+ async setChatMenuButton(payload){configured=payload;menuRawCalls.push(payload);return true},
+ async getChatMenuButton(payload){assert.equal(payload.chat_id,configured.chat_id);return {...configured.menu_button,web_app:{url:configured.menu_button.web_app.url}}}
+};
+await configureAppMenu({raw:rawApi},123);
+assert.equal(menuRawCalls[0].chat_id,123);
+await assert.rejects(configureAppMenu({raw:{...rawApi,async getChatMenuButton(){return {type:'commands'}}}}),/type=commands/);

@@ -543,7 +543,10 @@ function routeFromHash() {
   if (menuRoutes[hash]) {
     activateTab('menu', false);
     openMenuPage(menuRoutes[hash]);
-    if (hash === '#withdraw-section') toggleWithdrawal(true);
+    if (menuRoutes[hash]==='balance-page') {
+      toggleWithdrawal(hash==='#withdraw-section');
+      if(hash==='#withdraw-section')history.replaceState(null,'','#withdraw-section');
+    }
     if(hash==='#advertiser-funds')selectWorkspace('ad','funds');
     else if(menuRoutes[hash]==='advertiser-page'&&hash!=='#menu-advertiser-page')selectWorkspace('ad','overview');
     return;
