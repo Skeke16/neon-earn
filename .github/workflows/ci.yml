@@ -127,7 +127,17 @@ jobs:
           curl --silent --show-error --fail http://127.0.0.1:3100/admin | grep -q 'Панель администратора'
       - name: Test Mini App task submission and moderation in Chrome
         working-directory: Server
+        env:
+          UI_SCREENSHOTS_DIR: /tmp/earnvilo-screenshots
         run: npm run test:ui
+      - name: Upload real Mini App screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: earnvilo-browser-screenshots
+          path: /tmp/earnvilo-screenshots
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Install Vite client dependencies
         working-directory: client
         run: npm install --no-audit --no-fund
