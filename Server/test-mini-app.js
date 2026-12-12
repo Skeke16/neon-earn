@@ -30,7 +30,7 @@ try {
   assert.equal(unconfiguredDeposit.status, 503, 'never assume a receiving wallet in SQLite');
   browser = await chromium.launch(process.env.CHROME_PATH
     ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' });
-  const context = await browser.newContext({ baseURL, viewport: {width: 375, height: 812} });
+  const context = await browser.newContext({ baseURL, viewport: {width: 375, height: 812}, deviceScaleFactor: 2 });
   context.setDefaultTimeout(7000);
   const errors = [];
   context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
@@ -76,6 +76,17 @@ try {
   await user.setViewportSize({width:375,height:812});
   assert.equal(await user.locator('.home-actions a').count(),3);
   assert.match(await user.textContent('#today-earned'), /\$0\.00/);
+  assert.equal(await user.locator('#home-page .balance-crystal use').getAttribute('href'),'/art/hq.svg?v=2#crystal');
+  const artResponse = await user.request.get('/art/hq.svg?v=2');
+  assert.equal(artResponse.status(),200);
+  const artSource = await artResponse.text();
+  for(const id of ['crystal','badge','gift','pad','team','wallet','check','coins','bolt','flame','xp','fox','referral']) assert.ok(artSource.includes('id="'+id+'"'));
+  assert.ok(await user.locator('#balance-summary .balance-crystal').evaluate(el=>el.getBBox().width>40),'vector crystal must actually render');
+  const motion = await user.locator('#balance-summary .balance-crystal').evaluate(el=>el.getAnimations().some(a=>a.animationName==='crystal-float'));
+  assert.equal(motion,true,'crystal floating animation must be running');
+  await user.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await user.locator('#balance-summary .balance-crystal').evaluate(el=>getComputedStyle(el).animationName),'none');
+  await user.emulateMedia({reducedMotion:'no-preference'});
   await capture('01-home');
   await user.click('[data-tab="bonuses"]');
   await user.locator('#growth-section').waitFor();
@@ -93,7 +104,6 @@ try {
   await user.locator('#growth-section').waitFor();
 
   assert.match(await user.textContent('#growth-level'), /Bronze/);
-  await user.click('#growth-section a[href="#achievements-section"]');
   await user.locator('#achievements-section').waitFor();
   assert.equal(await user.locator('#achievement-list .achievement-emblem').count(),6);
   await user.click('#achievement-filters [data-achievement=unlocked]');
@@ -104,7 +114,8 @@ try {
   assert.ok(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await user.setViewportSize({width:375,height:812});
   await capture('06-achievements');
-  await user.click('[data-tab="ranking"]');
+  await user.click('[data-tab="bonuses"]');
+  await user.click('.fidelity-ranking-link');
   await user.locator('#ranking-section').waitFor();
   assert.ok(await user.locator('#leaderboard-list .vilo-leader-row').count()>0);
   assert.ok(await user.locator('#leaderboard-podium .podium-person').count()>0);
@@ -126,8 +137,11 @@ try {
   await capture('08-referrals');
 
 
-  await user.click('[data-tab="home"]');
-  await user.click('.home-actions a[href="#withdraw-section"]');
+  await user.click('[data-tab="wallet"]');
+  await user.locator('#balance-page').waitFor();
+  await user.locator('#withdraw-form').waitFor({state:'hidden'});
+  await capture('03-wallet-overview');
+  await user.click('#open-withdraw');
   await user.locator('#balance-page').waitFor();
   assert.match(await user.locator('#wallet-available').innerText(), /\$\d/);
   await user.click('[data-method="USDT (TRC20)"]');
@@ -136,7 +150,9 @@ try {
   assert.equal(await user.inputValue('#withdraw-amount'),'10');
   await user.locator('#withdraw-form').evaluate(form=>form.reset());
   await user.waitForFunction(()=>Array.from(document.querySelectorAll('#balance-page img')).every(img=>img.complete&&img.naturalWidth>0));
-  await capture('03-wallet');
+  await capture('03-wallet-form');
+  await user.click('#open-withdraw');
+  await user.locator('#withdraw-form').waitFor({state:'hidden'});
   await user.click('[data-tab="menu"]');
   await user.locator('#menu-index').waitFor();
   await capture('04-profile');
@@ -192,7 +208,6 @@ try {
   assert.equal(await user.textContent('#completed-count'), '1');
   assert.equal(await user.locator('[data-submit]').count(), 0);
   await user.click('[data-tab="bonuses"]');
-  await user.click('#growth-section a[href="#achievements-section"]');
   await user.click('#achievement-filters [data-achievement=unlocked]');
   assert.ok(await user.locator('#achievement-list .unlocked').count()>=1);
   await user.click('#achievement-filters [data-achievement=all]');
