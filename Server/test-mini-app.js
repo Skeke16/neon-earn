@@ -55,6 +55,27 @@ try {
   await user.goto('/#tasks-page');
   await user.locator('#error-state').waitFor();
   await user.click('#retry-btn');
+  await user.locator('#bottom-nav').waitFor();
+  assert.equal(await user.locator('#bottom-nav .nav-item').count(), 5);
+  await user.click('[data-tab="home"]');
+  await user.locator('#home-page').waitFor();
+  assert.match(await user.locator('.brand').innerText(), /EARNVILO/);
+  assert.equal(await user.locator('#home-progress').getAttribute('role'), 'progressbar');
+  await user.click('[data-tab="bonuses"]');
+  await user.locator('#growth-section').waitFor();
+  assert.equal(await user.locator('#vilo-week .vilo-day').count(), 7);
+  await user.click('[data-tab="wallet"]');
+  await user.locator('#balance-page').waitFor();
+  assert.match(await user.locator('#wallet-available').innerText(), /\$\d/);
+  await user.click('[data-tab="menu"]');
+  await user.locator('#menu-index').waitFor();
+  await user.click('[data-tab="tasks"]');
+  await user.locator('#tasks-page').waitFor();
+  await user.selectOption('#task-filter','available');
+  await user.selectOption('#task-sort','reward');
+  await user.selectOption('#task-filter','all');
+  assert.equal(await user.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
   // Exercise both SQLite's numeric IDs and the text IDs returned by PostgreSQL.
   await user.click('[data-submit]');
   await user.click('#close-dialog');
