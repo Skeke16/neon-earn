@@ -64,11 +64,11 @@ try {
   }
   const analytics=await fetch(base+'/api/admin/vilo-ai?days=7',{headers:{'x-admin-key':process.env.ADMIN_KEY}});
   assert.equal(analytics.status,200);
-  const analyticsData=await analytics.json();
-  assert.equal(analyticsData.mode,'rules-free');
-  assert.ok(analyticsData.totals.online>=1);
-  assert.ok(analyticsData.pages.some(x=>x.section==='tasks'));
-  assert.ok(analyticsData.recent.every(x=>x.userId!=='spoofed'));
+  const viloAnalyticsData=await analytics.json();
+  assert.equal(viloAnalyticsData.mode,'rules-free');
+  assert.ok(viloAnalyticsData.totals.online>=1);
+  assert.ok(viloAnalyticsData.pages.some(x=>x.section==='tasks'));
+  assert.ok(viloAnalyticsData.recent.every(x=>x.userId!=='spoofed'));
   const tasks = await fetch(base + '/api/tasks',{headers});
   assert.equal(tasks.status,200);
   assert.ok(Array.isArray(await tasks.json()));
