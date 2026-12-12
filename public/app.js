@@ -119,12 +119,28 @@ $('task-types').addEventListener('click', event => {
   renderTasks();
 });
 function renderSupport() {
-  const labels = { open:'Ожидает ответа', answered:'Есть ответ' };
-  $('support-history').innerHTML = state.support.length ? state.support.map(x =>
-    '<article class="task-card"><div class="task-top"><div><h3>№' + x.id + ' · ' + escapeHtml(x.subject) + '</h3><p>' + escapeHtml(x.message) + '</p></div><span class="task-status">' + (labels[x.status] || x.status) + '</span></div>' +
-    (x.adminReply ? '<div class="panel"><strong>Ответ поддержки</strong><p>' + escapeHtml(x.adminReply) + '</p></div>' : '') + '</article>'
-  ).join('') : '<p class="empty">Ты ещё не отправлял обращения.</p>';
+  const labels = {open:'Ожидает ответа',answered:'Есть ответ'};
+  const query=$('support-search').value.trim().toLowerCase(),filter=$('support-status').value;
+  $('support-open-count').textContent=state.support.filter(x=>x.status==='open').length;
+  const items=state.support.filter(x=>(filter==='all'||x.status===filter)&&(!query||[x.id,x.subject,x.message].some(v=>String(v??'').toLowerCase().includes(query))));
+  $('support-history').innerHTML=items.length?items.map(x=>'<article class="task-card workspace-ticket"><div class="workspace-ticket-top"><span class="muted">№'+escapeHtml(x.id)+' · '+escapeHtml(new Date(x.createdAt).toLocaleString('ru-RU'))+'</span><span class="task-status '+(x.status==='answered'?'approved':'pending')+'">'+(labels[x.status]||'Неизвестный статус')+'</span></div><h3>'+escapeHtml(x.subject)+'</h3><div class="workspace-message"><small>Ты</small><p>'+escapeHtml(x.message)+'</p></div>'+(x.adminReply?'<div class="workspace-message reply"><small>Поддержка EARNVILO</small><p>'+escapeHtml(x.adminReply)+'</p></div>':'<p class="form-hint">Ответ появится здесь после обработки обращения.</p>')+'</article>').join(''):'<div class="panel empty">'+(state.support.length?'Нет обращений по выбранному фильтру.':'У тебя пока нет обращений.')+'</div>';
 }
+function selectWorkspace(kind,pane){
+  const panes=[...document.querySelectorAll('[data-'+kind+'-pane]')];
+  if(!panes.some(el=>el.dataset[kind+'Pane']===pane))return;
+  panes.forEach(el=>el.classList.toggle('hidden',el.dataset[kind+'Pane']!==pane));
+  document.querySelectorAll('.workspace-tabs [data-'+kind+'-go]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset[kind+'Go']===pane)));
+}
+document.addEventListener('click',event=>{
+  const ad=event.target.closest('[data-ad-go]'),help=event.target.closest('[data-help-go]');
+  if(ad)selectWorkspace('ad',ad.dataset.adGo);
+  if(help)selectWorkspace('help',help.dataset.helpGo);
+});
+$('support-search').addEventListener('input',renderSupport);
+$('support-status').addEventListener('change',renderSupport);
+$('support-message').addEventListener('input',()=>{$('support-counter').textContent=$('support-message').value.length+' / 2000';});
+$('support-refresh').addEventListener('click',async()=>{const b=$('support-refresh');b.disabled=true;try{state.support=await api('/api/support');renderSupport();showToast('Обращения обновлены');}catch(e){showToast(e.message);}finally{b.disabled=false;}});
+
 function achievementArt(key) {
   const art = {first_task:'check',tasks_10:'coins',tasks_50:'bolt',referral_1:'team',referral_5:'team',streak_7:'flame'};
   const id = Object.hasOwn(art,key) ? art[key] : 'star';
@@ -215,16 +231,1317 @@ function renderAdvertiser() {
     ? '<div class="history-title">История оплат рекламного баланса</div>' + a.topups.map(x =>
       '<article class="task-card"><div class="task-top"><div><h3>' + money(x.amount) + ' USDT</h3><p class="muted">TXID: ' + escapeHtml(x.txId || 'Старая заявка без TXID') + '</p></div><span class="task-status ' + escapeHtml(x.status) + '">' + (labels[x.status] || 'Неизвестный статус') + '</span></div></article>').join('')
     : '<p class="empty">Оплат пока нет.</p>';
-  $('campaign-history').innerHTML = (a.campaigns || []).length
-    ? '<div class="history-title">Мои кампании</div>' + a.campaigns.map(x =>
-      '<article class="task-card"><div class="task-top"><div><h3>' + escapeHtml(x.title) + '</h3><p>' + (labels[x.taskType] || 'Другое действие') + ' · ' + x.paidCount + '/' + x.quantity + ' выполнено</p><p class="muted">Бюджет заданий $' + money(x.totalBudget) + ' · комиссия 15% $' + money(x.platformFee || 0) + '</p></div><span class="reward">Всего $' + money(x.chargedTotal ?? x.totalBudget) + '</span></div><p class="task-status ' + escapeHtml(x.status) + '">' + (labels[x.status] || 'Неизвестный статус') + '</p></article>').join('')
-    : '<p class="empty">Рекламных кампаний пока нет.</p>';
+  $('ad-campaign-summary').textContent=(a.campaigns||[]).length+' кампаний';
+  renderCampaignList();
+  updateCampaignTotal();
 }
+function renderCampaignList(){
+  const labels={pending:'На модерации',approved:'Одобрена',rejected:'Отклонена',closed:'Завершена',subscribe:'Подписка',like:'Лайк',repost:'Репост',comment:'Комментарий',other:'Другое действие'};
+  const all=state.advertiser?.campaigns||[],query=$('campaign-search').value.trim().toLowerCase(),filter=$('campaign-status').value;
+  const campaigns=all.filter(x=>(filter==='all'||x.status===filter)&&(!query||String(x.title).toLowerCase().includes(query)));
+  $('campaign-history').innerHTML=campaigns.length?campaigns.map(x=>{
+    const total=Math.max(0,Number(x.quantity)||0),done=Math.max(0,Number(x.paidCount)||0),progress=total?Math.min(100,100*done/total):0;
+    return '<article class="task-card workspace-campaign"><div class="workspace-ticket-top"><span class="muted">№'+escapeHtml(x.id)+' · '+(labels[x.taskType]||'Задание')+'</span><span class="task-status '+escapeHtml(x.status)+'">'+(labels[x.status]||'Неизвестный статус')+'</span></div><h3>'+escapeHtml(x.title)+'</h3><div class="workspace-progress-label"><span>Подтверждено</span><strong>'+done+' / '+total+'</strong></div><div class="growth-progress" role="progressbar" aria-label="Выполнения" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><span style="width:'+progress+'%"></span></div><div class="workspace-money-row"><span>Бюджет $'+money(x.totalBudget)+'</span><strong>Всего $'+money(x.chargedTotal??x.totalBudget)+'</strong></div><p class="form-hint">Комиссия 15%: $'+money(x.platformFee||0)+'</p></article>';
+  }).join(''):'<div class="panel empty">'+(all.length?'Нет кампаний по выбранному фильтру.':'Кампаний пока нет. Создай первое задание.')+'</div>';
+}
+$('campaign-search').addEventListener('input',renderCampaignList);
+$('campaign-status').addEventListener('change',renderCampaignList);
 
 function updateCampaignTotal() {
   const reward = Number($('campaign-reward').value) || 0;
   const quantity = Number($('campaign-quantity').value) || 0;
-  const budget=Math.round(reward*quantity*100)/100; const fee=Math.round(budget*0.15*100)/100; $('campaign-total').textContent='Бюджет заданий: $'+money(budget)+' · комиссия 15%: $'+money(fee)+' · всего: $'+money(budget+fee);
+  const budget=Math.round(reward*quantity*100)/100; const fee=Math.round(budget*0.15*100)/100; $('campaign-total').textContent='Бюджет заданий: 
+}
+$('campaign-reward').addEventListener('input', updateCampaignTotal);
+$('campaign-quantity').addEventListener('input', updateCampaignTotal);
+
+function renderLedger(items) {
+  const localDate = value => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(value);
+  const today = localDate(new Date());
+  const total = items.reduce((sum,item)=>{const t=new Date(item.createdAt);const amount=Number(item.amount);return Number.isFinite(t.getTime())&&localDate(t)===today&&Number.isFinite(amount)&&amount>0?sum+amount:sum;},0);
+  $('today-earned').textContent='Поступления сегодня: +$'+money(total);
+  $('ledger-list').innerHTML = items.length ? items.map(item =>
+    '<div class="history-row"><div class="history-main"><strong>' + escapeHtml(item.description) + '</strong><small>' +
+    escapeHtml(new Date(item.createdAt).toLocaleString('ru-RU')) + '</small></div><span class="history-amount ' +
+    (Number(item.amount) >= 0 ? 'positive' : 'negative') + '">' + (Number(item.amount) > 0 ? '+' : '') +
+    '$' + money(item.amount) + '</span></div>').join('') : '<p class="empty">Пока операций нет</p>';
+}
+function renderWithdrawals(items) {
+  const labels = { pending:'На проверке', approved:'Одобрена · ожидает выплаты', paid:'Выплачена', rejected:'Отклонена' };
+  $('withdrawals-list').innerHTML = items.length ? items.map(item =>
+    '<div class="history-row"><div class="history-main"><strong>$' + money(item.amount) + ' · комиссия $' + money(item.fee) + ' · к выплате $' + money(item.netAmount ?? item.amount) + ' · ' + escapeHtml(item.method) +
+    '</strong><small>' + escapeHtml(new Date(item.createdAt).toLocaleString('ru-RU')) +
+    (item.note ? ' · ' + escapeHtml(item.note) : '') + '</small></div><span class="task-status ' +
+    escapeHtml(item.status) + '">' + (labels[item.status] || 'Неизвестный статус') + '</span></div>').join('')
+    : '<p class="empty">Заявок пока нет</p>';
+}
+
+async function loadApp() {
+  $('loading').classList.remove('hidden');
+  setVisible('error-state', false); setVisible('browser-notice', false);
+  setVisible('app-content', false); setVisible('bottom-nav', false);
+  try {
+    const response = await fetch('/api/health');
+    if (!response.ok) throw new Error('Сервис временно недоступен. Попробуй ещё раз чуть позже.');
+    const health = await response.json();
+    state.demo = Boolean(health.demoMode);
+    if (!state.demo && health.telegramBotEnabled === false) {
+      throw new Error('Вход через Telegram временно недоступен. Попробуй ещё раз позже.');
+    }
+    if (!tg?.initData && !state.demo) {
+      setVisible('loading', false); setVisible('browser-notice', true); return;
+    }
+    const referralCodeFromUrl = new URLSearchParams(window.location.search).get('ref');
+    if (referralCodeFromUrl) {
+      try { await api('/api/referrals/claim', { method:'POST', body:JSON.stringify({ code:referralCodeFromUrl }) }); }
+      catch (claimError) { console.warn('Referral attribution was not applied:', claimError.message); }
+      const cleanUrl = new URL(window.location.href); cleanUrl.searchParams.delete('ref'); window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.hash);
+    }
+    const [me, tasks, ledger, withdrawals, advertiser, support, referrals, growth, leaderboard, advertiserAnalytics] = await Promise.all([
+      api('/api/me'), api('/api/tasks'), api('/api/ledger'), api('/api/withdrawals'), api('/api/advertiser'), api('/api/support'), api('/api/referrals'),
+      api('/api/growth'), api('/api/leaderboard'), api('/api/advertiser/analytics')
+    ]);
+    state.referrals = referrals; state.growth = growth; state.leaderboard = leaderboard; state.advertiserAnalytics = advertiserAnalytics;
+    $('referral-link').value = referrals.link || 'Ссылка пока недоступна. Открой приложение ещё раз.';
+    $('referral-count').textContent = referrals.invited;
+    $('referral-earned').textContent = '$' + money(referrals.earned);
+    state.user = me; animateBalance(me.balance); $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
+    $('user-name').textContent = me.firstName || me.username || 'Пользователь';
+    $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
+    $('completed-count').textContent = me.completed;
+    $('pending-count').textContent = withdrawals.filter(w => w.status === 'pending').length + tasks.filter(t => t.user_status === 'pending').length;
+    renderDashboard(); renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport(); renderGrowth(); renderAdvertiserAnalytics();
+    setVisible('loading', false); setVisible('app-content', true); setVisible('bottom-nav', true);
+  } catch (error) {
+    setVisible('loading', false); setVisible('error-state', true); $('error-message').textContent = error.message;
+  }
+}
+
+function openProof(taskId) {
+  // PostgreSQL returns BIGINT as text. Keep the full ID even beyond Number.MAX_SAFE_INTEGER.
+  const task = state.tasks.find(t => String(t.id) === taskId);
+  if (!task) return;
+  state.selectedTask = task;
+  $('proof-title').textContent = task.title;
+  $('proof-description').textContent = task.description;
+  const proofLabel = document.querySelector('label[for="proof-text"]');
+  proofLabel.textContent = task.task_type === 'comment' ? 'Твой комментарий' : 'Что ты сделал?';
+  $('proof-text').placeholder = task.task_type === 'comment' ? 'Напиши комментарий, который оставил под публикацией…' : 'Опиши выполнение задания или добавь ссылку на подтверждение';
+  $('proof-text').value = '';
+  $('proof-error').textContent = '';
+  $('proof-dialog').showModal();
+}
+
+$('proof-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!state.selectedTask) return;
+  const proof = $('proof-text').value.trim();
+  const errorMessage = $('proof-error');
+  errorMessage.textContent = '';
+  if (proof.length < 4) {
+    errorMessage.textContent = 'Добавь подтверждение выполнения (минимум 4 символа).';
+    return;
+  }
+  const button = $('proof-form').querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    await api('/api/tasks/' + state.selectedTask.id + '/submit', { method:'POST', body:JSON.stringify({ proof }) });
+    $('proof-dialog').close(); showToast('Подтверждение отправлено на проверку.'); await loadApp();
+  } catch (error) { errorMessage.textContent = error.message; }
+  finally { button.disabled = false; }
+});
+$('close-dialog').addEventListener('click', () => $('proof-dialog').close());
+
+$('withdraw-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  const payload = { amount:Number($('withdraw-amount').value), method:$('withdraw-method').value, details:$('withdraw-details').value.trim() };
+  if (!Number.isFinite(payload.amount) || payload.amount < 5) return showToast('Минимальная сумма вывода — $5.00.'); const feePreview=Math.round(payload.amount*0.10*100)/100; const netPreview=Math.round((payload.amount-feePreview)*100)/100; if(!confirm('Вывод $'+money(payload.amount)+' | комиссия NEON EARN 10%: $'+money(feePreview)+' | к выплате: $'+money(netPreview)+'. Продолжить?')) return;
+  button.disabled = true;
+  try {
+    const result = await api('/api/withdrawals', { method:'POST', body:JSON.stringify(payload) });
+    showToast(result.message || 'Заявка отправлена.'); form.reset(); await loadApp();
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
+});
+
+function toggleWithdrawal(open){const form=$('withdraw-form');form.classList.toggle('hidden',!open);$('open-withdraw').setAttribute('aria-expanded',String(open));if(open)requestAnimationFrame(()=>form.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));}
+$('open-withdraw').addEventListener('click',()=>toggleWithdrawal($('withdraw-form').classList.contains('hidden')));
+function syncPaymentMethods() {
+  document.querySelectorAll('[data-method]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.method===$('withdraw-method').value)));
+}
+document.querySelectorAll('[data-method]').forEach(button=>button.addEventListener('click',()=>{
+  $('withdraw-method').value=button.dataset.method;syncPaymentMethods();
+}));
+$('withdraw-method').addEventListener('change',syncPaymentMethods);
+$('withdraw-form').addEventListener('reset',()=>queueMicrotask(syncPaymentMethods));
+document.querySelectorAll('[data-amount]').forEach(button=>button.addEventListener('click',()=>{
+  $('withdraw-amount').value=button.dataset.amount;
+  $('withdraw-amount').dispatchEvent(new Event('input',{bubbles:true}));
+}));
+syncPaymentMethods();
+$('copy-referral-link').addEventListener('click', async () => {
+  const link = state.referrals?.link || '';
+  if (!link) return showToast('Реферальная ссылка пока недоступна.');
+  try { await navigator.clipboard.writeText(link); showToast('Реферальная ссылка скопирована.'); }
+  catch { $('referral-link').focus(); $('referral-link').select(); showToast('Выдели ссылку и скопируй её вручную.'); }
+});
+
+$('share-referral').addEventListener('click', async () => {
+  const link = safeHttpUrl(state.referrals?.link);
+  if (!link) return showToast('Реферальная ссылка пока недоступна.');
+  const shareUrl = 'https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Присоединяйся к EARNVILO!');
+  try {
+    if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl);
+    else if (navigator.share) await navigator.share({title:'EARNVILO',url:link});
+    else window.open(shareUrl,'_blank','noopener,noreferrer');
+  } catch (error) {
+    if(error?.name!=='AbortError') showToast('Не удалось поделиться. Можно скопировать ссылку.');
+  }
+});
+$('copy-advertiser-wallet').addEventListener('click', async () => {
+  const address = $('advertiser-wallet').value;
+  if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address)) return showToast('Адрес кошелька пока недоступен.');
+  try { await navigator.clipboard.writeText(address); showToast('Адрес кошелька скопирован.'); }
+  catch { $('advertiser-wallet').focus(); $('advertiser-wallet').select(); showToast('Выдели адрес и скопируй его вручную.'); }
+});
+$('topup-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"],button:not([type])');
+  const txId = $('topup-txid').value.trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(txId)) return showToast('TXID должен содержать 64 шестнадцатеричных символа.');
+  button.disabled = true;
+  try {
+    const result = await api('/api/advertiser/topups', { method:'POST', body:JSON.stringify({
+      amount:Number($('topup-amount').value), txId
+    }) });
+    showToast(result.message || 'TXID отправлен на проверку.'); form.reset(); await loadApp();
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
+});
+
+$('campaign-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    const result = await api('/api/advertiser/campaigns', { method:'POST', body:JSON.stringify({
+      title:$('campaign-title').value, taskType:$('campaign-type').value,
+      description:$('campaign-description').value, url:$('campaign-url').value,
+      reward:Number($('campaign-reward').value), quantity:Number($('campaign-quantity').value)
+    }) });
+    showToast(result.message || 'Кампания отправлена на модерацию.'); form.reset(); updateCampaignTotal(); await loadApp(); selectWorkspace('ad','campaigns');
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
+});
+
+$('daily-claim').addEventListener('click', async () => {
+  const button = $('daily-claim'); button.disabled = true;
+  try {
+    const result = await api('/api/daily-bonus', { method:'POST', body:JSON.stringify({}) });
+    showToast(result.message || 'Ежедневный опыт начислен.');
+    try { tg?.HapticFeedback?.notificationOccurred('success'); } catch {}
+    await loadApp();
+    const flare = $('reward-flare');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && state.growth?.daily?.claimedToday) {
+      flare.classList.remove('is-celebrating');
+      void flare.offsetWidth;
+      flare.classList.add('is-celebrating');
+    }
+  } catch (error) { showToast(error.message); button.disabled = false; }
+});
+
+
+// Mini-games are isolated in /games.js so they keep working independently of the main app script.
+
+$('refresh-btn').addEventListener('click', loadApp);
+$('retry-btn').addEventListener('click', loadApp);
+
+const tabTargets = { home:'home-page', menu:'menu-page', support:'support-page' };
+const menuPageTitles = {'tasks-page':'Задания','balance-page':'Вывод средств','advertiser-page':'Рекламодателям','history-page':'История операций','referral-section':'Реферальная программа','growth-section':'Бонусы','achievements-section':'Достижения','ranking-section':'Рейтинг','games-section':'Мини-игры'};
+function openMenuPage(pageId) {
+  if (!menuPageTitles[pageId]) return;
+  const anchor = pageId === 'achievements-section' || pageId === 'referral-section' ? pageId : null;
+  if (pageId === 'achievements-section') pageId = 'growth-section';
+  if (pageId === 'referral-section') pageId = 'balance-page';
+  $('menu-index').classList.add('hidden');
+  document.querySelector('.menu-intro')?.classList.add('hidden');
+  document.querySelectorAll('.menu-subpage').forEach(page => page.classList.toggle('hidden', page.id !== pageId));
+  $('menu-subpage-toolbar').classList.remove('hidden');
+  $('menu-subpage-title').textContent = menuPageTitles[pageId];
+  $('menu-subpage-toolbar').classList.toggle('vilo-primary-page', ['tasks-page','growth-section','balance-page','ranking-section'].includes(pageId));
+  updateNav(({ 'tasks-page':'tasks', 'growth-section':'bonuses', 'ranking-section':'bonuses', 'balance-page':'wallet', 'history-page':'wallet' })[pageId] || 'menu');
+  history.replaceState(null, '', '#menu-' + (anchor || pageId));
+  window.scrollTo({ top:0, behavior:'instant' });
+  if (anchor) requestAnimationFrame(() => $(anchor).scrollIntoView({block:'start',behavior:'instant'}));
+}
+function showMenuIndex(updateHash = true) {
+  document.querySelectorAll('.menu-subpage').forEach(page => page.classList.add('hidden'));
+  $('menu-index').classList.remove('hidden');
+  document.querySelector('.menu-intro')?.classList.remove('hidden');
+  $('menu-subpage-toolbar').classList.add('hidden');
+  if (updateHash) updateNav('menu');
+  if (updateHash) history.replaceState(null, '', '#menu');
+  window.scrollTo({ top:0, behavior:'instant' });
+}
+document.querySelectorAll('[data-open-menu]').forEach(button => button.addEventListener('click', () => openMenuPage(button.dataset.openMenu)));
+$('menu-back').addEventListener('click', () => showMenuIndex());
+function updateNav(active) {
+  document.querySelectorAll('.nav-item').forEach(link => {
+    const selected = link.dataset.tab === active;
+    link.classList.toggle('active', selected);
+    if (selected) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
+  });
+}
+function activateTab(name, updateHash = true) {
+  const tab = tabTargets[name] ? name : 'home';
+  Object.entries(tabTargets).forEach(([key, id]) => $(id).classList.toggle('hidden', key !== tab));
+  updateNav(tab === 'support' ? 'menu' : tab);
+  if (tab === 'menu') showMenuIndex(false);
+  if (updateHash) history.replaceState(null, '', {home:'#home',menu:'#menu',support:'#support'}[tab]);
+  window.scrollTo({ top:0, behavior:'instant' });
+}
+function tabFromHash() {
+  const hash = location.hash;
+  if (['#support','#support-section','#support-page'].includes(hash)) return 'support';
+  if (hash === '#menu' || hash.startsWith('#menu-') || [
+    '#tasks-section','#tasks-page','#withdraw-section','#balance-page','#balance-section',
+    '#history-section','#history-page','#advertiser-section','#advertiser-page',
+    '#referral-section','#growth-section','#games-section','#achievements-section','#ranking-section'
+  ].includes(hash)) return 'menu';
+  return 'home';
+}
+function routeFromHash() {
+  const hash = location.hash;
+  const menuRoutes = {
+    '#tasks-section':'tasks-page', '#tasks-page':'tasks-page', '#menu-tasks-page':'tasks-page',
+    '#withdraw-section':'balance-page', '#balance-page':'balance-page', '#balance-section':'balance-page', '#menu-balance-page':'balance-page',
+    '#advertiser-section':'advertiser-page', '#advertiser-page':'advertiser-page', '#menu-advertiser-page':'advertiser-page',
+    '#history-section':'history-page', '#history-page':'history-page', '#menu-history-page':'history-page',
+    '#referral-section':'referral-section', '#menu-referral-section':'referral-section',
+    '#growth-section':'growth-section', '#menu-growth-section':'growth-section', '#achievements-section':'achievements-section','#menu-achievements-section':'achievements-section','#ranking-section':'ranking-section','#menu-ranking-section':'ranking-section',
+    '#games-section':'games-section', '#menu-games-section':'games-section'
+  };
+  if (menuRoutes[hash]) {
+    activateTab('menu', false);
+    openMenuPage(menuRoutes[hash]);
+    if (hash === '#withdraw-section') toggleWithdrawal(true);
+    if(hash==='#advertiser-section'&&document.activeElement?.closest('.home-actions'))selectWorkspace('ad','funds');
+    return;
+  }
+  activateTab(tabFromHash(), false);
+}
+document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('click', event => {
+  event.preventDefault();
+  const hash = link.getAttribute('href');
+  history.replaceState(null, '', hash); routeFromHash();
+}));
+$('spin-game').addEventListener('click', async () => {
+  const button = $('spin-game');
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const art = $('game-wheel-art');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && art.animate) {
+      await art.animate([{transform:'rotate(0deg)'},{transform:'rotate(720deg)'}],{duration:850,easing:'cubic-bezier(.15,.65,.2,1)'}).finished.catch(()=>{});
+    }
+    if ($('growth-section').classList.contains('hidden') || $('menu-page').classList.contains('hidden')) return;
+    const games = ['quiz','guess','memory'];
+    const selected = games[Math.floor(Math.random()*games.length)];
+    history.replaceState(null,'','#games-section');
+    routeFromHash();
+    document.querySelector('#games-section [data-game-start="'+selected+'"]')?.click();
+  } finally { button.disabled = false; }
+});
+document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); activateTab('home'); });
+window.addEventListener('hashchange', routeFromHash);
+document.addEventListener('visibilitychange',()=>document.body.classList.toggle('motion-paused',document.hidden));
+routeFromHash();
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#080b19'); tg.setBackgroundColor?.('#080b19'); }
+loadApp();
+
+$('support-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form=event.currentTarget, button=form.querySelector('[type="submit"]');
+  const prefix=$('support-topic').value?'Категория: '+$('support-topic').value+'\n\n':'';
+  if(prefix.length+$('support-message').value.trim().length>2000)return showToast('Сообщение с категорией должно быть не длиннее 2000 символов.');
+  button.disabled=true;
+  try {
+    const result=await api('/api/support',{method:'POST',body:JSON.stringify({subject:$('support-subject').value.trim(),message:($('support-topic').value?'Категория: '+$('support-topic').value+'\n\n':'')+$('support-message').value.trim()})});
+    showToast(result.message || 'Обращение отправлено.'); form.reset(); $('support-counter').textContent='0 / 2000'; state.support=await api('/api/support'); $('support-status').value='all'; $('support-search').value=''; renderSupport(); selectWorkspace('help','tickets');
+  } catch(error) { showToast(error.message); }
+  finally { button.disabled=false; }
+});
++money(budget)+' · комиссия 15%: 
+}
+$('campaign-reward').addEventListener('input', updateCampaignTotal);
+$('campaign-quantity').addEventListener('input', updateCampaignTotal);
+
+function renderLedger(items) {
+  const localDate = value => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(value);
+  const today = localDate(new Date());
+  const total = items.reduce((sum,item)=>{const t=new Date(item.createdAt);const amount=Number(item.amount);return Number.isFinite(t.getTime())&&localDate(t)===today&&Number.isFinite(amount)&&amount>0?sum+amount:sum;},0);
+  $('today-earned').textContent='Поступления сегодня: +$'+money(total);
+  $('ledger-list').innerHTML = items.length ? items.map(item =>
+    '<div class="history-row"><div class="history-main"><strong>' + escapeHtml(item.description) + '</strong><small>' +
+    escapeHtml(new Date(item.createdAt).toLocaleString('ru-RU')) + '</small></div><span class="history-amount ' +
+    (Number(item.amount) >= 0 ? 'positive' : 'negative') + '">' + (Number(item.amount) > 0 ? '+' : '') +
+    '$' + money(item.amount) + '</span></div>').join('') : '<p class="empty">Пока операций нет</p>';
+}
+function renderWithdrawals(items) {
+  const labels = { pending:'На проверке', approved:'Одобрена · ожидает выплаты', paid:'Выплачена', rejected:'Отклонена' };
+  $('withdrawals-list').innerHTML = items.length ? items.map(item =>
+    '<div class="history-row"><div class="history-main"><strong>$' + money(item.amount) + ' · комиссия $' + money(item.fee) + ' · к выплате $' + money(item.netAmount ?? item.amount) + ' · ' + escapeHtml(item.method) +
+    '</strong><small>' + escapeHtml(new Date(item.createdAt).toLocaleString('ru-RU')) +
+    (item.note ? ' · ' + escapeHtml(item.note) : '') + '</small></div><span class="task-status ' +
+    escapeHtml(item.status) + '">' + (labels[item.status] || 'Неизвестный статус') + '</span></div>').join('')
+    : '<p class="empty">Заявок пока нет</p>';
+}
+
+async function loadApp() {
+  $('loading').classList.remove('hidden');
+  setVisible('error-state', false); setVisible('browser-notice', false);
+  setVisible('app-content', false); setVisible('bottom-nav', false);
+  try {
+    const response = await fetch('/api/health');
+    if (!response.ok) throw new Error('Сервис временно недоступен. Попробуй ещё раз чуть позже.');
+    const health = await response.json();
+    state.demo = Boolean(health.demoMode);
+    if (!state.demo && health.telegramBotEnabled === false) {
+      throw new Error('Вход через Telegram временно недоступен. Попробуй ещё раз позже.');
+    }
+    if (!tg?.initData && !state.demo) {
+      setVisible('loading', false); setVisible('browser-notice', true); return;
+    }
+    const referralCodeFromUrl = new URLSearchParams(window.location.search).get('ref');
+    if (referralCodeFromUrl) {
+      try { await api('/api/referrals/claim', { method:'POST', body:JSON.stringify({ code:referralCodeFromUrl }) }); }
+      catch (claimError) { console.warn('Referral attribution was not applied:', claimError.message); }
+      const cleanUrl = new URL(window.location.href); cleanUrl.searchParams.delete('ref'); window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.hash);
+    }
+    const [me, tasks, ledger, withdrawals, advertiser, support, referrals, growth, leaderboard, advertiserAnalytics] = await Promise.all([
+      api('/api/me'), api('/api/tasks'), api('/api/ledger'), api('/api/withdrawals'), api('/api/advertiser'), api('/api/support'), api('/api/referrals'),
+      api('/api/growth'), api('/api/leaderboard'), api('/api/advertiser/analytics')
+    ]);
+    state.referrals = referrals; state.growth = growth; state.leaderboard = leaderboard; state.advertiserAnalytics = advertiserAnalytics;
+    $('referral-link').value = referrals.link || 'Ссылка пока недоступна. Открой приложение ещё раз.';
+    $('referral-count').textContent = referrals.invited;
+    $('referral-earned').textContent = '$' + money(referrals.earned);
+    state.user = me; animateBalance(me.balance); $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
+    $('user-name').textContent = me.firstName || me.username || 'Пользователь';
+    $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
+    $('completed-count').textContent = me.completed;
+    $('pending-count').textContent = withdrawals.filter(w => w.status === 'pending').length + tasks.filter(t => t.user_status === 'pending').length;
+    renderDashboard(); renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport(); renderGrowth(); renderAdvertiserAnalytics();
+    setVisible('loading', false); setVisible('app-content', true); setVisible('bottom-nav', true);
+  } catch (error) {
+    setVisible('loading', false); setVisible('error-state', true); $('error-message').textContent = error.message;
+  }
+}
+
+function openProof(taskId) {
+  // PostgreSQL returns BIGINT as text. Keep the full ID even beyond Number.MAX_SAFE_INTEGER.
+  const task = state.tasks.find(t => String(t.id) === taskId);
+  if (!task) return;
+  state.selectedTask = task;
+  $('proof-title').textContent = task.title;
+  $('proof-description').textContent = task.description;
+  const proofLabel = document.querySelector('label[for="proof-text"]');
+  proofLabel.textContent = task.task_type === 'comment' ? 'Твой комментарий' : 'Что ты сделал?';
+  $('proof-text').placeholder = task.task_type === 'comment' ? 'Напиши комментарий, который оставил под публикацией…' : 'Опиши выполнение задания или добавь ссылку на подтверждение';
+  $('proof-text').value = '';
+  $('proof-error').textContent = '';
+  $('proof-dialog').showModal();
+}
+
+$('proof-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!state.selectedTask) return;
+  const proof = $('proof-text').value.trim();
+  const errorMessage = $('proof-error');
+  errorMessage.textContent = '';
+  if (proof.length < 4) {
+    errorMessage.textContent = 'Добавь подтверждение выполнения (минимум 4 символа).';
+    return;
+  }
+  const button = $('proof-form').querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    await api('/api/tasks/' + state.selectedTask.id + '/submit', { method:'POST', body:JSON.stringify({ proof }) });
+    $('proof-dialog').close(); showToast('Подтверждение отправлено на проверку.'); await loadApp();
+  } catch (error) { errorMessage.textContent = error.message; }
+  finally { button.disabled = false; }
+});
+$('close-dialog').addEventListener('click', () => $('proof-dialog').close());
+
+$('withdraw-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  const payload = { amount:Number($('withdraw-amount').value), method:$('withdraw-method').value, details:$('withdraw-details').value.trim() };
+  if (!Number.isFinite(payload.amount) || payload.amount < 5) return showToast('Минимальная сумма вывода — $5.00.'); const feePreview=Math.round(payload.amount*0.10*100)/100; const netPreview=Math.round((payload.amount-feePreview)*100)/100; if(!confirm('Вывод $'+money(payload.amount)+' | комиссия NEON EARN 10%: $'+money(feePreview)+' | к выплате: $'+money(netPreview)+'. Продолжить?')) return;
+  button.disabled = true;
+  try {
+    const result = await api('/api/withdrawals', { method:'POST', body:JSON.stringify(payload) });
+    showToast(result.message || 'Заявка отправлена.'); form.reset(); await loadApp();
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
+});
+
+function toggleWithdrawal(open){const form=$('withdraw-form');form.classList.toggle('hidden',!open);$('open-withdraw').setAttribute('aria-expanded',String(open));if(open)requestAnimationFrame(()=>form.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));}
+$('open-withdraw').addEventListener('click',()=>toggleWithdrawal($('withdraw-form').classList.contains('hidden')));
+function syncPaymentMethods() {
+  document.querySelectorAll('[data-method]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.method===$('withdraw-method').value)));
+}
+document.querySelectorAll('[data-method]').forEach(button=>button.addEventListener('click',()=>{
+  $('withdraw-method').value=button.dataset.method;syncPaymentMethods();
+}));
+$('withdraw-method').addEventListener('change',syncPaymentMethods);
+$('withdraw-form').addEventListener('reset',()=>queueMicrotask(syncPaymentMethods));
+document.querySelectorAll('[data-amount]').forEach(button=>button.addEventListener('click',()=>{
+  $('withdraw-amount').value=button.dataset.amount;
+  $('withdraw-amount').dispatchEvent(new Event('input',{bubbles:true}));
+}));
+syncPaymentMethods();
+$('copy-referral-link').addEventListener('click', async () => {
+  const link = state.referrals?.link || '';
+  if (!link) return showToast('Реферальная ссылка пока недоступна.');
+  try { await navigator.clipboard.writeText(link); showToast('Реферальная ссылка скопирована.'); }
+  catch { $('referral-link').focus(); $('referral-link').select(); showToast('Выдели ссылку и скопируй её вручную.'); }
+});
+
+$('share-referral').addEventListener('click', async () => {
+  const link = safeHttpUrl(state.referrals?.link);
+  if (!link) return showToast('Реферальная ссылка пока недоступна.');
+  const shareUrl = 'https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Присоединяйся к EARNVILO!');
+  try {
+    if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl);
+    else if (navigator.share) await navigator.share({title:'EARNVILO',url:link});
+    else window.open(shareUrl,'_blank','noopener,noreferrer');
+  } catch (error) {
+    if(error?.name!=='AbortError') showToast('Не удалось поделиться. Можно скопировать ссылку.');
+  }
+});
+$('copy-advertiser-wallet').addEventListener('click', async () => {
+  const address = $('advertiser-wallet').value;
+  if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address)) return showToast('Адрес кошелька пока недоступен.');
+  try { await navigator.clipboard.writeText(address); showToast('Адрес кошелька скопирован.'); }
+  catch { $('advertiser-wallet').focus(); $('advertiser-wallet').select(); showToast('Выдели адрес и скопируй его вручную.'); }
+});
+$('topup-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"],button:not([type])');
+  const txId = $('topup-txid').value.trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(txId)) return showToast('TXID должен содержать 64 шестнадцатеричных символа.');
+  button.disabled = true;
+  try {
+    const result = await api('/api/advertiser/topups', { method:'POST', body:JSON.stringify({
+      amount:Number($('topup-amount').value), txId
+    }) });
+    showToast(result.message || 'TXID отправлен на проверку.'); form.reset(); await loadApp();
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
+});
+
+$('campaign-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    const result = await api('/api/advertiser/campaigns', { method:'POST', body:JSON.stringify({
+      title:$('campaign-title').value, taskType:$('campaign-type').value,
+      description:$('campaign-description').value, url:$('campaign-url').value,
+      reward:Number($('campaign-reward').value), quantity:Number($('campaign-quantity').value)
+    }) });
+    showToast(result.message || 'Кампания отправлена на модерацию.'); form.reset(); updateCampaignTotal(); await loadApp();
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
+});
+
+$('daily-claim').addEventListener('click', async () => {
+  const button = $('daily-claim'); button.disabled = true;
+  try {
+    const result = await api('/api/daily-bonus', { method:'POST', body:JSON.stringify({}) });
+    showToast(result.message || 'Ежедневный опыт начислен.');
+    try { tg?.HapticFeedback?.notificationOccurred('success'); } catch {}
+    await loadApp();
+    const flare = $('reward-flare');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && state.growth?.daily?.claimedToday) {
+      flare.classList.remove('is-celebrating');
+      void flare.offsetWidth;
+      flare.classList.add('is-celebrating');
+    }
+  } catch (error) { showToast(error.message); button.disabled = false; }
+});
+
+
+// Mini-games are isolated in /games.js so they keep working independently of the main app script.
+
+$('refresh-btn').addEventListener('click', loadApp);
+$('retry-btn').addEventListener('click', loadApp);
+
+const tabTargets = { home:'home-page', menu:'menu-page', support:'support-page' };
+const menuPageTitles = {'tasks-page':'Задания','balance-page':'Вывод средств','advertiser-page':'Рекламодателям','history-page':'История операций','referral-section':'Реферальная программа','growth-section':'Бонусы','achievements-section':'Достижения','ranking-section':'Рейтинг','games-section':'Мини-игры'};
+function openMenuPage(pageId) {
+  if (!menuPageTitles[pageId]) return;
+  const anchor = pageId === 'achievements-section' || pageId === 'referral-section' ? pageId : null;
+  if (pageId === 'achievements-section') pageId = 'growth-section';
+  if (pageId === 'referral-section') pageId = 'balance-page';
+  $('menu-index').classList.add('hidden');
+  document.querySelector('.menu-intro')?.classList.add('hidden');
+  document.querySelectorAll('.menu-subpage').forEach(page => page.classList.toggle('hidden', page.id !== pageId));
+  $('menu-subpage-toolbar').classList.remove('hidden');
+  $('menu-subpage-title').textContent = menuPageTitles[pageId];
+  $('menu-subpage-toolbar').classList.toggle('vilo-primary-page', ['tasks-page','growth-section','balance-page','ranking-section'].includes(pageId));
+  updateNav(({ 'tasks-page':'tasks', 'growth-section':'bonuses', 'ranking-section':'bonuses', 'balance-page':'wallet', 'history-page':'wallet' })[pageId] || 'menu');
+  history.replaceState(null, '', '#menu-' + (anchor || pageId));
+  window.scrollTo({ top:0, behavior:'instant' });
+  if (anchor) requestAnimationFrame(() => $(anchor).scrollIntoView({block:'start',behavior:'instant'}));
+}
+function showMenuIndex(updateHash = true) {
+  document.querySelectorAll('.menu-subpage').forEach(page => page.classList.add('hidden'));
+  $('menu-index').classList.remove('hidden');
+  document.querySelector('.menu-intro')?.classList.remove('hidden');
+  $('menu-subpage-toolbar').classList.add('hidden');
+  if (updateHash) updateNav('menu');
+  if (updateHash) history.replaceState(null, '', '#menu');
+  window.scrollTo({ top:0, behavior:'instant' });
+}
+document.querySelectorAll('[data-open-menu]').forEach(button => button.addEventListener('click', () => openMenuPage(button.dataset.openMenu)));
+$('menu-back').addEventListener('click', () => showMenuIndex());
+function updateNav(active) {
+  document.querySelectorAll('.nav-item').forEach(link => {
+    const selected = link.dataset.tab === active;
+    link.classList.toggle('active', selected);
+    if (selected) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
+  });
+}
+function activateTab(name, updateHash = true) {
+  const tab = tabTargets[name] ? name : 'home';
+  Object.entries(tabTargets).forEach(([key, id]) => $(id).classList.toggle('hidden', key !== tab));
+  updateNav(tab === 'support' ? 'menu' : tab);
+  if (tab === 'menu') showMenuIndex(false);
+  if (updateHash) history.replaceState(null, '', {home:'#home',menu:'#menu',support:'#support'}[tab]);
+  window.scrollTo({ top:0, behavior:'instant' });
+}
+function tabFromHash() {
+  const hash = location.hash;
+  if (['#support','#support-section','#support-page'].includes(hash)) return 'support';
+  if (hash === '#menu' || hash.startsWith('#menu-') || [
+    '#tasks-section','#tasks-page','#withdraw-section','#balance-page','#balance-section',
+    '#history-section','#history-page','#advertiser-section','#advertiser-page',
+    '#referral-section','#growth-section','#games-section','#achievements-section','#ranking-section'
+  ].includes(hash)) return 'menu';
+  return 'home';
+}
+function routeFromHash() {
+  const hash = location.hash;
+  const menuRoutes = {
+    '#tasks-section':'tasks-page', '#tasks-page':'tasks-page', '#menu-tasks-page':'tasks-page',
+    '#withdraw-section':'balance-page', '#balance-page':'balance-page', '#balance-section':'balance-page', '#menu-balance-page':'balance-page',
+    '#advertiser-section':'advertiser-page', '#advertiser-page':'advertiser-page', '#menu-advertiser-page':'advertiser-page',
+    '#history-section':'history-page', '#history-page':'history-page', '#menu-history-page':'history-page',
+    '#referral-section':'referral-section', '#menu-referral-section':'referral-section',
+    '#growth-section':'growth-section', '#menu-growth-section':'growth-section', '#achievements-section':'achievements-section','#menu-achievements-section':'achievements-section','#ranking-section':'ranking-section','#menu-ranking-section':'ranking-section',
+    '#games-section':'games-section', '#menu-games-section':'games-section'
+  };
+  if (menuRoutes[hash]) {
+    activateTab('menu', false);
+    openMenuPage(menuRoutes[hash]);
+    if (hash === '#withdraw-section') toggleWithdrawal(true);
+    return;
+  }
+  activateTab(tabFromHash(), false);
+}
+document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('click', event => {
+  event.preventDefault();
+  const hash = link.getAttribute('href');
+  history.replaceState(null, '', hash); routeFromHash();
+}));
+$('spin-game').addEventListener('click', async () => {
+  const button = $('spin-game');
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const art = $('game-wheel-art');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && art.animate) {
+      await art.animate([{transform:'rotate(0deg)'},{transform:'rotate(720deg)'}],{duration:850,easing:'cubic-bezier(.15,.65,.2,1)'}).finished.catch(()=>{});
+    }
+    if ($('growth-section').classList.contains('hidden') || $('menu-page').classList.contains('hidden')) return;
+    const games = ['quiz','guess','memory'];
+    const selected = games[Math.floor(Math.random()*games.length)];
+    history.replaceState(null,'','#games-section');
+    routeFromHash();
+    document.querySelector('#games-section [data-game-start="'+selected+'"]')?.click();
+  } finally { button.disabled = false; }
+});
+document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); activateTab('home'); });
+window.addEventListener('hashchange', routeFromHash);
+document.addEventListener('visibilitychange',()=>document.body.classList.toggle('motion-paused',document.hidden));
+routeFromHash();
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#080b19'); tg.setBackgroundColor?.('#080b19'); }
+loadApp();
+
+$('support-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form=event.currentTarget, button=form.querySelector('[type="submit"]');
+  button.disabled=true;
+  try {
+    const result=await api('/api/support',{method:'POST',body:JSON.stringify({subject:$('support-subject').value.trim(),message:$('support-message').value.trim()})});
+    showToast(result.message || 'Обращение отправлено.'); form.reset(); state.support=await api('/api/support'); renderSupport();
+  } catch(error) { showToast(error.message); }
+  finally { button.disabled=false; }
+});
++money(fee)+' · всего: 
+}
+$('campaign-reward').addEventListener('input', updateCampaignTotal);
+$('campaign-quantity').addEventListener('input', updateCampaignTotal);
+
+function renderLedger(items) {
+  const localDate = value => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(value);
+  const today = localDate(new Date());
+  const total = items.reduce((sum,item)=>{const t=new Date(item.createdAt);const amount=Number(item.amount);return Number.isFinite(t.getTime())&&localDate(t)===today&&Number.isFinite(amount)&&amount>0?sum+amount:sum;},0);
+  $('today-earned').textContent='Поступления сегодня: +$'+money(total);
+  $('ledger-list').innerHTML = items.length ? items.map(item =>
+    '<div class="history-row"><div class="history-main"><strong>' + escapeHtml(item.description) + '</strong><small>' +
+    escapeHtml(new Date(item.createdAt).toLocaleString('ru-RU')) + '</small></div><span class="history-amount ' +
+    (Number(item.amount) >= 0 ? 'positive' : 'negative') + '">' + (Number(item.amount) > 0 ? '+' : '') +
+    '$' + money(item.amount) + '</span></div>').join('') : '<p class="empty">Пока операций нет</p>';
+}
+function renderWithdrawals(items) {
+  const labels = { pending:'На проверке', approved:'Одобрена · ожидает выплаты', paid:'Выплачена', rejected:'Отклонена' };
+  $('withdrawals-list').innerHTML = items.length ? items.map(item =>
+    '<div class="history-row"><div class="history-main"><strong>$' + money(item.amount) + ' · комиссия $' + money(item.fee) + ' · к выплате $' + money(item.netAmount ?? item.amount) + ' · ' + escapeHtml(item.method) +
+    '</strong><small>' + escapeHtml(new Date(item.createdAt).toLocaleString('ru-RU')) +
+    (item.note ? ' · ' + escapeHtml(item.note) : '') + '</small></div><span class="task-status ' +
+    escapeHtml(item.status) + '">' + (labels[item.status] || 'Неизвестный статус') + '</span></div>').join('')
+    : '<p class="empty">Заявок пока нет</p>';
+}
+
+async function loadApp() {
+  $('loading').classList.remove('hidden');
+  setVisible('error-state', false); setVisible('browser-notice', false);
+  setVisible('app-content', false); setVisible('bottom-nav', false);
+  try {
+    const response = await fetch('/api/health');
+    if (!response.ok) throw new Error('Сервис временно недоступен. Попробуй ещё раз чуть позже.');
+    const health = await response.json();
+    state.demo = Boolean(health.demoMode);
+    if (!state.demo && health.telegramBotEnabled === false) {
+      throw new Error('Вход через Telegram временно недоступен. Попробуй ещё раз позже.');
+    }
+    if (!tg?.initData && !state.demo) {
+      setVisible('loading', false); setVisible('browser-notice', true); return;
+    }
+    const referralCodeFromUrl = new URLSearchParams(window.location.search).get('ref');
+    if (referralCodeFromUrl) {
+      try { await api('/api/referrals/claim', { method:'POST', body:JSON.stringify({ code:referralCodeFromUrl }) }); }
+      catch (claimError) { console.warn('Referral attribution was not applied:', claimError.message); }
+      const cleanUrl = new URL(window.location.href); cleanUrl.searchParams.delete('ref'); window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.hash);
+    }
+    const [me, tasks, ledger, withdrawals, advertiser, support, referrals, growth, leaderboard, advertiserAnalytics] = await Promise.all([
+      api('/api/me'), api('/api/tasks'), api('/api/ledger'), api('/api/withdrawals'), api('/api/advertiser'), api('/api/support'), api('/api/referrals'),
+      api('/api/growth'), api('/api/leaderboard'), api('/api/advertiser/analytics')
+    ]);
+    state.referrals = referrals; state.growth = growth; state.leaderboard = leaderboard; state.advertiserAnalytics = advertiserAnalytics;
+    $('referral-link').value = referrals.link || 'Ссылка пока недоступна. Открой приложение ещё раз.';
+    $('referral-count').textContent = referrals.invited;
+    $('referral-earned').textContent = '$' + money(referrals.earned);
+    state.user = me; animateBalance(me.balance); $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
+    $('user-name').textContent = me.firstName || me.username || 'Пользователь';
+    $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
+    $('completed-count').textContent = me.completed;
+    $('pending-count').textContent = withdrawals.filter(w => w.status === 'pending').length + tasks.filter(t => t.user_status === 'pending').length;
+    renderDashboard(); renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport(); renderGrowth(); renderAdvertiserAnalytics();
+    setVisible('loading', false); setVisible('app-content', true); setVisible('bottom-nav', true);
+  } catch (error) {
+    setVisible('loading', false); setVisible('error-state', true); $('error-message').textContent = error.message;
+  }
+}
+
+function openProof(taskId) {
+  // PostgreSQL returns BIGINT as text. Keep the full ID even beyond Number.MAX_SAFE_INTEGER.
+  const task = state.tasks.find(t => String(t.id) === taskId);
+  if (!task) return;
+  state.selectedTask = task;
+  $('proof-title').textContent = task.title;
+  $('proof-description').textContent = task.description;
+  const proofLabel = document.querySelector('label[for="proof-text"]');
+  proofLabel.textContent = task.task_type === 'comment' ? 'Твой комментарий' : 'Что ты сделал?';
+  $('proof-text').placeholder = task.task_type === 'comment' ? 'Напиши комментарий, который оставил под публикацией…' : 'Опиши выполнение задания или добавь ссылку на подтверждение';
+  $('proof-text').value = '';
+  $('proof-error').textContent = '';
+  $('proof-dialog').showModal();
+}
+
+$('proof-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!state.selectedTask) return;
+  const proof = $('proof-text').value.trim();
+  const errorMessage = $('proof-error');
+  errorMessage.textContent = '';
+  if (proof.length < 4) {
+    errorMessage.textContent = 'Добавь подтверждение выполнения (минимум 4 символа).';
+    return;
+  }
+  const button = $('proof-form').querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    await api('/api/tasks/' + state.selectedTask.id + '/submit', { method:'POST', body:JSON.stringify({ proof }) });
+    $('proof-dialog').close(); showToast('Подтверждение отправлено на проверку.'); await loadApp();
+  } catch (error) { errorMessage.textContent = error.message; }
+  finally { button.disabled = false; }
+});
+$('close-dialog').addEventListener('click', () => $('proof-dialog').close());
+
+$('withdraw-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  const payload = { amount:Number($('withdraw-amount').value), method:$('withdraw-method').value, details:$('withdraw-details').value.trim() };
+  if (!Number.isFinite(payload.amount) || payload.amount < 5) return showToast('Минимальная сумма вывода — $5.00.'); const feePreview=Math.round(payload.amount*0.10*100)/100; const netPreview=Math.round((payload.amount-feePreview)*100)/100; if(!confirm('Вывод $'+money(payload.amount)+' | комиссия NEON EARN 10%: $'+money(feePreview)+' | к выплате: $'+money(netPreview)+'. Продолжить?')) return;
+  button.disabled = true;
+  try {
+    const result = await api('/api/withdrawals', { method:'POST', body:JSON.stringify(payload) });
+    showToast(result.message || 'Заявка отправлена.'); form.reset(); await loadApp();
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
+});
+
+function toggleWithdrawal(open){const form=$('withdraw-form');form.classList.toggle('hidden',!open);$('open-withdraw').setAttribute('aria-expanded',String(open));if(open)requestAnimationFrame(()=>form.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));}
+$('open-withdraw').addEventListener('click',()=>toggleWithdrawal($('withdraw-form').classList.contains('hidden')));
+function syncPaymentMethods() {
+  document.querySelectorAll('[data-method]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.method===$('withdraw-method').value)));
+}
+document.querySelectorAll('[data-method]').forEach(button=>button.addEventListener('click',()=>{
+  $('withdraw-method').value=button.dataset.method;syncPaymentMethods();
+}));
+$('withdraw-method').addEventListener('change',syncPaymentMethods);
+$('withdraw-form').addEventListener('reset',()=>queueMicrotask(syncPaymentMethods));
+document.querySelectorAll('[data-amount]').forEach(button=>button.addEventListener('click',()=>{
+  $('withdraw-amount').value=button.dataset.amount;
+  $('withdraw-amount').dispatchEvent(new Event('input',{bubbles:true}));
+}));
+syncPaymentMethods();
+$('copy-referral-link').addEventListener('click', async () => {
+  const link = state.referrals?.link || '';
+  if (!link) return showToast('Реферальная ссылка пока недоступна.');
+  try { await navigator.clipboard.writeText(link); showToast('Реферальная ссылка скопирована.'); }
+  catch { $('referral-link').focus(); $('referral-link').select(); showToast('Выдели ссылку и скопируй её вручную.'); }
+});
+
+$('share-referral').addEventListener('click', async () => {
+  const link = safeHttpUrl(state.referrals?.link);
+  if (!link) return showToast('Реферальная ссылка пока недоступна.');
+  const shareUrl = 'https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Присоединяйся к EARNVILO!');
+  try {
+    if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl);
+    else if (navigator.share) await navigator.share({title:'EARNVILO',url:link});
+    else window.open(shareUrl,'_blank','noopener,noreferrer');
+  } catch (error) {
+    if(error?.name!=='AbortError') showToast('Не удалось поделиться. Можно скопировать ссылку.');
+  }
+});
+$('copy-advertiser-wallet').addEventListener('click', async () => {
+  const address = $('advertiser-wallet').value;
+  if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address)) return showToast('Адрес кошелька пока недоступен.');
+  try { await navigator.clipboard.writeText(address); showToast('Адрес кошелька скопирован.'); }
+  catch { $('advertiser-wallet').focus(); $('advertiser-wallet').select(); showToast('Выдели адрес и скопируй его вручную.'); }
+});
+$('topup-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"],button:not([type])');
+  const txId = $('topup-txid').value.trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(txId)) return showToast('TXID должен содержать 64 шестнадцатеричных символа.');
+  button.disabled = true;
+  try {
+    const result = await api('/api/advertiser/topups', { method:'POST', body:JSON.stringify({
+      amount:Number($('topup-amount').value), txId
+    }) });
+    showToast(result.message || 'TXID отправлен на проверку.'); form.reset(); await loadApp();
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
+});
+
+$('campaign-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    const result = await api('/api/advertiser/campaigns', { method:'POST', body:JSON.stringify({
+      title:$('campaign-title').value, taskType:$('campaign-type').value,
+      description:$('campaign-description').value, url:$('campaign-url').value,
+      reward:Number($('campaign-reward').value), quantity:Number($('campaign-quantity').value)
+    }) });
+    showToast(result.message || 'Кампания отправлена на модерацию.'); form.reset(); updateCampaignTotal(); await loadApp();
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
+});
+
+$('daily-claim').addEventListener('click', async () => {
+  const button = $('daily-claim'); button.disabled = true;
+  try {
+    const result = await api('/api/daily-bonus', { method:'POST', body:JSON.stringify({}) });
+    showToast(result.message || 'Ежедневный опыт начислен.');
+    try { tg?.HapticFeedback?.notificationOccurred('success'); } catch {}
+    await loadApp();
+    const flare = $('reward-flare');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && state.growth?.daily?.claimedToday) {
+      flare.classList.remove('is-celebrating');
+      void flare.offsetWidth;
+      flare.classList.add('is-celebrating');
+    }
+  } catch (error) { showToast(error.message); button.disabled = false; }
+});
+
+
+// Mini-games are isolated in /games.js so they keep working independently of the main app script.
+
+$('refresh-btn').addEventListener('click', loadApp);
+$('retry-btn').addEventListener('click', loadApp);
+
+const tabTargets = { home:'home-page', menu:'menu-page', support:'support-page' };
+const menuPageTitles = {'tasks-page':'Задания','balance-page':'Вывод средств','advertiser-page':'Рекламодателям','history-page':'История операций','referral-section':'Реферальная программа','growth-section':'Бонусы','achievements-section':'Достижения','ranking-section':'Рейтинг','games-section':'Мини-игры'};
+function openMenuPage(pageId) {
+  if (!menuPageTitles[pageId]) return;
+  const anchor = pageId === 'achievements-section' || pageId === 'referral-section' ? pageId : null;
+  if (pageId === 'achievements-section') pageId = 'growth-section';
+  if (pageId === 'referral-section') pageId = 'balance-page';
+  $('menu-index').classList.add('hidden');
+  document.querySelector('.menu-intro')?.classList.add('hidden');
+  document.querySelectorAll('.menu-subpage').forEach(page => page.classList.toggle('hidden', page.id !== pageId));
+  $('menu-subpage-toolbar').classList.remove('hidden');
+  $('menu-subpage-title').textContent = menuPageTitles[pageId];
+  $('menu-subpage-toolbar').classList.toggle('vilo-primary-page', ['tasks-page','growth-section','balance-page','ranking-section'].includes(pageId));
+  updateNav(({ 'tasks-page':'tasks', 'growth-section':'bonuses', 'ranking-section':'bonuses', 'balance-page':'wallet', 'history-page':'wallet' })[pageId] || 'menu');
+  history.replaceState(null, '', '#menu-' + (anchor || pageId));
+  window.scrollTo({ top:0, behavior:'instant' });
+  if (anchor) requestAnimationFrame(() => $(anchor).scrollIntoView({block:'start',behavior:'instant'}));
+}
+function showMenuIndex(updateHash = true) {
+  document.querySelectorAll('.menu-subpage').forEach(page => page.classList.add('hidden'));
+  $('menu-index').classList.remove('hidden');
+  document.querySelector('.menu-intro')?.classList.remove('hidden');
+  $('menu-subpage-toolbar').classList.add('hidden');
+  if (updateHash) updateNav('menu');
+  if (updateHash) history.replaceState(null, '', '#menu');
+  window.scrollTo({ top:0, behavior:'instant' });
+}
+document.querySelectorAll('[data-open-menu]').forEach(button => button.addEventListener('click', () => openMenuPage(button.dataset.openMenu)));
+$('menu-back').addEventListener('click', () => showMenuIndex());
+function updateNav(active) {
+  document.querySelectorAll('.nav-item').forEach(link => {
+    const selected = link.dataset.tab === active;
+    link.classList.toggle('active', selected);
+    if (selected) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
+  });
+}
+function activateTab(name, updateHash = true) {
+  const tab = tabTargets[name] ? name : 'home';
+  Object.entries(tabTargets).forEach(([key, id]) => $(id).classList.toggle('hidden', key !== tab));
+  updateNav(tab === 'support' ? 'menu' : tab);
+  if (tab === 'menu') showMenuIndex(false);
+  if (updateHash) history.replaceState(null, '', {home:'#home',menu:'#menu',support:'#support'}[tab]);
+  window.scrollTo({ top:0, behavior:'instant' });
+}
+function tabFromHash() {
+  const hash = location.hash;
+  if (['#support','#support-section','#support-page'].includes(hash)) return 'support';
+  if (hash === '#menu' || hash.startsWith('#menu-') || [
+    '#tasks-section','#tasks-page','#withdraw-section','#balance-page','#balance-section',
+    '#history-section','#history-page','#advertiser-section','#advertiser-page',
+    '#referral-section','#growth-section','#games-section','#achievements-section','#ranking-section'
+  ].includes(hash)) return 'menu';
+  return 'home';
+}
+function routeFromHash() {
+  const hash = location.hash;
+  const menuRoutes = {
+    '#tasks-section':'tasks-page', '#tasks-page':'tasks-page', '#menu-tasks-page':'tasks-page',
+    '#withdraw-section':'balance-page', '#balance-page':'balance-page', '#balance-section':'balance-page', '#menu-balance-page':'balance-page',
+    '#advertiser-section':'advertiser-page', '#advertiser-page':'advertiser-page', '#menu-advertiser-page':'advertiser-page',
+    '#history-section':'history-page', '#history-page':'history-page', '#menu-history-page':'history-page',
+    '#referral-section':'referral-section', '#menu-referral-section':'referral-section',
+    '#growth-section':'growth-section', '#menu-growth-section':'growth-section', '#achievements-section':'achievements-section','#menu-achievements-section':'achievements-section','#ranking-section':'ranking-section','#menu-ranking-section':'ranking-section',
+    '#games-section':'games-section', '#menu-games-section':'games-section'
+  };
+  if (menuRoutes[hash]) {
+    activateTab('menu', false);
+    openMenuPage(menuRoutes[hash]);
+    if (hash === '#withdraw-section') toggleWithdrawal(true);
+    return;
+  }
+  activateTab(tabFromHash(), false);
+}
+document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('click', event => {
+  event.preventDefault();
+  const hash = link.getAttribute('href');
+  history.replaceState(null, '', hash); routeFromHash();
+}));
+$('spin-game').addEventListener('click', async () => {
+  const button = $('spin-game');
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const art = $('game-wheel-art');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && art.animate) {
+      await art.animate([{transform:'rotate(0deg)'},{transform:'rotate(720deg)'}],{duration:850,easing:'cubic-bezier(.15,.65,.2,1)'}).finished.catch(()=>{});
+    }
+    if ($('growth-section').classList.contains('hidden') || $('menu-page').classList.contains('hidden')) return;
+    const games = ['quiz','guess','memory'];
+    const selected = games[Math.floor(Math.random()*games.length)];
+    history.replaceState(null,'','#games-section');
+    routeFromHash();
+    document.querySelector('#games-section [data-game-start="'+selected+'"]')?.click();
+  } finally { button.disabled = false; }
+});
+document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); activateTab('home'); });
+window.addEventListener('hashchange', routeFromHash);
+document.addEventListener('visibilitychange',()=>document.body.classList.toggle('motion-paused',document.hidden));
+routeFromHash();
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#080b19'); tg.setBackgroundColor?.('#080b19'); }
+loadApp();
+
+$('support-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form=event.currentTarget, button=form.querySelector('[type="submit"]');
+  button.disabled=true;
+  try {
+    const result=await api('/api/support',{method:'POST',body:JSON.stringify({subject:$('support-subject').value.trim(),message:$('support-message').value.trim()})});
+    showToast(result.message || 'Обращение отправлено.'); form.reset(); state.support=await api('/api/support'); renderSupport();
+  } catch(error) { showToast(error.message); }
+  finally { button.disabled=false; }
+});
++money(budget+fee); const available=Number(state.advertiser?.balance)||0; const missing=Math.max(0,Math.round((budget+fee-available)*100)/100); $('campaign-affordability').textContent=missing>0?'Недостаточно рекламного баланса. Не хватает 
+}
+$('campaign-reward').addEventListener('input', updateCampaignTotal);
+$('campaign-quantity').addEventListener('input', updateCampaignTotal);
+
+function renderLedger(items) {
+  const localDate = value => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(value);
+  const today = localDate(new Date());
+  const total = items.reduce((sum,item)=>{const t=new Date(item.createdAt);const amount=Number(item.amount);return Number.isFinite(t.getTime())&&localDate(t)===today&&Number.isFinite(amount)&&amount>0?sum+amount:sum;},0);
+  $('today-earned').textContent='Поступления сегодня: +$'+money(total);
+  $('ledger-list').innerHTML = items.length ? items.map(item =>
+    '<div class="history-row"><div class="history-main"><strong>' + escapeHtml(item.description) + '</strong><small>' +
+    escapeHtml(new Date(item.createdAt).toLocaleString('ru-RU')) + '</small></div><span class="history-amount ' +
+    (Number(item.amount) >= 0 ? 'positive' : 'negative') + '">' + (Number(item.amount) > 0 ? '+' : '') +
+    '$' + money(item.amount) + '</span></div>').join('') : '<p class="empty">Пока операций нет</p>';
+}
+function renderWithdrawals(items) {
+  const labels = { pending:'На проверке', approved:'Одобрена · ожидает выплаты', paid:'Выплачена', rejected:'Отклонена' };
+  $('withdrawals-list').innerHTML = items.length ? items.map(item =>
+    '<div class="history-row"><div class="history-main"><strong>$' + money(item.amount) + ' · комиссия $' + money(item.fee) + ' · к выплате $' + money(item.netAmount ?? item.amount) + ' · ' + escapeHtml(item.method) +
+    '</strong><small>' + escapeHtml(new Date(item.createdAt).toLocaleString('ru-RU')) +
+    (item.note ? ' · ' + escapeHtml(item.note) : '') + '</small></div><span class="task-status ' +
+    escapeHtml(item.status) + '">' + (labels[item.status] || 'Неизвестный статус') + '</span></div>').join('')
+    : '<p class="empty">Заявок пока нет</p>';
+}
+
+async function loadApp() {
+  $('loading').classList.remove('hidden');
+  setVisible('error-state', false); setVisible('browser-notice', false);
+  setVisible('app-content', false); setVisible('bottom-nav', false);
+  try {
+    const response = await fetch('/api/health');
+    if (!response.ok) throw new Error('Сервис временно недоступен. Попробуй ещё раз чуть позже.');
+    const health = await response.json();
+    state.demo = Boolean(health.demoMode);
+    if (!state.demo && health.telegramBotEnabled === false) {
+      throw new Error('Вход через Telegram временно недоступен. Попробуй ещё раз позже.');
+    }
+    if (!tg?.initData && !state.demo) {
+      setVisible('loading', false); setVisible('browser-notice', true); return;
+    }
+    const referralCodeFromUrl = new URLSearchParams(window.location.search).get('ref');
+    if (referralCodeFromUrl) {
+      try { await api('/api/referrals/claim', { method:'POST', body:JSON.stringify({ code:referralCodeFromUrl }) }); }
+      catch (claimError) { console.warn('Referral attribution was not applied:', claimError.message); }
+      const cleanUrl = new URL(window.location.href); cleanUrl.searchParams.delete('ref'); window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.hash);
+    }
+    const [me, tasks, ledger, withdrawals, advertiser, support, referrals, growth, leaderboard, advertiserAnalytics] = await Promise.all([
+      api('/api/me'), api('/api/tasks'), api('/api/ledger'), api('/api/withdrawals'), api('/api/advertiser'), api('/api/support'), api('/api/referrals'),
+      api('/api/growth'), api('/api/leaderboard'), api('/api/advertiser/analytics')
+    ]);
+    state.referrals = referrals; state.growth = growth; state.leaderboard = leaderboard; state.advertiserAnalytics = advertiserAnalytics;
+    $('referral-link').value = referrals.link || 'Ссылка пока недоступна. Открой приложение ещё раз.';
+    $('referral-count').textContent = referrals.invited;
+    $('referral-earned').textContent = '$' + money(referrals.earned);
+    state.user = me; animateBalance(me.balance); $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
+    $('user-name').textContent = me.firstName || me.username || 'Пользователь';
+    $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
+    $('completed-count').textContent = me.completed;
+    $('pending-count').textContent = withdrawals.filter(w => w.status === 'pending').length + tasks.filter(t => t.user_status === 'pending').length;
+    renderDashboard(); renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport(); renderGrowth(); renderAdvertiserAnalytics();
+    setVisible('loading', false); setVisible('app-content', true); setVisible('bottom-nav', true);
+  } catch (error) {
+    setVisible('loading', false); setVisible('error-state', true); $('error-message').textContent = error.message;
+  }
+}
+
+function openProof(taskId) {
+  // PostgreSQL returns BIGINT as text. Keep the full ID even beyond Number.MAX_SAFE_INTEGER.
+  const task = state.tasks.find(t => String(t.id) === taskId);
+  if (!task) return;
+  state.selectedTask = task;
+  $('proof-title').textContent = task.title;
+  $('proof-description').textContent = task.description;
+  const proofLabel = document.querySelector('label[for="proof-text"]');
+  proofLabel.textContent = task.task_type === 'comment' ? 'Твой комментарий' : 'Что ты сделал?';
+  $('proof-text').placeholder = task.task_type === 'comment' ? 'Напиши комментарий, который оставил под публикацией…' : 'Опиши выполнение задания или добавь ссылку на подтверждение';
+  $('proof-text').value = '';
+  $('proof-error').textContent = '';
+  $('proof-dialog').showModal();
+}
+
+$('proof-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!state.selectedTask) return;
+  const proof = $('proof-text').value.trim();
+  const errorMessage = $('proof-error');
+  errorMessage.textContent = '';
+  if (proof.length < 4) {
+    errorMessage.textContent = 'Добавь подтверждение выполнения (минимум 4 символа).';
+    return;
+  }
+  const button = $('proof-form').querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    await api('/api/tasks/' + state.selectedTask.id + '/submit', { method:'POST', body:JSON.stringify({ proof }) });
+    $('proof-dialog').close(); showToast('Подтверждение отправлено на проверку.'); await loadApp();
+  } catch (error) { errorMessage.textContent = error.message; }
+  finally { button.disabled = false; }
+});
+$('close-dialog').addEventListener('click', () => $('proof-dialog').close());
+
+$('withdraw-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  const payload = { amount:Number($('withdraw-amount').value), method:$('withdraw-method').value, details:$('withdraw-details').value.trim() };
+  if (!Number.isFinite(payload.amount) || payload.amount < 5) return showToast('Минимальная сумма вывода — $5.00.'); const feePreview=Math.round(payload.amount*0.10*100)/100; const netPreview=Math.round((payload.amount-feePreview)*100)/100; if(!confirm('Вывод $'+money(payload.amount)+' | комиссия NEON EARN 10%: $'+money(feePreview)+' | к выплате: $'+money(netPreview)+'. Продолжить?')) return;
+  button.disabled = true;
+  try {
+    const result = await api('/api/withdrawals', { method:'POST', body:JSON.stringify(payload) });
+    showToast(result.message || 'Заявка отправлена.'); form.reset(); await loadApp();
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
+});
+
+function toggleWithdrawal(open){const form=$('withdraw-form');form.classList.toggle('hidden',!open);$('open-withdraw').setAttribute('aria-expanded',String(open));if(open)requestAnimationFrame(()=>form.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));}
+$('open-withdraw').addEventListener('click',()=>toggleWithdrawal($('withdraw-form').classList.contains('hidden')));
+function syncPaymentMethods() {
+  document.querySelectorAll('[data-method]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.method===$('withdraw-method').value)));
+}
+document.querySelectorAll('[data-method]').forEach(button=>button.addEventListener('click',()=>{
+  $('withdraw-method').value=button.dataset.method;syncPaymentMethods();
+}));
+$('withdraw-method').addEventListener('change',syncPaymentMethods);
+$('withdraw-form').addEventListener('reset',()=>queueMicrotask(syncPaymentMethods));
+document.querySelectorAll('[data-amount]').forEach(button=>button.addEventListener('click',()=>{
+  $('withdraw-amount').value=button.dataset.amount;
+  $('withdraw-amount').dispatchEvent(new Event('input',{bubbles:true}));
+}));
+syncPaymentMethods();
+$('copy-referral-link').addEventListener('click', async () => {
+  const link = state.referrals?.link || '';
+  if (!link) return showToast('Реферальная ссылка пока недоступна.');
+  try { await navigator.clipboard.writeText(link); showToast('Реферальная ссылка скопирована.'); }
+  catch { $('referral-link').focus(); $('referral-link').select(); showToast('Выдели ссылку и скопируй её вручную.'); }
+});
+
+$('share-referral').addEventListener('click', async () => {
+  const link = safeHttpUrl(state.referrals?.link);
+  if (!link) return showToast('Реферальная ссылка пока недоступна.');
+  const shareUrl = 'https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Присоединяйся к EARNVILO!');
+  try {
+    if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl);
+    else if (navigator.share) await navigator.share({title:'EARNVILO',url:link});
+    else window.open(shareUrl,'_blank','noopener,noreferrer');
+  } catch (error) {
+    if(error?.name!=='AbortError') showToast('Не удалось поделиться. Можно скопировать ссылку.');
+  }
+});
+$('copy-advertiser-wallet').addEventListener('click', async () => {
+  const address = $('advertiser-wallet').value;
+  if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address)) return showToast('Адрес кошелька пока недоступен.');
+  try { await navigator.clipboard.writeText(address); showToast('Адрес кошелька скопирован.'); }
+  catch { $('advertiser-wallet').focus(); $('advertiser-wallet').select(); showToast('Выдели адрес и скопируй его вручную.'); }
+});
+$('topup-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"],button:not([type])');
+  const txId = $('topup-txid').value.trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(txId)) return showToast('TXID должен содержать 64 шестнадцатеричных символа.');
+  button.disabled = true;
+  try {
+    const result = await api('/api/advertiser/topups', { method:'POST', body:JSON.stringify({
+      amount:Number($('topup-amount').value), txId
+    }) });
+    showToast(result.message || 'TXID отправлен на проверку.'); form.reset(); await loadApp();
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
+});
+
+$('campaign-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    const result = await api('/api/advertiser/campaigns', { method:'POST', body:JSON.stringify({
+      title:$('campaign-title').value, taskType:$('campaign-type').value,
+      description:$('campaign-description').value, url:$('campaign-url').value,
+      reward:Number($('campaign-reward').value), quantity:Number($('campaign-quantity').value)
+    }) });
+    showToast(result.message || 'Кампания отправлена на модерацию.'); form.reset(); updateCampaignTotal(); await loadApp();
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
+});
+
+$('daily-claim').addEventListener('click', async () => {
+  const button = $('daily-claim'); button.disabled = true;
+  try {
+    const result = await api('/api/daily-bonus', { method:'POST', body:JSON.stringify({}) });
+    showToast(result.message || 'Ежедневный опыт начислен.');
+    try { tg?.HapticFeedback?.notificationOccurred('success'); } catch {}
+    await loadApp();
+    const flare = $('reward-flare');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && state.growth?.daily?.claimedToday) {
+      flare.classList.remove('is-celebrating');
+      void flare.offsetWidth;
+      flare.classList.add('is-celebrating');
+    }
+  } catch (error) { showToast(error.message); button.disabled = false; }
+});
+
+
+// Mini-games are isolated in /games.js so they keep working independently of the main app script.
+
+$('refresh-btn').addEventListener('click', loadApp);
+$('retry-btn').addEventListener('click', loadApp);
+
+const tabTargets = { home:'home-page', menu:'menu-page', support:'support-page' };
+const menuPageTitles = {'tasks-page':'Задания','balance-page':'Вывод средств','advertiser-page':'Рекламодателям','history-page':'История операций','referral-section':'Реферальная программа','growth-section':'Бонусы','achievements-section':'Достижения','ranking-section':'Рейтинг','games-section':'Мини-игры'};
+function openMenuPage(pageId) {
+  if (!menuPageTitles[pageId]) return;
+  const anchor = pageId === 'achievements-section' || pageId === 'referral-section' ? pageId : null;
+  if (pageId === 'achievements-section') pageId = 'growth-section';
+  if (pageId === 'referral-section') pageId = 'balance-page';
+  $('menu-index').classList.add('hidden');
+  document.querySelector('.menu-intro')?.classList.add('hidden');
+  document.querySelectorAll('.menu-subpage').forEach(page => page.classList.toggle('hidden', page.id !== pageId));
+  $('menu-subpage-toolbar').classList.remove('hidden');
+  $('menu-subpage-title').textContent = menuPageTitles[pageId];
+  $('menu-subpage-toolbar').classList.toggle('vilo-primary-page', ['tasks-page','growth-section','balance-page','ranking-section'].includes(pageId));
+  updateNav(({ 'tasks-page':'tasks', 'growth-section':'bonuses', 'ranking-section':'bonuses', 'balance-page':'wallet', 'history-page':'wallet' })[pageId] || 'menu');
+  history.replaceState(null, '', '#menu-' + (anchor || pageId));
+  window.scrollTo({ top:0, behavior:'instant' });
+  if (anchor) requestAnimationFrame(() => $(anchor).scrollIntoView({block:'start',behavior:'instant'}));
+}
+function showMenuIndex(updateHash = true) {
+  document.querySelectorAll('.menu-subpage').forEach(page => page.classList.add('hidden'));
+  $('menu-index').classList.remove('hidden');
+  document.querySelector('.menu-intro')?.classList.remove('hidden');
+  $('menu-subpage-toolbar').classList.add('hidden');
+  if (updateHash) updateNav('menu');
+  if (updateHash) history.replaceState(null, '', '#menu');
+  window.scrollTo({ top:0, behavior:'instant' });
+}
+document.querySelectorAll('[data-open-menu]').forEach(button => button.addEventListener('click', () => openMenuPage(button.dataset.openMenu)));
+$('menu-back').addEventListener('click', () => showMenuIndex());
+function updateNav(active) {
+  document.querySelectorAll('.nav-item').forEach(link => {
+    const selected = link.dataset.tab === active;
+    link.classList.toggle('active', selected);
+    if (selected) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
+  });
+}
+function activateTab(name, updateHash = true) {
+  const tab = tabTargets[name] ? name : 'home';
+  Object.entries(tabTargets).forEach(([key, id]) => $(id).classList.toggle('hidden', key !== tab));
+  updateNav(tab === 'support' ? 'menu' : tab);
+  if (tab === 'menu') showMenuIndex(false);
+  if (updateHash) history.replaceState(null, '', {home:'#home',menu:'#menu',support:'#support'}[tab]);
+  window.scrollTo({ top:0, behavior:'instant' });
+}
+function tabFromHash() {
+  const hash = location.hash;
+  if (['#support','#support-section','#support-page'].includes(hash)) return 'support';
+  if (hash === '#menu' || hash.startsWith('#menu-') || [
+    '#tasks-section','#tasks-page','#withdraw-section','#balance-page','#balance-section',
+    '#history-section','#history-page','#advertiser-section','#advertiser-page',
+    '#referral-section','#growth-section','#games-section','#achievements-section','#ranking-section'
+  ].includes(hash)) return 'menu';
+  return 'home';
+}
+function routeFromHash() {
+  const hash = location.hash;
+  const menuRoutes = {
+    '#tasks-section':'tasks-page', '#tasks-page':'tasks-page', '#menu-tasks-page':'tasks-page',
+    '#withdraw-section':'balance-page', '#balance-page':'balance-page', '#balance-section':'balance-page', '#menu-balance-page':'balance-page',
+    '#advertiser-section':'advertiser-page', '#advertiser-page':'advertiser-page', '#menu-advertiser-page':'advertiser-page',
+    '#history-section':'history-page', '#history-page':'history-page', '#menu-history-page':'history-page',
+    '#referral-section':'referral-section', '#menu-referral-section':'referral-section',
+    '#growth-section':'growth-section', '#menu-growth-section':'growth-section', '#achievements-section':'achievements-section','#menu-achievements-section':'achievements-section','#ranking-section':'ranking-section','#menu-ranking-section':'ranking-section',
+    '#games-section':'games-section', '#menu-games-section':'games-section'
+  };
+  if (menuRoutes[hash]) {
+    activateTab('menu', false);
+    openMenuPage(menuRoutes[hash]);
+    if (hash === '#withdraw-section') toggleWithdrawal(true);
+    return;
+  }
+  activateTab(tabFromHash(), false);
+}
+document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('click', event => {
+  event.preventDefault();
+  const hash = link.getAttribute('href');
+  history.replaceState(null, '', hash); routeFromHash();
+}));
+$('spin-game').addEventListener('click', async () => {
+  const button = $('spin-game');
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const art = $('game-wheel-art');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && art.animate) {
+      await art.animate([{transform:'rotate(0deg)'},{transform:'rotate(720deg)'}],{duration:850,easing:'cubic-bezier(.15,.65,.2,1)'}).finished.catch(()=>{});
+    }
+    if ($('growth-section').classList.contains('hidden') || $('menu-page').classList.contains('hidden')) return;
+    const games = ['quiz','guess','memory'];
+    const selected = games[Math.floor(Math.random()*games.length)];
+    history.replaceState(null,'','#games-section');
+    routeFromHash();
+    document.querySelector('#games-section [data-game-start="'+selected+'"]')?.click();
+  } finally { button.disabled = false; }
+});
+document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); activateTab('home'); });
+window.addEventListener('hashchange', routeFromHash);
+document.addEventListener('visibilitychange',()=>document.body.classList.toggle('motion-paused',document.hidden));
+routeFromHash();
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#080b19'); tg.setBackgroundColor?.('#080b19'); }
+loadApp();
+
+$('support-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form=event.currentTarget, button=form.querySelector('[type="submit"]');
+  button.disabled=true;
+  try {
+    const result=await api('/api/support',{method:'POST',body:JSON.stringify({subject:$('support-subject').value.trim(),message:$('support-message').value.trim()})});
+    showToast(result.message || 'Обращение отправлено.'); form.reset(); state.support=await api('/api/support'); renderSupport();
+  } catch(error) { showToast(error.message); }
+  finally { button.disabled=false; }
+});
++money(missing):'Рекламного баланса достаточно для указанного бюджета.'; $('campaign-affordability').classList.toggle('insufficient',missing>0);
 }
 $('campaign-reward').addEventListener('input', updateCampaignTotal);
 $('campaign-quantity').addEventListener('input', updateCampaignTotal);
