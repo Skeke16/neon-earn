@@ -179,3 +179,26 @@ body{background:radial-gradient(ellipse at 90% 5%,#40205b55,transparent 36%),rad
 @keyframes vilo-enter{from{opacity:.7;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:350px){.balance-crystal{width:88px;height:88px}.home-progress{padding-right:62px!important}.rank-art{width:45px;height:45px}.brand{font-size:16px!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Corrections from the first real 375px Chrome captures. */
+#bottom-nav:not(.hidden){display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;grid-auto-flow:column!important;grid-template-rows:1fr!important;align-items:end!important;justify-items:stretch!important;gap:0!important;min-height:57px!important;height:57px!important;max-height:57px!important;padding:3px 3px 6px!important;overflow:visible!important}
+#bottom-nav .nav-item{width:auto!important;max-width:none!important;min-width:0!important;display:grid!important;justify-items:center!important;align-content:center!important;gap:3px!important;min-height:42px!important;padding:3px 0!important;margin:0!important;line-height:1.1!important}
+#bottom-nav .nav-item svg{width:21px!important;height:21px!important}
+#bottom-nav .nav-item.vilo-center{padding-top:23px!important}
+#bottom-nav .vilo-orb{top:-16px;width:42px;height:42px}
+#bottom-nav .vilo-orb .vilo-art{width:29px!important;height:29px!important}
+#bottom-nav .nav-item span:not(.vilo-orb){font-size:9px!important;letter-spacing:0!important}
+body{padding-bottom:calc(80px + env(safe-area-inset-bottom))!important}
+#menu-subpage-toolbar.vilo-primary-page{display:none!important}
+#menu-subpage-toolbar:not(.vilo-primary-page){margin-bottom:12px!important}
+#tasks-page,#growth-section,#balance-page{padding-top:8px!important}
+#home-page .hero{padding:15px!important;margin-bottom:12px!important}
+#home-page .home-progress{padding-top:11px!important;padding-bottom:10px!important}
+#home-page .home-progress-head{margin-bottom:5px}
+#home-page .vilo-quick{margin:10px 0 13px}
+#home-page .vilo-quick a{padding:6px 4px}
+#home-page .vilo-quick .vilo-art{height:40px;width:40px}
+#home-page .welcome-panel h1{font-size:20px!important}
+#home-page .home-recommendations .section-heading h2{font-size:18px!important}
+#home-page .home-recommendations .eyebrow{display:none!important}
+@media(prefers-reduced-motion:reduce){#bottom-nav *{transition:none!important}}
