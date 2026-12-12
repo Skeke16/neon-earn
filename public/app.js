@@ -126,18 +126,23 @@ function renderSupport() {
   ).join('') : '<p class="empty">Ты ещё не отправлял обращения.</p>';
 }
 function achievementArt(key) {
-  const art = {first_task:'check',tasks_10:'star',tasks_50:'bolt',referral_1:'team',referral_5:'team',streak_7:'flame'};
+  const art = {first_task:'check',tasks_10:'coins',tasks_50:'bolt',referral_1:'team',referral_5:'team',streak_7:'flame'};
   const id = Object.hasOwn(art,key) ? art[key] : 'star';
-  return '<svg class="achievement-emblem hq-art" viewBox="0 0 120 120" aria-hidden="true"><use href="/art/hq.svg#'+id+'"></use></svg>';
+  return '<svg class="achievement-emblem hq-art" viewBox="0 0 120 120" aria-hidden="true"><use href="/art/hq.svg?v=2#'+id+'"></use></svg>';
 }
+const previouslyUnlocked = new Set();
+let hasAchievementSnapshot = false;
 function renderAchievements() {
   const items = state.growth?.achievements || [];
   const selected = $('achievement-filters').querySelector('[aria-pressed="true"]')?.dataset.achievement || 'all';
   const count = items.filter(a=>a.unlocked).length;
+  const justUnlocked = new Set(items.filter(a=>a.unlocked&&hasAchievementSnapshot&&!previouslyUnlocked.has(a.key)).map(a=>a.key));
+  items.filter(a=>a.unlocked).forEach(a=>previouslyUnlocked.add(a.key));
+  hasAchievementSnapshot = true;
   $('achievement-count').textContent = count + ' / ' + items.length;
   const visible = items.filter(a=>selected==='all'||(selected==='unlocked'?a.unlocked:!a.unlocked));
   $('achievement-list').innerHTML = visible.length ? visible.map(a=>
-    '<article class="achievement-card '+(a.unlocked?'unlocked':'locked')+'">'+achievementArt(a.key)+'<h3>'+escapeHtml(a.title)+'</h3><p>'+escapeHtml(a.description)+'</p><span class="achievement-xp">+'+Number(a.xp||0)+' XP</span><span class="achievement-state">'+(a.unlocked?'Получено':'Не открыто')+'</span></article>'
+    '<article class="achievement-card '+(a.unlocked?'unlocked':'locked')+(justUnlocked.has(a.key)?' is-unlocking':'')+'">'+achievementArt(a.key)+'<h3>'+escapeHtml(a.title)+'</h3><p>'+escapeHtml(a.description)+'</p><span class="achievement-xp">+'+Number(a.xp||0)+' XP</span><span class="achievement-state">'+(a.unlocked?'Получено':'Не открыто')+'</span></article>'
   ).join('') : '<p class="panel empty">В этой категории пока нет достижений.</p>';
 }
 $('achievement-filters').addEventListener('click', event=>{
@@ -169,14 +174,14 @@ function renderGrowth() {
     const rank=Number(row.rank)||0;
     const name=String(row.name||'Участник');
     const medal=rank>=1&&rank<=3?' medal-'+rank:'';
-    return '<div class="vilo-leader-row"><span class="vilo-position'+medal+'">'+rank+'</span><span class="vilo-user-avatar" aria-hidden="true">'+escapeHtml(Array.from(name)[0]||'?')+'</span><div class="vilo-leader-name"><strong>'+escapeHtml(name)+'</strong><small>'+rankName(Number(row.level))+' · ур. '+Number(row.level||1)+'</small></div><strong class="vilo-leader-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</strong></div>';
+    return '<div class="vilo-leader-row"><span class="vilo-position'+medal+'">'+rank+'</span><span class="vilo-user-avatar" aria-hidden="true"><svg viewBox="0 0 120 120"><use href="/art/hq.svg?v=2#fox"></use></svg></span><div class="vilo-leader-name"><strong>'+escapeHtml(name)+'</strong><small>'+rankName(Number(row.level))+' · ур. '+Number(row.level||1)+'</small></div><strong class="vilo-leader-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</strong></div>';
   }).join('') : '<p class="empty">Пока нет участников рейтинга.</p>';
   // Only actual ranked users are displayed; never fabricate competitors.
   const podium = state.leaderboard.slice(0,3);
   $('leaderboard-podium').innerHTML=podium.map(row=>{
     const rank=Number(row.rank);
     const name=String(row.name||'Участник');
-    return '<article class="podium-person place-'+rank+'"><svg class="podium-crown" viewBox="0 0 48 26" aria-hidden="true"><path d="M5 4 15 13 24 2 33 13 43 4 38 23H10Z"/><circle cx="5" cy="4" r="2"/><circle cx="24" cy="2" r="2"/><circle cx="43" cy="4" r="2"/></svg><div class="podium-avatar"><span>'+escapeHtml(Array.from(name)[0]||'?')+'</span></div><strong class="podium-name">'+escapeHtml(name)+'</strong><span class="podium-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</span><div class="podium-base"><strong>'+rank+'</strong></div></article>';
+    return '<article class="podium-person place-'+rank+'"><svg class="podium-crown" viewBox="0 0 48 26" aria-hidden="true"><path d="M5 4 15 13 24 2 33 13 43 4 38 23H10Z"/><circle cx="5" cy="4" r="2"/><circle cx="24" cy="2" r="2"/><circle cx="43" cy="4" r="2"/></svg><div class="podium-avatar"><svg viewBox="0 0 120 120" aria-hidden="true"><use href="/art/hq.svg?v=2#fox"></use></svg></div><strong class="podium-name">'+escapeHtml(name)+'</strong><span class="podium-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</span><div class="podium-base"><strong>'+rank+'</strong></div></article>';
   }).join('');
   $('leaderboard-podium').classList.toggle('hidden', !podium.length);
   $('leaderboard-podium').dataset.count=String(podium.length);
@@ -335,7 +340,8 @@ $('withdraw-form').addEventListener('submit', async event => {
   finally { button.disabled = false; }
 });
 
-$('open-withdraw').addEventListener('click',()=>{const form=$('withdraw-form');form.classList.toggle('hidden');if(!form.classList.contains('hidden'))form.scrollIntoView({block:'start',behavior:'smooth'});});
+function toggleWithdrawal(open){const form=$('withdraw-form');form.classList.toggle('hidden',!open);$('open-withdraw').setAttribute('aria-expanded',String(open));if(open)requestAnimationFrame(()=>form.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));}
+$('open-withdraw').addEventListener('click',()=>toggleWithdrawal($('withdraw-form').classList.contains('hidden')));
 function syncPaymentMethods() {
   document.querySelectorAll('[data-method]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.method===$('withdraw-method').value)));
 }
@@ -496,7 +502,7 @@ function routeFromHash() {
   if (menuRoutes[hash]) {
     activateTab('menu', false);
     openMenuPage(menuRoutes[hash]);
-    if (hash === '#withdraw-section') { $('withdraw-form').classList.remove('hidden'); requestAnimationFrame(()=>$('withdraw-form').scrollIntoView({block:'start',behavior:'instant'})); }
+    if (hash === '#withdraw-section') toggleWithdrawal(true);
     return;
   }
   activateTab(tabFromHash(), false);
@@ -525,6 +531,7 @@ $('spin-game').addEventListener('click', async () => {
 });
 document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); activateTab('home'); });
 window.addEventListener('hashchange', routeFromHash);
+document.addEventListener('visibilitychange',()=>document.body.classList.toggle('motion-paused',document.hidden));
 routeFromHash();
 if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#080b19'); tg.setBackgroundColor?.('#080b19'); }
 loadApp();
