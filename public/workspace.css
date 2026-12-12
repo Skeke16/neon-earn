@@ -90,3 +90,10 @@
 #advertiser-page #ad-payment-instructions .task-actions input{min-width:0;font-size:12px!important}
 #advertiser-page #ad-payment-instructions .task-actions button{padding:7px!important;font-size:11px!important}
 @media(max-width:350px){#advertiser-page .workspace-tabs button{font-size:10px!important}}
+
+/* Profile contains only destinations not already covered by the main navigation and home actions. */
+#menu-index .menu-tile{min-height:54px!important;padding:10px 12px!important}
+#menu-index .menu-tile small{display:block!important;font-size:11px!important;line-height:1.3;color:#c3bfd9}
+#menu-index .menu-tile strong{font-size:14px!important}
+#admin-entry{margin-left:auto}
+#games-section .original-feature{margin-bottom:15px!important}

@@ -170,6 +170,10 @@ try {
   assert.equal(await user.locator('#vilo-week .is-done').count(),1);
   await capture('02b-xp-claimed');
   await user.waitForFunction(()=>Array.from(document.querySelectorAll('#growth-section img')).every(img=>img.complete&&img.naturalWidth>0));
+  await user.click('[data-tab="home"]');
+  await user.click('.vilo-quick a[href="#games-section"]');
+  await user.locator('#games-section').waitFor();
+  assert.equal(await user.locator('#games-section #spin-game').count(),1);
   await user.click('#spin-game');
   await user.locator('#games-section').waitFor();
   await user.locator('#game-stage:not(.hidden)').waitFor();
@@ -199,7 +203,10 @@ try {
   await user.click('[data-tab="menu"]');
   await user.locator('#menu-index').waitFor();
   assert.match(await user.textContent('#profile-xp'), /5 XP/);
-  await user.click('[data-open-menu="referral-section"]');
+  assert.equal(await user.locator('#menu-index .menu-tile').count(),2);
+  assert.equal(await user.locator('.header-history,.vilo-profile-shortcuts,.original-all-games').count(),0);
+  await user.click('[data-tab="home"]');
+  await user.click('.vilo-quick a[href="#referral-section"]');
   await user.locator('#referral-section').waitFor();
   assert.equal(await user.textContent('#referral-count'),'0');
   assert.equal(await user.textContent('#referral-earned'),'$0.00');
@@ -208,6 +215,10 @@ try {
   await user.setViewportSize({width:375,height:812});
   await user.waitForFunction(()=>Array.from(document.querySelectorAll('#referral-section img')).every(img=>img.complete&&img.naturalWidth>0));
   await capture('08-referrals');
+  await user.click('[data-tab="home"]');
+  await user.click('.home-actions a[href="#history-section"]');
+  await user.locator('#history-page').waitFor();
+  await user.locator('#ledger-list').waitFor();
 
 
   await user.click('[data-tab="wallet"]');
@@ -268,7 +279,7 @@ try {
     await user.fill('#proof-text', approved ? 'Исправленный комментарий' : 'Первый вариант');
     await user.click('#proof-form [type=submit]');
     await user.locator('#tasks-list .pending').waitFor();
-    await admin.click('#reload');
+    await admin.click('#admin-refresh');
     await admin.click('[data-sub][data-ok="' + approved + '"]');
     const status = approved ? 'approved' : 'rejected';
     await admin.locator('#submissions .' + status).waitFor();

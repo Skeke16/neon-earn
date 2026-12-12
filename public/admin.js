@@ -52,7 +52,7 @@ $('admin-content').classList.remove('hidden');$('admin-message').textContent='П
    $('admin-message').textContent = error.message;
  }
 }
-$('auth-form').addEventListener('submit',async e=>{e.preventDefault();adminKey=$('admin-key').value.trim();await load();});$('reload').addEventListener('click',load);
+$('auth-form').addEventListener('submit',async e=>{e.preventDefault();adminKey=$('admin-key').value.trim();await load();});
 if (telegramInitData) { $('auth-form').classList.add('hidden'); $('admin-message').textContent='Входим как администратор Telegram…'; load(); }
 $('task-form').addEventListener('submit', async event => {
   event.preventDefault();
