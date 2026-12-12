@@ -78,6 +78,12 @@ try {
     await launch.locator('#bottom-nav').waitFor();
     assert.equal(await launch.locator('[data-tab="'+tab+'"]').getAttribute('aria-current'),'page');
     assert.equal(new URL(launch.url()).searchParams.has('section'),false);
+    if(section==='withdraw-section'){
+      await launch.reload();
+      await launch.locator('#withdraw-form').waitFor();
+      await launch.click('[data-tab="wallet"]');
+      await launch.locator('#withdraw-form').waitFor({state:'hidden'});
+    }
     await launch.click('[data-tab="home"]');
     await launch.locator('#home-page').waitFor();
     await launch.reload();

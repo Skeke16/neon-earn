@@ -158,8 +158,8 @@ export async function ensureTelegramUser(db, telegramUser, referralCode = '') {
     const referrer = await dbOne(db, 'SELECT id FROM users WHERE referral_code=?', code);
     if (referrer && String(referrer.id) !== String(user.id)) {
       const linked = await dbOne(db,
-        'UPDATE users SET referred_by=? WHERE id=? AND referred_by IS NULL RETURNING *',
-        referrer.id, user.id
+        'UPDATE users SET referred_by=? WHERE id=? AND referred_by IS NULL AND NOT EXISTS (SELECT 1 FROM crypto_deposits WHERE user_id=?) RETURNING *',
+        referrer.id, user.id, user.id
       );
       if (linked) user = linked;
     }
@@ -286,12 +286,23 @@ export function registerChatCommand(composer,command,handler){
     return handler(ctx);
   });
 }
+function equivalentMenuUrl(actual,expected){
+  if(actual===expected)return true;
+  try{return new URL(actual).href===new URL(expected).href;}catch{return false;}
+}
 export async function configureAppMenu(api,chatId){
   const menu_button={type:'web_app',text:'EARNVILO',web_app:{url:appUrl}};
   const scope=chatId===undefined?{}:{chat_id:chatId};
-  await api.setChatMenuButton({...scope,menu_button});
-  const actual=await api.getChatMenuButton(scope);
-  if(actual.type!=='web_app'||actual.text!==menu_button.text||actual.web_app?.url!==appUrl)throw Error('Telegram returned a different Mini App menu button');
+  const signal=AbortSignal.timeout(6000);
+  // The raw API takes named fields directly and preserves the optional chat scope.
+  const endpoint=api.raw||api;
+  const result=await endpoint.setChatMenuButton({...scope,menu_button},signal);
+  if(result===false)throw Error('Telegram rejected Mini App menu update');
+  const actual=await endpoint.getChatMenuButton(scope,signal);
+  if(actual?.type!=='web_app'||actual.text!==menu_button.text||!equivalentMenuUrl(actual.web_app?.url,appUrl)){
+    const type=['commands','default','web_app'].includes(actual?.type)?actual.type:'unknown';
+    throw Error('Telegram returned a different Mini App menu button (type='+type+', textMatches='+String(actual?.text===menu_button.text)+', urlMatches='+String(equivalentMenuUrl(actual?.web_app?.url,appUrl))+')');
+  }
 }
 export function startTelegramBot(app, db) {
   if (!token) {
@@ -326,13 +337,8 @@ export function startTelegramBot(app, db) {
     const match=/^ref_([a-f0-9]{12})$/i.exec(String(ctx.match||'').trim());
     const referralCode=match?match[1].toLowerCase():'';
     await ensureTelegramUser(db,ctx.from,referralCode);
-    try{
-      await configureAppMenu(ctx.api,ctx.chat.id);
-      console.log('EARNVILO private chat Mini App menu verified.');
-    }catch(error){
-      console.warn('Could not configure private chat Mini App menu:',safeTelegramError(error));
-    }
     await sendWelcome(ctx,referralCode);
+    runStartupTask('verify private chat Mini App menu',()=>configureAppMenu(ctx.api,ctx.chat.id));
   });
   bot.command('start',ctx=>ctx.reply('Открой EARNVILO в личном чате с ботом.'));
 
@@ -406,6 +412,7 @@ export function startTelegramBot(app, db) {
     }
   });
   runStartupTask('configure the Mini App menu button',()=>configureAppMenu(bot.api));
+  if(adminTelegramId)runStartupTask('configure the administrator Mini App menu button',()=>configureAppMenu(bot.api,Number(adminTelegramId)));
 
   if (webhookSecret) {
     if (!app) throw new Error('Express app is required when Telegram webhook mode is enabled.');
