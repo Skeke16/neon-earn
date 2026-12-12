@@ -83,6 +83,28 @@ try {
   await user.waitForFunction(() => document.getElementById('daily-claim').disabled && document.getElementById('daily-claim').textContent === 'Уже получено');
   assert.equal(await user.locator('#vilo-week .is-done').count(),1);
   await capture('02b-xp-claimed');
+  assert.match(await user.textContent('#growth-level'), /Bronze/);
+  assert.equal(await user.locator('#achievement-list .achievement-emblem').count(),6);
+  await user.click('#achievement-filters [data-achievement=unlocked]');
+  assert.equal(await user.locator('#achievement-list .achievement-card').count(),0);
+  await user.click('#achievement-filters [data-achievement=all]');
+  await user.locator('#achievement-list').scrollIntoViewIfNeeded();
+  await capture('06-achievements');
+  await user.locator('#leaderboard-list').scrollIntoViewIfNeeded();
+  assert.ok(await user.locator('#leaderboard-list .vilo-leader-row').count()>0);
+  await capture('07-ranking');
+  await user.click('[data-tab="menu"]');
+  await user.locator('#menu-index').waitFor();
+  assert.match(await user.textContent('#profile-xp'), /5 XP/);
+  await user.click('.vilo-profile-shortcuts a[href="#referral-section"]');
+  await user.locator('#referral-section').waitFor();
+  assert.equal(await user.textContent('#referral-count'),'0');
+  assert.equal(await user.textContent('#referral-earned'),'$0.00');
+  await user.setViewportSize({width:320,height:812});
+  assert.ok(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await user.setViewportSize({width:375,height:812});
+  await capture('08-referrals');
+
 
   await user.click('[data-tab="wallet"]');
   await user.locator('#balance-page').waitFor();
@@ -140,6 +162,11 @@ try {
   assert.equal(await user.textContent('#balance'), '0.29');
   assert.equal(await user.textContent('#completed-count'), '1');
   assert.equal(await user.locator('[data-submit]').count(), 0);
+  await user.click('[data-tab="bonuses"]');
+  await user.click('#achievement-filters [data-achievement=unlocked]');
+  assert.ok(await user.locator('#achievement-list .unlocked').count()>=1);
+  await user.click('#achievement-filters [data-achievement=all]');
+  await user.click('[data-tab="tasks"]');
   // No precision loss is permitted between the button and the submission URL.
   const largeId = '9007199254740993';
   await user.route('**/api/tasks', route => route.fulfill({json:[
