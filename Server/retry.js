@@ -22,7 +22,14 @@ export async function retryWithBackoff(operation, options = {}) {
     } catch (error) {
       lastError = error;
       if (attempt === attempts) break;
-      const delayMs = Math.min(maxDelayMs, baseDelayMs * (2 ** (attempt - 1)));
+      let delayMs = Math.min(maxDelayMs, baseDelayMs * (2 ** (attempt - 1)));
+      // Telegram explicitly tells us how long to wait after a flood limit.
+      // Do not send more requests when its cooldown exceeds this task's retry budget.
+      if (Number(error?.error_code) === 429) {
+        const seconds = Number(error?.parameters?.retry_after);
+        if (!Number.isFinite(seconds) || seconds <= 0 || seconds * 1000 > maxDelayMs) break;
+        delayMs = Math.max(delayMs, Math.ceil(seconds * 1000));
+      }
       onRetry(error, attempt, delayMs);
       await sleep(delayMs);
     }

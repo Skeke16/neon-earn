@@ -36,4 +36,28 @@ assert.deepEqual(delays, [1000, 2000, 3000]); // delay is capped by maxDelayMs
 // Invalid configuration is rejected instead of silently never running the operation.
 await assert.rejects(retryWithBackoff(async () => 'never', { attempts: 0 }), RangeError);
 
+// Respect a short Telegram cooldown; never retry early or busy-loop on a long one.
+delays.length = 0;
+calls = 0;
+assert.equal(await retryWithBackoff(async () => {
+  calls += 1;
+  if (calls === 1) throw Object.assign(new Error('flood limit'), {
+    error_code: 429, parameters: { retry_after: 12 }
+  });
+  return 'ok';
+}, { sleep, baseDelayMs: 1000 }), 'ok');
+assert.equal(calls, 2);
+assert.deepEqual(delays, [12000]);
+
+for (const parameters of [{ retry_after: 34926 }, {}, { retry_after: 0 }]) {
+  delays.length = 0;
+  calls = 0;
+  const limit = Object.assign(new Error('flood limit'), { error_code: 429, parameters });
+  await assert.rejects(retryWithBackoff(async () => {
+    calls += 1;
+    throw limit;
+  }, { sleep }), error => error === limit);
+  assert.equal(calls, 1);
+  assert.deepEqual(delays, []);
+}
 console.log('Retry helper tests passed.');

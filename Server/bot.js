@@ -41,7 +41,7 @@ function runStartupTask(description, operation) {
     )
   }).then(
     () => console.log('Telegram startup step completed: ' + description + '.'),
-    (error) => console.error('Telegram startup step failed after all attempts (' + description + '):', safeTelegramError(error))
+    (error) => console.error('Telegram startup step failed (' + description + '):', safeTelegramError(error))
   );
 }
 
@@ -101,21 +101,27 @@ async function uploadBotAvatar(){
   form.set('avatar',new Blob([bytes],{type:'image/jpeg'}),'earnvilo-avatar.jpg');
   const response=await fetch('https://api.telegram.org/bot'+token+'/setMyProfilePhoto',{method:'POST',body:form,signal:AbortSignal.timeout(20000)});
   const result=await response.json();
-  if(!response.ok||result.ok!==true)throw Error('Telegram profile photo: '+(result.description||response.status));
+  if(!response.ok||result.ok!==true)throw Object.assign(
+    Error('Telegram profile photo: '+(result.description||response.status)),
+    {error_code:result.error_code||response.status,parameters:result.parameters}
+  );
 }
 // The exact current description is the version marker. Only set it after the
 // photo succeeds, so failed uploads are retried without adding a photo on every restart.
 export async function configureBotIdentity(api,uploadPhoto){
   const current=await api.getMyDescription();
   for(const language_code of ['', 'ru']){
-    await api.setMyName(BOT_BRAND.name,{language_code});
-    await api.setMyShortDescription(BOT_BRAND.shortDescription,{language_code});
+    const options={language_code};
+    const [name,short]=await Promise.all([api.getMyName(options),api.getMyShortDescription(options)]);
+    if(name.name!==BOT_BRAND.name)await api.setMyName(BOT_BRAND.name,options);
+    if(short.short_description!==BOT_BRAND.shortDescription)await api.setMyShortDescription(BOT_BRAND.shortDescription,options);
   }
   if(current.description!==BOT_BRAND.description){
     await uploadPhoto();
     await api.setMyDescription(BOT_BRAND.description);
   }
-  await api.setMyDescription(BOT_BRAND.description,{language_code:'ru'});
+  const localized=await api.getMyDescription({language_code:'ru'});
+  if(localized.description!==BOT_BRAND.description)await api.setMyDescription(BOT_BRAND.description,{language_code:'ru'});
   const [name,description,short]=await Promise.all([api.getMyName(),api.getMyDescription(),api.getMyShortDescription()]);
   if(name.name!==BOT_BRAND.name||description.description!==BOT_BRAND.description||short.short_description!==BOT_BRAND.shortDescription)throw Error('Telegram branding verification mismatch');
 }
