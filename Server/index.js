@@ -45,7 +45,15 @@ app.use((_req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   next();
 });
-app.use('/api', (_req, res, next) => {
+app.use('/api', (req, res, next) => {
+  const start = Date.now();
+  res.once('finish', () => {
+    const ms = Date.now() - start;
+    if (res.statusCode >= 500 || ms > 10000) {
+      // Only route templates, never personal IDs, query parameters, headers or bodies.
+      console.warn('EARNVILO API', req.method, req.route?.path || 'unmatched', res.statusCode, ms + 'ms');
+    }
+  });
   // Authenticated balances, payment details and account data must never be cached.
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Pragma', 'no-cache');
