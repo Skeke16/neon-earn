@@ -142,6 +142,9 @@ try {
   assert.equal(await user.locator('[data-tab="ads"]').getAttribute('aria-current'),'page');
   await capture('09-advertiser-overview');
   await user.click('.workspace-tabs [data-ad-go="create"]');
+  await user.fill('#campaign-reward','0.10');
+  await user.fill('#campaign-quantity','1');
+  assert.ok((await user.textContent('#campaign-total')).includes('$0.12'));
   await user.fill('#campaign-reward','0.20');
   await user.fill('#campaign-quantity','10');
   assert.match(await user.textContent('#campaign-total'),/\$2\.30/);
@@ -287,11 +290,51 @@ try {
   await user.locator('#balance-page').waitFor();
   await user.locator('#withdraw-form').waitFor({state:'hidden'});
   await capture('03-wallet-overview');
+  await user.click('#personal-deposit summary');
+  await user.locator('#deposit-disabled').waitFor();
+  await user.locator('#personal-history').filter({hasText:'Заявок пока нет'}).waitFor();
+  assert.equal(await user.locator('#personal-deposit-form').isVisible(),false);
+  await user.click('#personal-deposit summary');
+  // Stub only this separate tab. Exercise the live form without sending a deposit.
+  const wallet=await context.newPage();
+  const testAddress='test-only-address';
+  const txId='d'.repeat(64);
+  let received=null;
+  await wallet.route('**/api/health',route=>route.fulfill({json:{ok:true,demoMode:true,depositsEnabled:true}}));
+  await wallet.route('**/api/me',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({json:{...await response.json(),depositAddress:testAddress}});
+  });
+  await wallet.route('**/api/deposits',route=>route.fulfill({json:received?[{id:11,amount:1.05,txId,status:'pending'}]:[]}));
+  await wallet.route('**/api/deposits/verify',route=>{
+    received=route.request().postDataJSON();
+    return route.fulfill({json:{ok:true,id:11,message:'На проверке'}});
+  });
+  await wallet.goto('/#balance-page');
+  await wallet.click('#personal-deposit summary');
+  assert.equal(await wallet.inputValue('#personal-address'),testAddress);
+  for (const width of [320,375,430]) {
+    await wallet.setViewportSize({width,height:812});
+    assert.ok(await wallet.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'deposit view fits '+width);
+  }
+  await wallet.fill('#personal-amount','1.05');
+  await wallet.fill('#personal-tx',txId);
+  await wallet.click('#personal-deposit-form [type=submit]');
+  await wallet.locator('#personal-history').filter({hasText:'На проверке'}).waitFor();
+  assert.deepEqual(received,{amount:1.05,txId,address:testAddress});
+  assert.equal(await wallet.inputValue('#personal-address'),testAddress);
+  await wallet.close();
   await user.click('#open-withdraw');
   await user.locator('#balance-page').waitFor();
   assert.match(await user.locator('#wallet-available').innerText(), /\$\d/);
   await user.click('[data-method="USDT (TRC20)"]');
   assert.equal(await user.inputValue('#withdraw-method'),'USDT (TRC20)');
+  await user.fill('#withdraw-amount','5.85');
+  await user.fill('#withdraw-details','test-only');
+  let confirmation='';
+  user.once('dialog',async dialog=>{confirmation=dialog.message();await dialog.dismiss();});
+  await user.click('#withdraw-form [type=submit]');
+  assert.ok(confirmation.includes('$0.59') && confirmation.includes('$5.26'));
   await user.click('[data-amount="10"]');
   assert.equal(await user.inputValue('#withdraw-amount'),'10');
   await user.locator('#withdraw-form').evaluate(form=>form.reset());
