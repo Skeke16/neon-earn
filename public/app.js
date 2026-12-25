@@ -5,6 +5,10 @@ const $ = (id) => document.getElementById(id);
 let activityStarted=false,lastActivitySection='';
 const state = { user: null, tasks: [], withdrawals: [], selectedTask: null, demo: false, advertiser: null, support: [], referrals: null, growth: null, leaderboard: [], advertiserAnalytics: null };
 
+// Match the server's half-up rounding in whole cents.
+function previewFee(amount, rate) {
+  return Math.floor((Math.round(Number(amount) * 100) * rate + 50) / 100) / 100;
+}
 function money(value) { return Number(value || 0).toFixed(2); }
 function safeHttpUrl(value) { try { const u = new URL(value); return ['http:', 'https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } }
 function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -258,7 +262,7 @@ $('campaign-status').addEventListener('change',renderCampaignList);
 
 function updateCampaignTotal() {
   const reward=Number($('campaign-reward').value)||0,quantity=Number($('campaign-quantity').value)||0;
-  const budget=Math.round(reward*quantity*100)/100,fee=Math.round(budget*0.15*100)/100;
+  const budget=Math.round(reward*quantity*100)/100,fee=previewFee(budget,15);
   $('campaign-total').textContent='Бюджет заданий: $'+money(budget)+' · комиссия 15%: $'+money(fee)+' · всего: $'+money(budget+fee);
   const available=Number(state.advertiser?.balance)||0,missing=Math.max(0,Math.round((budget+fee-available)*100)/100);
   $('campaign-affordability').textContent=missing>0?'Недостаточно рекламного баланса. Не хватает $'+money(missing):'Рекламного баланса достаточно для указанного бюджета.';
@@ -423,7 +427,11 @@ $('withdraw-form').addEventListener('submit', async event => {
   const form = event.currentTarget;
   const button = form.querySelector('[type="submit"]');
   const payload = { amount:Number($('withdraw-amount').value), method:$('withdraw-method').value, details:$('withdraw-details').value.trim() };
-  if (!Number.isFinite(payload.amount) || payload.amount < 5) return showToast('Минимальная сумма вывода — $5.00.'); const feePreview=Math.round(payload.amount*0.10*100)/100; const netPreview=Math.round((payload.amount-feePreview)*100)/100; if(!confirm('Вывод $'+money(payload.amount)+' | комиссия NEON EARN 10%: $'+money(feePreview)+' | к выплате: $'+money(netPreview)+'. Продолжить?')) return;
+  if (button.disabled) return;
+  if (!Number.isFinite(payload.amount) || payload.amount < 5 || payload.amount > 10000) return showToast('Укажи сумму от $5 до $10 000.');
+  const feePreview=previewFee(payload.amount,10);
+  const netPreview=Math.round((payload.amount-feePreview)*100)/100;
+  if(!confirm('Вывод $'+money(payload.amount)+' | комиссия EARNVILO 10%: $'+money(feePreview)+' | к выплате: $'+money(netPreview)+'. Продолжить?')) return;
   button.disabled = true;
   try {
     const result = await api('/api/withdrawals', { method:'POST', body:JSON.stringify(payload) });
@@ -493,6 +501,7 @@ $('campaign-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
   const button = form.querySelector('button');
+  if (button.disabled) return;
   button.disabled = true;
   try {
     const result = await api('/api/advertiser/campaigns', { method:'POST', body:JSON.stringify({
