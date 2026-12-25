@@ -5,7 +5,7 @@ import rateLimit from 'express-rate-limit';
 import { one, many, transaction, closeDatabase } from './db-postgres.js';
 import { registerPostgresGrowthRoutes } from './growth-postgres.js';
 import { startTelegramBot, notifyAdmin, notifyUser, stopTelegramBot, getBotUsername } from './bot.js';
-import { isCentAmount } from './amounts.js';
+import { isCentAmount, percentFee, campaignRefund } from './amounts.js';
 import { channelLinkError, channelUsernameFromUrl } from './telegram-channel.js';
 
 // Check TRON mainnet prefix and Base58Check before displaying a receiving address.
@@ -45,12 +45,6 @@ export function validateTelegramInitData(initData) {
 }
 function money(value) { return Number(Number(value||0).toFixed(2)); }
 function validId(value) { return /^\d{1,18}$/.test(String(value||'')); }
-// Share of the advertiser's total charge that belongs to one reward unit (reward + platform fee).
-function campaignChargeRatio(campaign) {
-  const budget=Number(campaign.total_budget);
-  return budget>0?Number(campaign.charged_total||campaign.total_budget)/budget:1;
-}
-
 export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   const auth=async(req,res,next)=>{
     try {
@@ -216,7 +210,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     const amount=Number(req.body?.amount),method=String(req.body?.method||'').trim(),details=String(req.body?.details||'').trim();
     if(!Number.isFinite(amount)||amount<5||amount>10000||!isCentAmount(amount))return res.status(400).json({error:'Сумма вывода должна быть от $5.00 до $10,000.00'});
     if(method.length<2||method.length>50||details.length<4||details.length>500)return res.status(400).json({error:'Укажи способ выплаты и корректные платёжные реквизиты'});
-    const fee=money(amount*.10),netAmount=money(amount-fee);
+    const fee=percentFee(amount,10),netAmount=money(amount-fee);
     try{
       await transaction(async tx=>{
         const user=await tx.one('SELECT balance FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
@@ -277,7 +271,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     let url=null;if(rawUrl){try{const u=new URL(rawUrl);if(!['http:','https:'].includes(u.protocol))throw Error();url=u.toString();}catch{return res.status(400).json({error:'Ссылка должна начинаться с HTTP или HTTPS'});}}
     if (type === 'subscribe' && !channelUsernameFromUrl(url)) return res.status(400).json({ error: channelLinkError });
     if(!url&&type!=='other')return res.status(400).json({error:'Добавь ссылку на канал или публикацию'});
-    const total=money(reward*quantity),fee=money(total*.15),charged=money(total+fee);
+    const total=money(reward*quantity),fee=percentFee(total,15),charged=money(total+fee);
     try{
       const id=await transaction(async tx=>{
         const u=await tx.one('SELECT advertiser_balance FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
@@ -303,25 +297,31 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   app.get('/api/admin/submissions',admin,async(_req,res)=>res.json(await many("SELECT s.id,s.proof,s.status,s.created_at AS \"createdAt\",u.telegram_id AS \"telegramId\",u.username,t.title,t.reward FROM submissions s JOIN users u ON u.id=s.user_id JOIN tasks t ON t.id=s.task_id ORDER BY s.id DESC LIMIT 200")));
   app.post('/api/admin/submissions/:id/review',admin,async(req,res)=>{
     if(!validId(req.params.id))return res.status(400).json({error:'Некорректный ID.'});
-    const approved=req.body?.approved===true;let telegramId;
+    const approved=req.body?.approved===true;let telegramId,closed=false;
     try{
       await transaction(async tx=>{
+        // Take the task lock first, as in automatic verification and task closure.
+        const task=await tx.one('SELECT id,reward,campaign_id,active FROM tasks WHERE id=(SELECT task_id FROM submissions WHERE id=$1) FOR UPDATE',[req.params.id]);
+        if(!task) throw Error('Задание не найдено');
+        closed=Number(task.active)===0;
         const s=await tx.one("SELECT * FROM submissions WHERE id=$1 FOR UPDATE",[req.params.id]);
         if(!s||s.status!=='pending')throw Error('Подтверждение не найдено или уже проверено');
         const user=await tx.one('SELECT telegram_id FROM users WHERE id=$1',[s.user_id]);telegramId=user.telegram_id;
-        const task=await tx.one('SELECT reward,campaign_id,active FROM tasks WHERE id=$1',[s.task_id]);
         await tx.query('UPDATE submissions SET status=$1,reviewed_at=CURRENT_TIMESTAMP WHERE id=$2',[approved?'approved':'rejected',s.id]);
         if(approved){
           await tx.query('UPDATE users SET balance=balance+$1 WHERE id=$2',[task.reward,s.user_id]);
           await tx.query("INSERT INTO ledger(user_id,amount,kind,description) VALUES($1,$2,'credit','Вознаграждение за задание')",[s.user_id,task.reward]);
           if(task.campaign_id)await tx.query('UPDATE advertiser_campaigns SET paid_count=paid_count+1 WHERE id=$1',[task.campaign_id]);
-        }else if(task.campaign_id&&Number(task.active)===0){
-          // The task was hidden while this submission held a place: release that place back to the advertiser.
-          const campaign=await tx.one('SELECT user_id,reward,total_budget,charged_total,status FROM advertiser_campaigns WHERE id=$1 FOR UPDATE',[task.campaign_id]);
-          if(campaign&&campaign.status==='closed')await tx.query('UPDATE users SET advertiser_balance=advertiser_balance+$1 WHERE id=$2',[money(Number(campaign.reward)*campaignChargeRatio(campaign)),campaign.user_id]);
+        }else if(task.campaign_id && closed){
+          const campaign=await tx.one('SELECT user_id,quantity,paid_count,total_budget,charged_total,status FROM advertiser_campaigns WHERE id=$1 FOR UPDATE',[task.campaign_id]);
+          if(campaign?.status==='closed'){
+            const pending=await tx.one("SELECT COUNT(*)::int AS n FROM submissions WHERE task_id=$1 AND status='pending'",[s.task_id]);
+            const refund=campaignRefund(campaign,pending.n,1);
+            if(refund>0)await tx.query('UPDATE users SET advertiser_balance=advertiser_balance+$1 WHERE id=$2',[refund,campaign.user_id]);
+          }
         }
       });
-      await notifyUser(telegramId,approved?'Твоё задание одобрено. Вознаграждение начислено на баланс EARNVILO.':'Твоё задание отклонено. Исправь подтверждение и отправь его повторно.');
+      await notifyUser(telegramId,approved?'Твоё задание одобрено. Вознаграждение начислено на баланс EARNVILO.':closed?'Подтверждение отклонено. Задание уже закрыто.':'Твоё задание отклонено. Исправь подтверждение и отправь его повторно.');
       res.json({ok:true});
     }catch(error){res.status(400).json({error:error.message});}
   });
@@ -368,7 +368,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
           await tx.query('UPDATE users SET balance=balance+$1 WHERE id=$2',[d.amount,d.user_id]);
           await tx.query("INSERT INTO ledger(user_id,amount,kind,description) VALUES($1,$2,'credit',$3)",[d.user_id,d.amount,'Пополнение USDT TRC20 · '+d.tx_id.slice(0,12)+'…']);
           if(u.referred_by){
-            bonus=Math.round(Math.round(Number(d.amount)*100)*3/100)/100;
+            bonus=percentFee(d.amount,3);
             if(bonus>0){
               const inserted=await tx.one('INSERT INTO referral_commissions(deposit_id,referrer_id,referred_user_id,amount) VALUES($1,$2,$3,$4) ON CONFLICT(deposit_id) DO NOTHING RETURNING id',[d.id,u.referred_by,d.user_id,bonus]);
               if(inserted){
@@ -406,8 +406,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
       const campaign=await tx.one('SELECT id,user_id,reward,quantity,paid_count,total_budget,charged_total,status FROM advertiser_campaigns WHERE id=$1 FOR UPDATE',[task.campaign_id]);
       if(!campaign||campaign.status!=='approved')return true;
       const pending=await tx.one("SELECT COUNT(*)::int AS n FROM submissions WHERE task_id=$1 AND status='pending'",[task.id]);
-      const freePlaces=Math.max(0,Number(campaign.quantity)-Number(campaign.paid_count)-pending.n);
-      refund=money(freePlaces*Number(campaign.reward)*campaignChargeRatio(campaign));
+      refund=campaignRefund(campaign,pending.n);
       if(refund>0)await tx.query('UPDATE users SET advertiser_balance=advertiser_balance+$1 WHERE id=$2',[refund,campaign.user_id]);
       await tx.query("UPDATE advertiser_campaigns SET status='closed' WHERE id=$1",[campaign.id]);
       const owner=await tx.one('SELECT telegram_id FROM users WHERE id=$1',[campaign.user_id]);advertiserTelegramId=owner?.telegram_id||null;
