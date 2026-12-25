@@ -24,7 +24,7 @@ try {
   const disabledAdvertiserTopup = await fetch('http://127.0.0.1:'+disabledAddress.port+'/api/advertiser/topups',{method:'POST',headers:{'x-demo-user':'local-preview','content-type':'application/json'},body:JSON.stringify({amount:10,txId:'c'.repeat(64)})});
   assert.equal(disabledAdvertiserTopup.status,503,'advertiser payments must be disabled until a receiving wallet is configured');
 } finally { await new Promise(resolve=>disabledServer.close(resolve)); }
-process.env.DEPOSIT_ADDRESS = 'TTestDepositAddressConfiguredForCI';
+process.env.DEPOSIT_ADDRESS = 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb';
 process.env.ADVERTISER_DEPOSIT_ADDRESS = 'T' + '1'.repeat(33);
 const app = express();
 app.use(express.json({limit:'1mb'}));
@@ -164,9 +164,15 @@ try {
   assert.equal(Number(balance.balance),2.5);
 
   const txid='a'.repeat(64);
-  const depositBody={amount:10,txId:txid};
+  assert.equal(profile.depositAddress,process.env.DEPOSIT_ADDRESS);
+  const depositBody={amount:10,txId:txid,address:profile.depositAddress};
+  const stale=await fetch(base+'/api/deposits/verify',{method:'POST',headers:activityHeaders,body:JSON.stringify({...depositBody,address:'outdated'})});
+  assert.equal(stale.status,409);
+  assert.match((await stale.json()).error,/Адрес изменился/);
   const deposit = await fetch(base+'/api/deposits/verify',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify(depositBody)});
   assert.equal(deposit.status,200);
+  const history=await (await fetch(base+'/api/deposits',{headers})).json();
+  assert.ok(history.some(row=>row.txId===txid && row.status==='pending'));
   const duplicateDeposit = await fetch(base+'/api/deposits/verify',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify(depositBody)});
   assert.equal(duplicateDeposit.status,409);
   const depositRows = await (await fetch(base+'/api/admin/deposits',{headers:adminHeaders})).json();
@@ -191,13 +197,15 @@ try {
   assert.equal(advertiserApproval.status,200);
   const advertiserBalance=await one('SELECT advertiser_balance FROM users WHERE id=$1',[user.id]);
   assert.equal(Number(advertiserBalance.advertiser_balance),15.75);
-  const crossWalletDuplicate=await fetch(base+'/api/deposits/verify',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:15.75,txId:advertiserTxId})});
+  const crossWalletDuplicate=await fetch(base+'/api/deposits/verify',{method:'POST',headers:activityHeaders,body:JSON.stringify({...depositBody,amount:15.75,txId:advertiserTxId})});
+  assert.match((await crossWalletDuplicate.json()).error,/TXID/);
   assert.equal(crossWalletDuplicate.status,409,'advertiser TXID must not also fund the user balance');
 
-  const campaignResponse=await fetch(base+'/api/advertiser/campaigns',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({title:'CI campaign approval',description:'Campaign approval integration test',taskType:'other',reward:1,quantity:2})});
+  const campaignResponse=await fetch(base+'/api/advertiser/campaigns',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({title:'CI campaign approval',description:'Campaign approval integration test',taskType:'other',reward:0.10,quantity:1})});
   assert.equal(campaignResponse.status,200,'funded advertiser campaign creation must work');
   const campaignData=await campaignResponse.json();
   const campaignPending=(await (await fetch(base+'/api/admin/advertisers',{headers:adminHeaders})).json()).campaigns.find(row=>String(row.id)===String(campaignData.id));
+  assert.equal(Number(campaignPending.charged_total),0.12);
   assert.ok(campaignPending,'new campaign must appear in admin moderation');
   const campaignApproval=await fetch(base+'/api/admin/advertisers/campaigns/'+campaignData.id+'/review',{method:'POST',headers:adminHeaders,body:JSON.stringify({approved:true})});
   assert.equal(campaignApproval.status,200,'admin campaign approval must work');
@@ -205,17 +213,19 @@ try {
   assert.equal(publishedCampaign.status,'approved');
   assert.ok(publishedCampaign.task_id,'approved campaign must publish a task');
 
-  const withdrawal = await fetch(base+'/api/withdrawals',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:5,method:'USDT TRC20',details:'TTestWalletAddress'})});
+  const withdrawal = await fetch(base+'/api/withdrawals',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:5.85,method:'USDT TRC20',details:'TTestWalletAddress'})});
   assert.equal(withdrawal.status,200);
   const withdrawalRows = await (await fetch(base+'/api/admin/withdrawals',{headers:adminHeaders})).json();
-  const withdrawalRow = withdrawalRows.find(row=>String(row.telegramId)==='900000001'&&Number(row.amount)===5);
+  const withdrawalRow = withdrawalRows.find(row=>String(row.telegramId)==='900000001'&&Number(row.amount)===5.85);
   assert.ok(withdrawalRow);
+  assert.equal(Number(withdrawalRow.fee),.59);
+  assert.equal(Number(withdrawalRow.netAmount),5.26);
   const withdrawalApproval = await fetch(base+'/api/admin/withdrawals/'+withdrawalRow.id+'/review',{method:'POST',headers:adminHeaders,body:JSON.stringify({approved:true,note:'CI approved'})});
   assert.equal(withdrawalApproval.status,200);
   const paid = await fetch(base+'/api/admin/withdrawals/'+withdrawalRow.id+'/mark-paid',{method:'POST',headers:adminHeaders});
   assert.equal(paid.status,200);
   balance = await one('SELECT balance FROM users WHERE id=$1',[user.id]);
-  assert.equal(Number(balance.balance),7.5);
+  assert.equal(Number(balance.balance),6.65);
 
   const ticket = await fetch(base+'/api/support',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({subject:'CI support',message:'Test PostgreSQL support flow'})});
   assert.equal(ticket.status,200);
@@ -255,6 +265,25 @@ try {
   assert.equal(rejectReserved.status,200);
   const advertiserAfterReject = Number((await one('SELECT advertiser_balance FROM users WHERE id=$1',[user.id])).advertiser_balance);
   assert.equal(Math.round((advertiserAfterReject-advertiserBefore)*100),805,'rejecting the reserved place returns its share');
+  // Exercise the actual PostgreSQL locks with simultaneous closure and rejections.
+  const actors=await query("INSERT INTO users(telegram_id) SELECT 'ci-release-'||i FROM generate_series(1,10) AS i RETURNING id");
+  const actorIds=actors.rows.map(row=>row.id);
+  const batch=await one("INSERT INTO advertiser_campaigns(user_id,title,description,task_type,reward,quantity,total_budget,status,platform_fee,charged_total) VALUES($1,'CI batch','Concurrent release','other',0.10,10,1,'approved',0.15,1.15) RETURNING id",[user.id]);
+  const taskBatch=await one("INSERT INTO tasks(title,description,reward,campaign_id) VALUES('CI parallel review','Refund test',0.10,$1) RETURNING id",[batch.id]);
+  try {
+    const submissions=await query("INSERT INTO submissions(user_id,task_id,proof) SELECT unnest($1::bigint[]),$2,'test' RETURNING id",[actorIds,taskBatch.id]);
+    const close=()=>fetch(base+'/api/admin/tasks/'+taskBatch.id,{method:'DELETE',headers:adminHeaders});
+    const reject=row=>fetch(base+'/api/admin/submissions/'+row.id+'/review',{method:'POST',headers:adminHeaders,body:JSON.stringify({approved:false})});
+    const results=await Promise.all([close(),...submissions.rows.map(reject),close()]);
+    assert.ok(results.every(response=>response.ok));
+    assert.equal((await reject(submissions.rows[0])).status,400);
+    const after=await one('SELECT advertiser_balance FROM users WHERE id=$1',[user.id]);
+    assert.equal(Math.round((Number(after.advertiser_balance)-advertiserAfterReject)*100),115);
+  } finally {
+    await query('DELETE FROM submissions WHERE task_id=$1',[taskBatch.id]);
+    await query('DELETE FROM tasks WHERE id=$1',[taskBatch.id]);
+    await query('DELETE FROM users WHERE id=ANY($1::bigint[])',[actorIds]);
+  }
   const badId = await fetch(base+'/api/admin/tasks/abc',{method:'DELETE',headers:adminHeaders});
   assert.equal(badId.status,400);
 
