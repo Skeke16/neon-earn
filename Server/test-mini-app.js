@@ -66,7 +66,6 @@ try {
   await admin.locator('#vilo-ai-status').filter({hasText:'Данные обновлены'}).waitFor();
   assert.equal(await admin.locator('#vilo-ai-metrics .stat-card').count(),8);
   assert.equal(await admin.locator('[data-ai-go]').count(),8);
-  console.log("LAYOUT", await admin.evaluate(()=>[document.body.scrollWidth,document.body.scrollHeight,...[".vilo-ai-link",".vilo-ai-link .gem","main"].map(s=>document.querySelector(s).getBoundingClientRect().toJSON())]));
   if (previewDir) await admin.screenshot({path:previewDir+"/16-admin.png",timeout:20000});
   for(const name of ['diagnostics','risk','finance','moderation','support','development','chat','users']){
     await admin.click('[data-ai-go="'+name+'"]');
@@ -303,6 +302,7 @@ try {
   await user.click('[data-tab="wallet"]');
   await user.locator('#balance-page').waitFor();
   await user.locator('#withdraw-form').waitFor({state:'hidden'});
+  assert.ok(await user.evaluate(()=>document.querySelector("#wallet-progress").getBoundingClientRect().right < document.querySelector(".wallet-art").getBoundingClientRect().left),"wallet art must clear progress bar");
   await capture('03-wallet-overview');
   await user.click('#personal-deposit summary');
   await user.locator('#deposit-disabled').waitFor();
