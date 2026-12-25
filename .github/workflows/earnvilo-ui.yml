@@ -1,0 +1,25 @@
+name: Earnvilo UI checks
+on:
+  push:
+    branches: [main, 'fix/earnvilo-*']
+    paths: ['public/**', 'Server/**', '.github/workflows/earnvilo-ui.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    defaults:
+      run:
+        working-directory: Server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --include=dev --no-audit --no-fund
+      - run: npm run test:ui
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
