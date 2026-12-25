@@ -56,7 +56,7 @@ try {
   const previewDir = process.env.UI_SCREENSHOTS_DIR;
   if (previewDir) await mkdir(previewDir, { recursive: true });
   const capture = async (name) => { if (previewDir) await user.screenshot({path:previewDir+'/'+name+'.png',animations:'disabled'}); };
-  await user.route('**/api/health', route => route.fulfill({status:503, json:{ok:false}}), {times:1});
+  await user.route('**/api/health', route => route.fulfill({status:503, json:{ok:false}}), {times:2});
   await user.goto('/#tasks-page');
   await user.locator('#error-state').waitFor();
   await user.click('#retry-btn');
