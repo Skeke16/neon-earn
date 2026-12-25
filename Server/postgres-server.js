@@ -8,6 +8,18 @@ import { startTelegramBot, notifyAdmin, notifyUser, stopTelegramBot, getBotUsern
 import { isCentAmount } from './amounts.js';
 import { channelLinkError, channelUsernameFromUrl } from './telegram-channel.js';
 
+// Check TRON mainnet prefix and Base58Check before displaying a receiving address.
+function validTronAddress(address) {
+  if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address)) return false;
+  const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  let value = 0n;
+  for (const digit of address) value = value * 58n + BigInt(alphabet.indexOf(digit));
+  const bytes = Buffer.from(value.toString(16).padStart(50, '0'), 'hex');
+  if (bytes.length !== 25 || bytes[0] !== 0x41) return false;
+  const hash = input => crypto.createHash('sha256').update(input).digest();
+  return hash(hash(bytes.subarray(0,21))).subarray(0,4).equals(bytes.subarray(21));
+}
+
 function safeEqual(a,b) {
   const aa=Buffer.from(String(a)); const bb=Buffer.from(String(b));
   return aa.length===bb.length && crypto.timingSafeEqual(aa,bb);
@@ -80,9 +92,14 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   registerViloAnalytics(app,{auth,admin,one,many,run:analyticsQuery,dialect:'postgres'});
   const growthLimiter=registerPostgresGrowthRoutes(app,auth);
   const actionLimiter=rateLimit({windowMs:10*60*1000,limit:15,standardHeaders:'draft-7',legacyHeaders:false,message:{error:'Слишком много попыток. Подожди 10 минут и попробуй снова.'}});
-  const depositAddress=String(process.env.DEPOSIT_ADDRESS||'').trim();
+  const personalAddress=String(process.env.DEPOSIT_ADDRESS||'').trim();
   const configuredAdvertiserDepositAddress=String(process.env.ADVERTISER_DEPOSIT_ADDRESS||'').trim();
   const advertiserDepositAddress=/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(configuredAdvertiserDepositAddress)?configuredAdvertiserDepositAddress:'';
+
+  const sharedAddress = process.env.SHARE_ADVERTISER_DEPOSIT_ADDRESS === 'true';
+  const candidate = personalAddress || (sharedAddress ? advertiserDepositAddress : '');
+  const depositAddress = validTronAddress(candidate) ? candidate : '';
+  if (candidate && !depositAddress) console.warn('Personal deposits disabled: invalid TRON address.');
 
   app.get('/api/health',async(_req,res)=>{
     try { await one('SELECT 1 AS ok'); res.json({ok:true,database:'postgres',demoMode,telegramBotEnabled:Boolean(process.env.BOT_TOKEN),miniAppUrlConfigured:Boolean(webAppUrl),depositsEnabled:Boolean(depositAddress),advertiserDepositsEnabled:Boolean(advertiserDepositAddress)}); }
@@ -96,7 +113,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         one("SELECT COALESCE(SUM(amount),0) AS n FROM withdrawals WHERE user_id=$1 AND status='pending'",[req.user.id]),
         one('SELECT COALESCE(SUM(amount),0) AS n FROM ledger WHERE user_id=$1 AND amount>0',[req.user.id])
       ]);
-      res.json({id:req.user.telegram_id,username:req.user.username,firstName:req.user.first_name,balance:Math.max(0,money(Number(req.user.balance)-Number(pending.n))),advertiserBalance:money(req.user.advertiser_balance),completed:completed.n,earned:money(earned.n),joinedAt:req.user.created_at,xp:Number(req.user.xp||0),isAdmin:Boolean(process.env.ADMIN_TELEGRAM_ID&&String(req.user.telegram_id)===String(process.env.ADMIN_TELEGRAM_ID))});
+      res.json({depositAddress,id:req.user.telegram_id,username:req.user.username,firstName:req.user.first_name,balance:Math.max(0,money(Number(req.user.balance)-Number(pending.n))),advertiserBalance:money(req.user.advertiser_balance),completed:completed.n,earned:money(earned.n),joinedAt:req.user.created_at,xp:Number(req.user.xp||0),isAdmin:Boolean(process.env.ADMIN_TELEGRAM_ID&&String(req.user.telegram_id)===String(process.env.ADMIN_TELEGRAM_ID))});
     }catch{res.status(500).json({error:'Не удалось загрузить профиль.'});}
   });
   app.get('/api/referrals',auth,async(req,res)=>{
@@ -212,8 +229,13 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
       res.json({ok:true,fee,netAmount,message:'Заявка отправлена. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+' (до комиссии платёжной сети).'});
     }catch(error){res.status(400).json({error:error.message});}
   });
+  app.get('/api/deposits',auth,async(req,res)=>{
+    const rows = await many('SELECT id,amount,tx_id AS "txId",status FROM crypto_deposits WHERE user_id=$1 ORDER BY id DESC LIMIT 10',[req.user.id]);
+    res.json(rows);
+  });
   app.post('/api/deposits/verify',auth,actionLimiter,async(req,res)=>{
-    if(!depositAddress)return res.status(503).json({error:'Пополнение временно недоступно: адрес кошелька не настроен администратором.'});
+    if(!depositAddress)return res.status(503).json({error:'Личные пополнения временно недоступны.'});
+    if(req.body?.address !== depositAddress) return res.status(409).json({error:'Адрес изменился. Если перевод уже отправлен, обратись в поддержку с TXID. Не переводи повторно.'});
     const amount=Number(req.body?.amount),txId=String(req.body?.txId||'').trim().toLowerCase();
     if(!Number.isFinite(amount)||amount<0.01||amount>100000||!isCentAmount(amount))return res.status(400).json({error:'Укажи корректную сумму USDT с точностью до двух знаков.'});
     if(!/^[a-f0-9]{64}$/.test(txId))return res.status(400).json({error:'TXID должен содержать 64 шестнадцатеричных символа.'});
@@ -225,7 +247,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         return row;
       });
       await notifyAdmin('EARNVILO: новая заявка на пополнение USDT TRC20. ID: '+result.id+'. Сумма: '+amount.toFixed(2)+' USDT. Telegram ID: '+req.user.telegram_id+'. TXID: '+txId+'. Проверь поступление вручную.');
-      res.json({ok:true,message:'Заявка отправлена. Баланс изменится только после подтверждения администратором.'});
+      res.json({ok:true,id:result.id,message:'Заявка отправлена. Баланс изменится только после подтверждения администратором.'});
     }catch(error){if(error.status===409||error.code==='23505')return res.status(409).json({error:'Этот TXID уже использован. Повторное зачисление запрещено.'});res.status(500).json({error:'Не удалось отправить заявку на проверку.'});}
   });
   app.get('/api/advertiser',auth,async(req,res)=>{
@@ -346,7 +368,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
           await tx.query('UPDATE users SET balance=balance+$1 WHERE id=$2',[d.amount,d.user_id]);
           await tx.query("INSERT INTO ledger(user_id,amount,kind,description) VALUES($1,$2,'credit',$3)",[d.user_id,d.amount,'Пополнение USDT TRC20 · '+d.tx_id.slice(0,12)+'…']);
           if(u.referred_by){
-            bonus=money(Number(d.amount)*.03);
+            bonus=Math.round(Math.round(Number(d.amount)*100)*3/100)/100;
             if(bonus>0){
               const inserted=await tx.one('INSERT INTO referral_commissions(deposit_id,referrer_id,referred_user_id,amount) VALUES($1,$2,$3,$4) ON CONFLICT(deposit_id) DO NOTHING RETURNING id',[d.id,u.referred_by,d.user_id,bonus]);
               if(inserted){
