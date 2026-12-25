@@ -300,6 +300,12 @@ async function loadApp() {
     if (!response.ok) throw new Error('Сервис временно недоступен. Попробуй ещё раз чуть позже.');
     const health = await response.json();
     state.demo = Boolean(health.demoMode);
+    const depositsEnabled = health.depositsEnabled === true;
+    $('referral-rate').textContent = depositsEnabled ? '3%' : 'Пауза';
+    const terms = depositsEnabled
+      ? 'Бонус 3% начисляется после подтверждения личного пополнения приглашённого пользователя администратором.'
+      : 'Личные пополнения временно отключены. Бонус 3% за новые пополнения на паузе. Приглашать друзей можно.';
+    document.querySelectorAll('[data-referral-terms]').forEach(el => { el.textContent = terms; });
     if (!state.demo && health.telegramBotEnabled === false) {
       throw new Error('Вход через Telegram временно недоступен. Попробуй ещё раз позже.');
     }
