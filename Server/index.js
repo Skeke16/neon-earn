@@ -710,6 +710,9 @@ app.get('/api/advertiser', auth, (req,res) => {
   const campaigns = db.prepare('SELECT id,title,task_type AS taskType,reward,quantity,total_budget AS totalBudget,platform_fee AS platformFee,charged_total AS chargedTotal,status,paid_count AS paidCount,created_at AS createdAt FROM advertiser_campaigns WHERE user_id=? ORDER BY id DESC LIMIT 30').all(req.user.id);
   res.json({balance:Number(req.user.advertiser_balance||0),topups,campaigns});
 });
+app.get('/api/deposits', auth, (req,res) => {
+  res.json(db.prepare('SELECT id,amount,tx_id AS txId,status FROM crypto_deposits WHERE user_id=? ORDER BY id DESC LIMIT 10').all(req.user.id));
+});
 app.post('/api/deposits/verify', auth, (req,res) => {
   const amount = Number(req.body?.amount);
   const txId = String(req.body?.txId || '').trim().toLowerCase();
@@ -725,7 +728,7 @@ app.post('/api/deposits/verify', auth, (req,res) => {
     const result = db.prepare("INSERT INTO crypto_deposits (user_id,tx_id,amount,address,status) VALUES (?,?,?,?, 'pending')")
       .run(req.user.id, txId, amount, depositAddress);
     notifyAdmin('EARNVILO: новая заявка на пополнение USDT TRC20. ID заявки: ' + result.lastInsertRowid + '. Сумма: ' + amount.toFixed(2) + ' USDT. Telegram ID: ' + req.user.telegram_id + '. TXID: ' + txId + '. Проверь поступление в Bybit и обработай в админке.');
-    res.json({ ok:true, message:'Заявка отправлена. Баланс изменится только после твоего подтверждения администратором.' });
+    res.json({ ok:true, id:result.lastInsertRowid, message:'Заявка отправлена. Баланс изменится только после подтверждения администратором.' });
   } catch(error) {
     if (String(error.message).includes('UNIQUE')) return res.status(409).json({ error:'Этот TXID уже отправляли. Повторное зачисление запрещено.' });
     console.error('Не удалось создать заявку на депозит:',error);
