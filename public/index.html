@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/premium.css?v=4" /><link rel="stylesheet" href="/reference.css?v=1" /><link rel="stylesheet" href="/original.css?v=3" /><link rel="stylesheet" href="/fidelity.css?v=3" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/workspace.css?v=4"><script defer src="/app.js?v=22"></script>
+  <link rel="stylesheet" href="/workspace.css?v=4"><script defer src="/app.js?v=23"></script>
   <script defer src="/games.js?v=2"></script>
 </head>
 <body>
@@ -97,7 +97,27 @@
 
       <section class="section" id="withdraw-section">
         <div class="section-heading"><h2>Кошелёк и рефералы</h2></div>
-        <div class="panel wallet-progress"><svg class="vilo-art hq-art wallet-art" viewBox="0 0 120 120" aria-hidden="true"><use href="#hq-wallet"></use></svg><div class="home-progress-head"><span class="muted">Доступный баланс</span><strong id="wallet-available">$0.00</strong></div><div class="growth-progress" id="wallet-progress" role="progressbar" aria-label="Прогресс до минимальной суммы вывода" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="wallet-progress-fill"></span></div><p id="wallet-next" class="form-hint"></p><button type="button" class="btn btn-primary full" id="open-withdraw" aria-expanded="false" aria-controls="withdraw-form">Вывести средства</button></div><form id="withdraw-form" class="panel form-panel hidden"><h3>Заявка на вывод</h3>
+        <div class="panel wallet-progress"><svg class="vilo-art hq-art wallet-art" viewBox="0 0 120 120" aria-hidden="true"><use href="#hq-wallet"></use></svg><div class="home-progress-head"><span class="muted">Доступный баланс</span><strong id="wallet-available">$0.00</strong></div><div class="growth-progress" id="wallet-progress" role="progressbar" aria-label="Прогресс до минимальной суммы вывода" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="wallet-progress-fill"></span></div><p id="wallet-next" class="form-hint"></p><button type="button" class="btn btn-primary full" id="open-withdraw" aria-expanded="false" aria-controls="withdraw-form">Вывести средства</button></div>
+        <details id="personal-deposit" class="panel form-panel">
+          <summary class="btn btn-secondary full">Пополнить личный баланс</summary>
+          <p id="deposit-disabled" class="form-hint">Личные пополнения временно отключены.</p>
+          <form id="personal-deposit-form" class="form-panel hidden">
+            <label for="personal-address">USDT · сеть TRON (TRC20)</label>
+            <input id="personal-address" readonly>
+            <button type="button" class="btn btn-secondary full" id="copy-personal-address">Копировать адрес</button>
+            <p class="form-hint">Переводи только USDT в сети TRC20. После перевода укажи полученную кошельком сумму и TXID. Один перевод можно зачислить только на один баланс. Вывод средств с комиссией 10%.</p>
+            <label for="personal-amount">Сумма в USDT</label>
+            <input id="personal-amount" name="amount" type="number" min="0.01" max="100000" step="0.01" inputmode="decimal" required>
+            <label for="personal-tx">TXID перевода</label>
+            <input id="personal-tx" name="txId" pattern="[0-9a-fA-F]{64}" required autocapitalize="off" spellcheck="false" placeholder="64 символа">
+            <button class="btn btn-primary full" type="submit">Отправить на ручную проверку</button>
+          </form>
+          <p role="status" id="personal-result" class="form-hint"></p>
+          <h3>Последние заявки</h3>
+          <div id="personal-history"></div>
+          <button type="button" class="btn btn-secondary full" id="refresh-personal">Обновить заявки</button>
+        </details>
+        <form id="withdraw-form" class="panel form-panel hidden"><h3>Заявка на вывод</h3>
           <label for="withdraw-method">Способ выплаты</label><select id="withdraw-method" name="method" required class="original-native-method"><option value="">Выбери способ</option><option>USDT (TRC20)</option><option>Криптокошелёк</option><option>Банковская карта</option><option>Другой способ</option></select><div class="vilo-payment-methods" aria-label="Способ выплаты"><button type="button" data-method="USDT (TRC20)"><i>₮</i>USDT (TRC20)<b></b></button><button type="button" data-method="Криптокошелёк"><i>◇</i>Криптокошелёк<b></b></button><button type="button" data-method="Банковская карта"><i>▤</i>Банковская карта<b></b></button><button type="button" data-method="Другой способ"><i>···</i>Другой способ<b></b></button></div><label for="withdraw-amount">Сумма, USD</label><input id="withdraw-amount" name="amount" type="number" min="5" max="10000" step="0.01" placeholder="Например, 5.00" required /><div class="vilo-amounts"><button type="button" data-amount="10">$10</button><button type="button" data-amount="25">$25</button><button type="button" data-amount="50">$50</button><button type="button" data-amount="100">$100</button></div>
           <label for="withdraw-details">Реквизиты</label><textarea id="withdraw-details" name="details" rows="3" maxlength="500" placeholder="Укажи адрес кошелька или необходимые реквизиты" required></textarea>
           <p class="form-hint">Комиссия EARNVILO — 10%. Например, при запросе $50 комиссия составит $5, к выплате — $45 (до возможной комиссии платёжной сети). Заявка проверяется администратором вручную.</p>
