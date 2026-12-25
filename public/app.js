@@ -326,6 +326,10 @@ async function loadApp() {
     $('referral-link').value = referrals.link || 'Ссылка пока недоступна. Открой приложение ещё раз.';
     $('referral-count').textContent = referrals.invited;
     $('referral-earned').textContent = '$' + money(referrals.earned);
+    const address = depositsEnabled ? me.depositAddress : '';
+    $('personal-address').value = address || '';
+    setVisible('personal-deposit-form', Boolean(address));
+    setVisible('deposit-disabled', !address);
     state.user = me; animateBalance(me.balance); $('admin-entry').classList.toggle('hidden', !me.isAdmin); state.tasks = tasks; state.withdrawals = withdrawals; state.advertiser = advertiser; state.support = support;
     $('user-name').textContent = me.firstName || me.username || 'Пользователь';
     $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
@@ -373,6 +377,50 @@ $('proof-form').addEventListener('submit', async event => {
   finally { button.disabled = false; }
 });
 $('close-dialog').addEventListener('click', () => $('proof-dialog').close());
+
+async function refreshPersonalDeposits() {
+  const list = $('personal-history');
+  const labels = {pending:'На проверке',approved:'Зачислено',rejected:'Отклонено'};
+  try {
+    const rows = await api('/api/deposits');
+    list.replaceChildren();
+    if (!rows.length) list.textContent = 'Заявок пока нет.';
+    for (const item of rows) {
+      const row = document.createElement('p');
+      row.className = 'form-hint';
+      row.textContent = '№' + item.id + ' · ' + money(item.amount) + ' USDT · ' + (labels[item.status] || item.status) + ' · ' + item.txId.slice(0,10) + '…';
+      list.append(row);
+    }
+  } catch { list.textContent = 'Не удалось загрузить заявки. Обнови список.'; }
+}
+$('personal-deposit').addEventListener('toggle', () => {
+  if ($('personal-deposit').open) refreshPersonalDeposits();
+});
+$('refresh-personal').addEventListener('click',refreshPersonalDeposits);
+$('copy-personal-address').addEventListener('click',async () => {
+  const field = $('personal-address');
+  if (!field.value) return;
+  try { await navigator.clipboard.writeText(field.value); showToast('Адрес скопирован'); }
+  catch { field.select(); showToast('Скопируй выделенный адрес'); }
+});
+$('personal-deposit-form').addEventListener('submit',async event => {
+  event.preventDefault();
+  const form = event.currentTarget, button = form.querySelector('[type="submit"]');
+  const address = $('personal-address').value, result = $('personal-result');
+  if (!address || button.disabled) return;
+  const amount = Number($('personal-amount').value), txId = $('personal-tx').value.trim();
+  button.disabled = true;
+  result.textContent = 'Отправляем заявку…';
+  try {
+    const response = await api('/api/deposits/verify',{method:'POST',body:JSON.stringify({address,amount,txId})});
+    $('personal-amount').value = '';
+    $('personal-tx').value = '';
+    result.textContent = '№' + response.id + '. ' + response.message;
+  } catch (error) {
+    result.textContent = error.message + ' Проверь список заявок. Не отправляй перевод повторно.';
+  } finally { button.disabled = false; }
+  await refreshPersonalDeposits();
+});
 
 $('withdraw-form').addEventListener('submit', async event => {
   event.preventDefault();
