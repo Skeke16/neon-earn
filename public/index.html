@@ -8,14 +8,16 @@
   <link rel="icon" type="image/svg+xml" href="/earnvilo-logo.svg" />
   <link rel="apple-touch-icon" href="/earnvilo-logo.svg" />
   <title>EARNVILO</title>
+  <link rel="preload" href="/api/health" as="fetch" crossorigin="anonymous" />
+  <style>#app-content.hidden { display: none !important; }</style>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/premium.css?v=4" /><link rel="stylesheet" href="/reference.css?v=1" /><link rel="stylesheet" href="/original.css?v=3" /><link rel="stylesheet" href="/fidelity.css?v=3" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/workspace.css?v=4"><script defer src="/app.js?v=21"></script>
-  <script defer src="/games.js?v=1"></script>
+  <link rel="stylesheet" href="/workspace.css?v=4"><script defer src="/app.js?v=22"></script>
+  <script defer src="/games.js?v=2"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none"><defs>
@@ -38,7 +40,7 @@
     </header>
 
     <section id="loading" class="state-card"><div class="spinner"></div><p>Подключаем EARNVILO…</p></section>
-    <section id="browser-notice" class="state-card hidden"><div class="notice-icon">↗</div><h2>Открой приложение в Telegram</h2><p>Для безопасного входа EARNVILO использует подтверждение Telegram. Перейди в бота и нажми кнопку запуска приложения.</p></section>
+    <section id="browser-notice" class="state-card hidden"><div class="notice-icon">↗</div><h2>Открой приложение в Telegram</h2><p>Для безопасного входа EARNVILO использует подтверждение Telegram. В чате с ботом нажми кнопку запуска приложения.</p><a class="btn btn-primary full" href="https://t.me/EarnviloBot">Открыть @EarnviloBot</a></section>
     <section id="error-state" class="state-card hidden"><div class="notice-icon">!</div><h2>Не удалось загрузить данные</h2><p id="error-message">Проверь подключение и попробуй ещё раз.</p><button class="btn btn-primary" id="retry-btn">Повторить</button></section>
 
     <div id="app-content" class="hidden">
@@ -108,8 +110,8 @@
           <div class="vilo-referral-hero"><svg class="vilo-art hq-art " viewBox="0 0 120 120" aria-hidden="true"><use href="#hq-referral"></use></svg><div><h3>Реферальная программа</h3><p>Приглашай друзей в EARNVILO. Получай бонус только по действующим условиям программы.</p></div></div>
           <label for="referral-link">Твоя ссылка-приглашение</label>
           <div class="copy-row"><input id="referral-link" type="text" readonly value="Загрузка ссылки…"><button class="btn btn-secondary" id="copy-referral-link" type="button">Копировать</button></div>
-          <div class="stats-grid"><article class="stat-card"><span class="stat-value" id="referral-count">0</span><span class="stat-label">Приглашено</span></article><article class="stat-card"><span class="stat-value" id="referral-earned">$0.00</span><span class="stat-label">Заработано с рефералов</span></article><article class="stat-card"><span class="stat-value">3%</span><span class="stat-label">Твой реферальный бонус</span></article></div>
-          <button type="button" class="btn btn-primary full" id="share-referral" disabled>Поделиться приглашением ↗</button><p class="form-hint">Бонус 3% начисляется только после ручной проверки соответствующего депозита администратором. За ожидающие и отклонённые заявки начислений нет.</p><div class="vilo-referral-team"><div class="section-heading"><h2>Моя команда</h2><span id="referral-active-count" class="min-pill">0 активных</span></div><div id="referral-team-list" class="growth-list"></div><div id="referral-activity" class="hidden"></div></div>
+          <div class="stats-grid"><article class="stat-card"><span class="stat-value" id="referral-count">0</span><span class="stat-label">Приглашено</span></article><article class="stat-card"><span class="stat-value" id="referral-earned">$0.00</span><span class="stat-label">Заработано с рефералов</span></article><article class="stat-card"><span class="stat-value" id="referral-rate">—</span><span class="stat-label">Твой реферальный бонус</span></article></div>
+          <button type="button" class="btn btn-primary full" id="share-referral" disabled>Поделиться приглашением ↗</button><p class="form-hint" data-referral-terms></p><div class="vilo-referral-team"><div class="section-heading"><h2>Моя команда</h2><span id="referral-active-count" class="min-pill">0 активных</span></div><div id="referral-team-list" class="growth-list"></div><div id="referral-activity" class="hidden"></div></div>
         </div>
       </section>
 
@@ -159,7 +161,7 @@
 <div class="workspace-tabs support-tabs" role="group" aria-label="Разделы поддержки"><button type="button" data-help-go="new" aria-pressed="true">Новый вопрос</button><button type="button" data-help-go="tickets" aria-pressed="false">Обращения <span id="support-open-count">0</span></button><button type="button" data-help-go="faq" aria-pressed="false">FAQ</button></div>
 <section class="workspace-pane" data-help-pane="new"><form id="support-form" class="panel form-panel"><label for="support-topic">Категория</label><select id="support-topic"><option value="">Выбрать категорию</option><option>Задания и награды</option><option>Вывод средств</option><option>Реклама и пополнения</option><option>Реферальная программа</option><option>Техническая проблема</option><option>Другое</option></select><label for="support-subject">Тема вопроса</label><input id="support-subject" minlength="3" maxlength="120" required placeholder="Кратко опиши проблему"><label for="support-message">Сообщение</label><textarea id="support-message" rows="5" minlength="5" maxlength="2000" required placeholder="Что произошло? Укажи номер задания или заявки, если есть."></textarea><div class="workspace-counter" id="support-counter">0 / 2000</div><p class="form-hint">Не отправляй пароли, коды входа и приватные ключи.</p><button class="btn btn-primary full" type="submit">Отправить обращение</button></form></section>
 <section class="workspace-pane hidden" data-help-pane="tickets"><div class="section-heading"><h2>Мои обращения</h2><button id="support-refresh" type="button" class="btn btn-secondary">Обновить</button></div><div class="workspace-controls"><input id="support-search" type="search" placeholder="Тема или номер" aria-label="Поиск обращений"><select id="support-status" aria-label="Статус обращения"><option value="all">Все</option><option value="open">Ожидают ответа</option><option value="answered">Есть ответ</option></select></div><div id="support-history" class="task-list"></div></section>
-<section class="workspace-pane hidden workspace-faq" data-help-pane="faq"><details><summary>Почему не начислена награда?</summary><p>Награда за задание начисляется после подтверждения выполнения. Проверь статус в разделе «Задания».</p><a href="#tasks-section">Мои задания →</a></details><details><summary>Как вывести средства?</summary><p>Минимум $5. Комиссия EARNVILO — 10%. Заявки проверяются вручную.</p><a href="#balance-page">Кошелёк →</a></details><details><summary>Как пополнить рекламный баланс?</summary><p>Отправь USDT только в сети TRON (TRC20), затем передай TXID на ручную проверку.</p><a href="#advertiser-section">Рекламный кабинет →</a></details><details><summary>Как работают рефералы?</summary><p>Бонус 3% начисляется после проверки соответствующего депозита администратором.</p><a href="#referral-section">Моя ссылка →</a></details><p class="form-hint">Не нашёл ответ? Открой вкладку «Новый вопрос».</p></section></section>
+<section class="workspace-pane hidden workspace-faq" data-help-pane="faq"><details><summary>Почему не начислена награда?</summary><p>Награда за задание начисляется после подтверждения выполнения. Проверь статус в разделе «Задания».</p><a href="#tasks-section">Мои задания →</a></details><details><summary>Как вывести средства?</summary><p>Минимум $5. Комиссия EARNVILO — 10%. Заявки проверяются вручную.</p><a href="#balance-page">Кошелёк →</a></details><details><summary>Как пополнить рекламный баланс?</summary><p>Отправь USDT только в сети TRON (TRC20), затем передай TXID на ручную проверку.</p><a href="#advertiser-section">Рекламный кабинет →</a></details><details><summary>Как работают рефералы?</summary><p data-referral-terms></p><a href="#referral-section">Моя ссылка →</a></details><p class="form-hint">Не нашёл ответ? Открой вкладку «Новый вопрос».</p></section></section>
 <footer>EARNVILO <span>•</span> Работает внутри Telegram</footer>
     </div>
   </main>
