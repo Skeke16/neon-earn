@@ -135,6 +135,13 @@ try {
   await user.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await user.locator('#balance-summary .balance-crystal').evaluate(el=>getComputedStyle(el).animationName),'none');
   await user.emulateMedia({reducedMotion:'no-preference'});
+  // Ensure the artwork on the real mobile page is decoded, not a blank placeholder.
+  await user.waitForFunction(()=>['hero','actions','rewards'].every(sheet=>document.documentElement.classList.contains('ready-'+sheet)));
+  for(const selector of ['.balance-crystal','.rank-art','.vilo-quick a:first-child svg','.vilo-quick a:last-child svg','.ev-account .gem']){
+    const art=await user.locator(selector).evaluate(el=>({image:getComputedStyle(el).backgroundImage,size:el.getBoundingClientRect().width}));
+    assert.ok(art.image.includes('.webp') && art.size>=28, selector+' should show artwork');
+  }
+  assert.equal(await user.locator('#bottom-nav .ev-line').count(),5);
   await capture('01-home');
   await user.click('[data-tab="menu"]');
   await user.click('[data-tab="ads"]');
@@ -225,6 +232,11 @@ try {
   await user.click('.vilo-quick a[href="#games-section"]');
   await user.locator('#games-section').waitFor();
   assert.equal(await user.locator('#games-section #spin-game').count(),1);
+  await capture('14-games');
+  await user.click('[data-game-start="memory"]');
+  await user.locator('[data-memory]').first().click();
+  await user.locator('[data-memory] .gem').waitFor();
+  await user.click('[data-game-back]');
   await user.click('#spin-game');
   await user.locator('#games-section').waitFor();
   await user.locator('#game-stage:not(.hidden)').waitFor();
@@ -317,6 +329,8 @@ try {
     await wallet.setViewportSize({width,height:812});
     assert.ok(await wallet.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'deposit view fits '+width);
   }
+  await wallet.setViewportSize({width:375,height:812});
+  if(previewDir) await wallet.screenshot({path:previewDir+'/15-deposit.png',animations:'disabled'});
   await wallet.fill('#personal-amount','1.05');
   await wallet.fill('#personal-tx',txId);
   await wallet.click('#personal-deposit-form [type=submit]');

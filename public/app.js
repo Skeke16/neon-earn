@@ -25,12 +25,13 @@ async function api(path, options = {}) {
 function setVisible(id, visible) { $(id).classList.toggle('hidden', !visible); }
 
 function taskIcon(type) {
-  const symbols = {subscribe:'➤',like:'♥',repost:'↗',comment:'★',other:'✦'};
+  const symbols = {subscribe:'plane',like:'heart',repost:'share',comment:'chat',other:'star'};
   const safeType = Object.hasOwn(symbols, type) ? type : 'other';
-  return '<span class="task-type-icon '+safeType+'" aria-hidden="true">'+symbols[safeType]+'</span>';
+  return '<span class="task-type-icon '+safeType+'" aria-hidden="true"><span class="gem gem-'+symbols[safeType]+'"></span></span>';
 }
 function animateBalance(value) {
   const el = $('balance'), target = Number(value) || 0;
+  el.classList.toggle('long-amount',target >= 10000);
   const from = Number(el.textContent) || 0;
   cancelAnimationFrame(animateBalance.frame || 0);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || from === target) { el.textContent=money(target); return; }
@@ -87,8 +88,10 @@ function activeStreak(daily) {
 function renderDashboard() {
   const g = state.growth, me = state.user;
   if (!g || !me) return;
-  $('home-greeting').textContent = 'Привет, ' + (me.firstName || me.username || 'друг') + '! 👋';
+  $('home-greeting').textContent = 'Привет, ' + (me.firstName || me.username || 'друг') + '!';
   const rank = rankName(g.level);
+  document.getElementById("level-number").textContent = g.level;
+  document.querySelector('.ev-account').hidden = false;
   $('home-rank').textContent = 'Уровень '+g.level+' — '+rank;
   $('profile-display-name').textContent = me.firstName || me.username || 'Пользователь';
   $('profile-display-level').textContent = 'Уровень '+g.level+' — '+rank;
@@ -152,9 +155,9 @@ $('support-message').addEventListener('input',()=>{$('support-counter').textCont
 $('support-refresh').addEventListener('click',async()=>{const b=$('support-refresh');b.disabled=true;try{state.support=await api('/api/support');renderSupport();showToast('Обращения обновлены');}catch(e){showToast(e.message);}finally{b.disabled=false;}});
 
 function achievementArt(key) {
-  const art = {first_task:'check',tasks_10:'coins',tasks_50:'bolt',referral_1:'team',referral_5:'team',streak_7:'flame'};
+  const art = {first_task:'star',tasks_10:'badge',tasks_50:'trophy',referral_1:'team',referral_5:'gift',streak_7:'bolt'};
   const id = Object.hasOwn(art,key) ? art[key] : 'star';
-  return '<svg class="achievement-emblem hq-art" viewBox="0 0 120 120" aria-hidden="true"><use href="#hq-'+id+'"></use></svg>';
+  return '<span class="achievement-emblem gem gem-'+id+'" aria-hidden="true"></span>';
 }
 const previouslyUnlocked = new Set();
 let hasAchievementSnapshot = false;
@@ -254,7 +257,7 @@ function renderCampaignList(){
   const campaigns=all.filter(x=>(filter==='all'||x.status===filter)&&(!query||String(x.title).toLowerCase().includes(query)));
   $('campaign-history').innerHTML=campaigns.length?campaigns.map(x=>{
     const total=Math.max(0,Number(x.quantity)||0),done=Math.max(0,Number(x.paidCount)||0),progress=total?Math.min(100,100*done/total):0;
-    return '<article class="task-card workspace-campaign"><div class="workspace-ticket-top"><span class="muted">№'+escapeHtml(x.id)+' · '+(labels[x.taskType]||'Задание')+'</span><span class="task-status '+escapeHtml(x.status)+'">'+(labels[x.status]||'Неизвестный статус')+'</span></div><h3>'+escapeHtml(x.title)+'</h3><div class="workspace-progress-label"><span>Подтверждено</span><strong>'+done+' / '+total+'</strong></div><div class="growth-progress" role="progressbar" aria-label="Выполнения" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><span style="width:'+progress+'%"></span></div><div class="workspace-money-row"><span>Бюджет $'+money(x.totalBudget)+'</span><strong>Всего $'+money(x.chargedTotal??x.totalBudget)+'</strong></div><p class="form-hint">Комиссия 15%: $'+money(x.platformFee||0)+'</p></article>';
+    return '<article class="task-card workspace-campaign"><div class="workspace-ticket-top">'+taskIcon(x.taskType)+'<span class="muted">№'+escapeHtml(x.id)+' · '+(labels[x.taskType]||'Задание')+'</span><span class="task-status '+escapeHtml(x.status)+'">'+(labels[x.status]||'Неизвестный статус')+'</span></div><h3>'+escapeHtml(x.title)+'</h3><div class="workspace-progress-label"><span>Подтверждено</span><strong>'+done+' / '+total+'</strong></div><div class="growth-progress" role="progressbar" aria-label="Выполнения" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><span style="width:'+progress+'%"></span></div><div class="workspace-money-row"><span>Бюджет $'+money(x.totalBudget)+'</span><strong>Всего $'+money(x.chargedTotal??x.totalBudget)+'</strong></div><p class="form-hint">Комиссия 15%: $'+money(x.platformFee||0)+'</p></article>';
   }).join(''):'<div class="panel empty">'+(all.length?'Нет кампаний по выбранному фильтру.':'Кампаний пока нет. Создай первое задание.')+'</div>';
 }
 $('campaign-search').addEventListener('input',renderCampaignList);
@@ -277,7 +280,7 @@ function renderLedger(items) {
   const total = items.reduce((sum,item)=>{const t=new Date(item.createdAt);const amount=Number(item.amount);return Number.isFinite(t.getTime())&&localDate(t)===today&&Number.isFinite(amount)&&amount>0?sum+amount:sum;},0);
   $('today-earned').textContent='Поступления сегодня: +$'+money(total);
   $('ledger-list').innerHTML = items.length ? items.map(item =>
-    '<div class="history-row"><div class="history-main"><strong>' + escapeHtml(item.description) + '</strong><small>' +
+    '<div class="history-row"><div class="history-main"><strong><span aria-hidden="true" class="gem gem-'+(Number(item.amount)<0?'withdraw':'deposit')+'"></span>' + escapeHtml(item.description) + '</strong><small>' +
     escapeHtml(new Date(item.createdAt).toLocaleString('ru-RU')) + '</small></div><span class="history-amount ' +
     (Number(item.amount) >= 0 ? 'positive' : 'negative') + '">' + (Number(item.amount) > 0 ? '+' : '') +
     '$' + money(item.amount) + '</span></div>').join('') : '<p class="empty">Пока операций нет</p>';
@@ -285,7 +288,7 @@ function renderLedger(items) {
 function renderWithdrawals(items) {
   const labels = { pending:'На проверке', approved:'Одобрена · ожидает выплаты', paid:'Выплачена', rejected:'Отклонена' };
   $('withdrawals-list').innerHTML = items.length ? items.map(item =>
-    '<div class="history-row"><div class="history-main"><strong>$' + money(item.amount) + ' · комиссия $' + money(item.fee) + ' · к выплате $' + money(item.netAmount ?? item.amount) + ' · ' + escapeHtml(item.method) +
+    '<div class="history-row"><div class="history-main"><strong><span aria-hidden="true" class="gem gem-withdraw"></span>$' + money(item.amount) + ' · комиссия $' + money(item.fee) + ' · к выплате $' + money(item.netAmount ?? item.amount) + ' · ' + escapeHtml(item.method) +
     '</strong><small>' + escapeHtml(new Date(item.createdAt).toLocaleString('ru-RU')) +
     (item.note ? ' · ' + escapeHtml(item.note) : '') + '</small></div><span class="task-status ' +
     escapeHtml(item.status) + '">' + (labels[item.status] || 'Неизвестный статус') + '</span></div>').join('')

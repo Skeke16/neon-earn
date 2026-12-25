@@ -1,0 +1,165 @@
+/* High-density artwork. Master cells: 627px (heroes) and 418px (utilities). */
+body[data-design] .gem {
+  display:inline-block; width:var(--size,26px);height:var(--size,26px);flex:none;
+  padding:0;border:0;border-radius:0;vertical-align:middle;pointer-events:none;
+  background:transparent var(--sheet) var(--x,0%) var(--y,0%)/var(--grid,300%) var(--grid,300%) no-repeat!important;
+}
+html.ready-hero svg[data-gem],html.ready-actions svg[data-gem],html.ready-rewards svg[data-gem]{
+  background-size:var(--grid,300%) var(--grid,300%)!important;
+  background-repeat:no-repeat!important;background-position:var(--x,0%) var(--y,0%)!important;
+  border:none!important;box-shadow:none!important;background-color:transparent!important;
+}
+.gem-crystal,.gem-wallet,.gem-megaphone,.gem-badge,[data-gem=crystal],[data-gem=wallet],[data-gem=badge]{
+  --sheet:url('/art/hero.webp?v=1');--grid:200%;
+}
+.gem-wallet,.gem-badge,[data-gem=wallet],[data-gem=badge]{--x:100%}
+.gem-megaphone,.gem-badge,[data-gem=badge]{--y:100%}
+.gem-plane,.gem-chat,.gem-heart,.gem-pad,.gem-gift,.gem-share,.gem-withdraw,.gem-deposit,.gem-rocket,[data-gem=pad],[data-gem=gift]{
+  --sheet:url('/art/actions.webp?v=1')
+}
+.gem-fox,.gem-trophy,.gem-support,.gem-team,.gem-bolt,.gem-star,.gem-bulb,.gem-cards,.gem-dice,
+[data-gem=fox],[data-gem=team],[data-gem=bolt],[data-gem=star]{--sheet:url('/art/rewards.webp?v=1')}
+.gem-chat,.gem-gift,.gem-deposit,.gem-trophy,.gem-bolt,.gem-cards,[data-gem=gift],[data-gem=bolt]{--x:50%}
+.gem-heart,.gem-share,.gem-rocket,.gem-support,.gem-star,.gem-dice,[data-gem=star]{--x:100%}
+.gem-pad,.gem-gift,.gem-share,.gem-team,.gem-bolt,.gem-star,[data-gem=gift],[data-gem=pad],[data-gem=team],[data-gem=bolt],[data-gem=star]{--y:50%}
+.gem-withdraw,.gem-deposit,.gem-rocket,.gem-bulb,.gem-cards,.gem-dice{--y:100%}
+.ready-hero :is([data-gem=crystal],[data-gem=wallet],[data-gem=badge]),
+.ready-actions :is([data-gem=gift],[data-gem=pad]),
+.ready-rewards :is([data-gem=fox],[data-gem=team],[data-gem=bolt],[data-gem=star]){
+  background-image:var(--sheet)!important;
+}
+.ready-hero :is([data-gem=crystal],[data-gem=wallet],[data-gem=badge]) use,
+.ready-actions :is([data-gem=gift],[data-gem=pad]) use,
+.ready-rewards :is([data-gem=fox],[data-gem=team],[data-gem=bolt],[data-gem=star]) use{opacity:0}
+body[data-design] .ev-line{
+  width:19px;height:19px;flex:none;vertical-align:middle;fill:none;stroke:currentColor;
+  stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;pointer-events:none;
+}
+body[data-design] .ev-line.line-more{stroke-width:3.2}
+body[data-design] .brand .ev-mark{display:block;width:34px;height:30px;flex:none;filter:none}
+body[data-design] .brand,body[data-design] .brand .brand-light{
+  letter-spacing:.1px!important;color:#faf9ff!important;background:none!important;
+  -webkit-text-fill-color:#faf9ff!important;text-shadow:none!important
+}
+body[data-design] .topbar{align-items:center!important;gap:8px}
+.ev-account:not([hidden]){display:grid;place-items:center;--size:33px;flex:none;width:40px;height:40px;border:1px solid #614893;border-radius:50%;background:#241e42;margin-left:auto}
+.ev-account[hidden]{display:none!important}
+body[data-design] #admin-entry:not(.hidden){font-size:11px!important;padding:6px 8px!important;min-width:0}
+#browser-notice .login-art,#error-state .login-art{--size:84px;margin-bottom:12px}
+body[data-design] .btn{gap:7px}
+body[data-design] .btn-primary:not(:disabled){
+  background:linear-gradient(120deg,#7236ee,#933af7 55%,#672de6)!important;border:1px solid #a46bff!important;
+  box-shadow:inset 0 1px 0 #ffffff24,0 4px 13px #4111952e!important;color:white!important
+}
+body[data-design] .btn-primary:before{content:none!important}
+body[data-design] .gem-heading{display:flex;gap:9px;align-items:center;--size:40px;min-width:0}
+body[data-design] .gem-heading .gem{margin:0}
+body[data-design] .task-type-icon[class]{
+  display:grid!important;place-items:center;--size:40px;flex:none;width:40px!important;height:40px!important;
+  background:none!important;box-shadow:none!important;border:none!important;overflow:visible!important;transform:none!important
+}
+body[data-design] .task-type-icon:before,body[data-design] .task-type-icon:after{content:none!important}
+body[data-design] .reward{color:#63f6b4!important;text-shadow:none!important}
+body[data-design] .task-title-wrap{min-width:0;gap:10px}
+body[data-design] .history-main strong .gem{--size:24px;margin-right:6px}
+body[data-design] #task-types button{display:inline-flex;align-items:center;gap:5px;min-height:36px!important;--size:22px}
+body[data-design] #task-types .ev-line{height:16px;width:16px}
+.vilo-filter-panel summary .ev-line{margin-right:7px}
+body[data-design] .vilo-payment-methods i{display:grid;place-items:center;font-style:normal}
+#home-page .vilo-greeting p,#home-page .vilo-greeting .greeting-fox{display:none!important}
+#home-page .vilo-greeting{padding:3px 0 10px!important;min-height:0!important;margin:0!important}
+#home-page .vilo-greeting #home-greeting{font-size:clamp(21px,6.1vw,26px)!important;line-height:1.2!important;overflow-wrap:anywhere}
+#home-page #balance-summary,#balance-page .panel.wallet-progress,#advertiser-page .panel.workspace-balance{
+  background:radial-gradient(ellipse at 76% 10%,#783edd7a,transparent 51%),linear-gradient(132deg,#41258a,#271953 50%,#191337)!important;
+  box-shadow:inset 0 1px 1px #e9d8ff22,0 6px 18px #04031135!important;border:1px solid #7040b4!important;border-radius:20px!important
+}
+#home-page #balance-summary{isolation:isolate;min-height:141px!important;padding:17px 14px!important;margin:0 0 10px!important}
+#home-page #balance-summary:before,#home-page #balance-summary:after,#home-page #balance-summary .hero-orbit{display:none!important}
+#home-page #balance-summary .balance-crystal.hq-art{
+  position:absolute!important;inset:50% 2% auto auto!important;translate:0 -50%;width:clamp(98px,33vw,143px)!important;
+  height:clamp(98px,33vw,143px)!important;filter:none!important;opacity:1!important;z-index:-1!important
+}
+#home-page #balance-summary .currency{color:white!important;text-shadow:none!important}
+#home-page #today-earned{color:#65ffb8!important;font-weight:750!important;font-size:12px!important;white-space:normal!important}
+#home-page #balance-summary .hero-bottom{max-width:68%;gap:5px}
+#home-page #balance-summary .balance-line{max-width:65%;min-width:0}
+#home-page #balance-summary #balance{overflow-wrap:anywhere;line-height:1.12!important}
+#home-page #balance-summary #balance.long-amount{font-size:clamp(18px,5vw,25px)!important}
+#home-page .home-actions .btn{min-height:46px!important;flex-direction:row!important;font-size:14px!important;gap:8px!important}
+#home-page .home-actions .btn svg.ev-line{width:21px!important;height:21px!important}
+#home-page .home-progress .rank-art[data-gem]{right:9px!important;width:56px!important;height:56px!important;top:9px!important;filter:none!important}
+#home-page .home-recommendations .section-heading h2{font-size:19px!important}
+#home-page .home-recommendations .section-heading a{font-size:12px!important;color:#c3a1ff}
+#home-page .home-recommendations .recommended-task{background:linear-gradient(110deg,#1c1c39,#19172f)!important;border:1px solid #3c355d!important;box-shadow:none!important}
+#home-page .home-recommendations .recommended-task strong{font-size:13px!important;overflow-wrap:anywhere}
+#home-page .vilo-quick a:nth-child(n){height:100px!important;font-size:13px!important;gap:2px!important;background:linear-gradient(145deg,#292247,#15162c)!important;border:1px solid #483c73!important;box-shadow:none!important}
+#home-page .vilo-quick a .hq-art[data-gem]{width:65px!important;height:65px!important;filter:none!important}
+#menu-index .hub-row .hub-icon svg[data-gem],#menu-index .hub-row .hub-icon .gem{width:37px!important;height:37px!important;filter:none!important}
+#menu-index .hub-row .hub-icon{background:none!important;border:none!important;box-shadow:none!important}
+#menu-page .hub-mascot,#growth-section .original-daily .daily-gift[data-gem],#profile-page .profile-fox[data-gem],
+#balance-page .wallet-progress .wallet-art[data-gem],#menu-page .achievement-emblem.gem{filter:none!important}
+#balance-page .wallet-progress .wallet-art[data-gem]{width:99px!important;height:99px!important;top:1px!important;right:8px!important}
+#balance-page #wallet-next{padding-right:83px;line-height:1.4;min-height:29px}
+#balance-page #wallet-available{overflow-wrap:anywhere;line-height:1.14}
+#balance-page #open-withdraw,#balance-page #personal-deposit summary{--size:32px;display:flex!important;align-items:center;justify-content:center;gap:9px;min-height:49px!important;font-size:13px!important;cursor:pointer}
+#balance-page #personal-deposit summary::-webkit-details-marker{display:none}
+#balance-page #personal-deposit{margin-bottom:14px;min-width:0}
+#balance-page #personal-deposit:not([open]){padding:0!important;box-shadow:none!important;border:0!important;background:none!important}
+#balance-page #personal-deposit[open] summary{margin-bottom:14px}
+#balance-page #personal-deposit-form{min-width:0}
+body[data-design] .workspace-illustration{--size:94px;justify-self:center;align-self:center}
+body[data-design] .workspace-tabs button .gem{display:block;--size:27px;margin:0 auto 4px!important;padding:0!important;border-radius:0!important;box-shadow:none!important}
+body[data-design] .workspace-tabs button{line-height:1.25;overflow-wrap:anywhere}
+#advertiser-page .workspace-balance{min-height:117px;align-items:center}
+#advertiser-page .workspace-ticket-top .task-type-icon{--size:30px;width:30px!important;height:30px!important}
+#advertiser-page .workspace-ticket-top{flex-wrap:wrap}
+body[data-design] .game-card .game-model{--size:52px;justify-self:center}
+body[data-design] .memory-grid .gem{--size:min(10vw,50px)}
+body[data-design] .vilo-ai-link .gem{--size:26px}
+body[data-design] .admin-tabs button{font-size:clamp(9px,2.6vw,12px)!important}
+body[data-design] #bottom-nav:not(.hidden){
+  display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;align-items:stretch!important;
+  padding:5px!important;height:65px!important;min-height:65px!important;max-height:65px!important;gap:2px!important;
+  background:#121126fa!important;border:1px solid #393154!important;box-shadow:0 -5px 18px #09072155!important;
+  border-radius:19px!important
+}
+body[data-design] #bottom-nav .nav-item{
+  min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  height:auto!important;padding:3px 0!important;gap:4px!important;color:#e5e1fa!important;filter:none!important;
+  background:none!important;border-radius:14px!important;box-shadow:none!important;transform:none!important
+}
+body[data-design] #bottom-nav .nav-item:before,body[data-design] #bottom-nav .nav-item:after{display:none!important}
+body[data-design] #bottom-nav .nav-item.active{background:linear-gradient(145deg,#8e48ff,#602bd3)!important;color:white!important}
+body[data-design] #bottom-nav .nav-item .ev-line{width:23px!important;height:23px!important;stroke-width:1.75!important;fill:none!important;stroke:currentColor!important;transform:none!important;filter:none!important}
+body[data-design] #bottom-nav .nav-item span:not(.vilo-orb){position:static!important;font-size:clamp(9px,2.6vw,11px)!important;line-height:1.15!important;white-space:nowrap!important;color:inherit!important}
+@media(max-width:350px){
+  body[data-design] .workspace-illustration{--size:74px}
+  #home-page #balance-summary{padding:14px 11px!important}
+  #home-page #today-earned{font-size:11px!important}
+  body[data-design] .brand .ev-mark{width:27px}
+  body[data-design] .topbar .brand{font-size:18px!important;gap:5px!important}
+  body[data-design] #admin-entry:not(.hidden){font-size:10px!important}
+  body[data-design] .gem-heading{--size:32px}
+  body[data-design] .game-card .game-model{grid-row:1/3;--size:38px}
+}
+@keyframes ev-select{0%{translate:0 3px;scale:.88}60%{translate:0 -2px;scale:1.08}100%{translate:0 0;scale:1}}
+@keyframes ev-lift{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-3px) rotate(2deg)}}
+@keyframes ev-arrive{from{opacity:.3;translate:0 4px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:no-preference){
+  body[data-design] #bottom-nav .nav-item.active .ev-line,
+  .workspace-tabs [aria-pressed=true] .gem,.vilo-types [aria-pressed=true] .gem,.memory-grid .flipped .gem{animation:ev-select .32s ease-out!important}
+  .workspace-illustration,.login-art{animation:ev-lift 5s ease-in-out infinite}
+  .gem-heading .gem,.game-model,.ev-account .gem{animation:ev-arrive .3s ease-out}
+  #personal-deposit[open] summary .gem,#open-withdraw[aria-expanded=true] .gem{animation:ev-select .35s ease-out}
+  @media(hover:hover){.btn:hover .gem,.hub-row:hover svg[data-gem],.game-card:hover .gem{translate:0 -2px;transition:translate .16s ease}}
+}
+@media(prefers-reduced-motion:reduce){
+  body[data-design] :is(.gem,.ev-line,[data-gem],.nav-item,.btn,.vilo-art){animation:none!important;transition:none!important}
+  body[data-design] #balance-summary .balance-crystal.hq-art,body[data-design] #growth-section .original-daily .daily-gift,body[data-design] #home-page .home-progress .rank-art{animation:none!important}
+}
+body.motion-paused .gem,body.motion-paused .ev-line{animation-play-state:paused!important}
+@media(max-width:600px){body[data-design] .game-card .game-model{grid-row:1/3;--size:44px}}
+body[data-design] #home-page .home-progress .rank-art text{fill:white;stroke:none;font:800 43px system-ui}
+body[data-design] #home-page #balance-summary .hero-label{margin:0!important}
+body[data-design] .vilo-payment-methods .line-more{stroke-width:3}
+body[data-design] .vilo-types button[aria-pressed="true"]{background:#6633c5;border-color:#a578ff;box-shadow:none;color:white}
