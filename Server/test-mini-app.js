@@ -66,7 +66,8 @@ try {
   await admin.locator('#vilo-ai-status').filter({hasText:'Данные обновлены'}).waitFor();
   assert.equal(await admin.locator('#vilo-ai-metrics .stat-card').count(),8);
   assert.equal(await admin.locator('[data-ai-go]').count(),8);
-  if (previewDir) await admin.screenshot({path:previewDir+"/16-admin.png",animations:"disabled",fullPage:true});
+  console.log("LAYOUT", await admin.evaluate(()=>[document.body.scrollWidth,document.body.scrollHeight,...[".vilo-ai-link",".vilo-ai-link .gem","main"].map(s=>document.querySelector(s).getBoundingClientRect().toJSON())]));
+  if (previewDir) await admin.screenshot({path:previewDir+"/16-admin.png",timeout:20000});
   for(const name of ['diagnostics','risk','finance','moderation','support','development','chat','users']){
     await admin.click('[data-ai-go="'+name+'"]');
     await admin.locator('[data-ai-pane="'+name+'"]').waitFor();
