@@ -16,10 +16,7 @@ function authHeaders() {
   return headers;
 }
 async function api(path, options = {}) {
-  const response = await fetch(path, { ...options, headers: { ...authHeaders(), ...(options.headers || {}) } });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || ('Ошибка запроса (' + response.status + ')'));
-  return data;
+  return earnviloRequest(path, { ...options, headers: { ...authHeaders(), ...(options.headers || {}) } });
 }
 function setVisible(id, visible) { $(id).classList.toggle('hidden', !visible); }
 
@@ -296,9 +293,8 @@ async function loadApp() {
   setVisible('error-state', false); setVisible('browser-notice', false);
   setVisible('app-content', false); setVisible('bottom-nav', false);
   try {
-    const response = await fetch('/api/health');
-    if (!response.ok) throw new Error('Сервис временно недоступен. Попробуй ещё раз чуть позже.');
-    const health = await response.json();
+    const health = await earnviloRequest('/api/health');
+    if (health.ok !== true) throw new Error('Сервис временно недоступен. Попробуй ещё раз чуть позже.');
     state.demo = Boolean(health.demoMode);
     const depositsEnabled = health.depositsEnabled === true;
     $('referral-rate').textContent = depositsEnabled ? '3%' : 'Пауза';
