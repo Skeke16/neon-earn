@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import rateLimit from 'express-rate-limit';
 import { registerGrowthRoutes } from './growth.js';
-import { isCentAmount } from './amounts.js';
+import { isCentAmount, percentFee, campaignRefund } from './amounts.js';
 import { channelLinkError, channelUsernameFromUrl } from './telegram-channel.js';
 import { startTelegramBot, notifyAdmin, notifyUser, stopTelegramBot, getBotUsername } from './bot.js';
 
@@ -509,12 +509,12 @@ app.post('/api/withdrawals', auth, (req, res) => {
     const user = db.prepare('SELECT balance FROM users WHERE id=?').get(req.user.id);
     const pending = db.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM withdrawals WHERE user_id=? AND status='pending'").get(req.user.id).n;
     if (Math.round((user.balance - pending) * 100) < Math.round(amount * 100)) throw new Error('Недостаточно средств для вывода');
-    const fee=Math.round(amount*0.10*100)/100; const netAmount=Math.round((amount-fee)*100)/100; db.prepare('INSERT INTO withdrawals (user_id,amount,fee,net_amount,method,details) VALUES (?,?,?,?,?,?)').run(req.user.id,amount,fee,netAmount,method,details);
+    const fee=percentFee(amount,10); const netAmount=Math.round((amount-fee)*100)/100; db.prepare('INSERT INTO withdrawals (user_id,amount,fee,net_amount,method,details) VALUES (?,?,?,?,?,?)').run(req.user.id,amount,fee,netAmount,method,details);
   });
 
   try {
     tx();
-    const fee=Math.round(amount*0.10*100)/100; const netAmount=Math.round((amount-fee)*100)/100; notifyAdmin('EARNVILO: заявка на вывод $'+amount.toFixed(2)+'. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Способ: '+method+'. Проверь реквизиты в панели администратора.'); res.json({ok:true,fee,netAmount,message:'Заявка отправлена. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+' (до комиссии платёжной сети).'});
+    const fee=percentFee(amount,10); const netAmount=Math.round((amount-fee)*100)/100; notifyAdmin('EARNVILO: заявка на вывод $'+amount.toFixed(2)+'. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Способ: '+method+'. Проверь реквизиты в панели администратора.'); res.json({ok:true,fee,netAmount,message:'Заявка отправлена. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+' (до комиссии платёжной сети).'});
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -545,13 +545,16 @@ app.post('/api/admin/submissions/:id/review', admin, (req, res) => {
     db.prepare("UPDATE submissions SET status=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?")
       .run(approved ? 'approved' : 'rejected', submission.id);
 
+    const taskRow = db.prepare('SELECT reward,campaign_id,active FROM tasks WHERE id=?').get(submission.task_id);
     if (approved) {
-      const taskRow = db.prepare('SELECT reward,campaign_id FROM tasks WHERE id=?').get(submission.task_id);
       const reward = taskRow.reward;
       db.prepare('UPDATE users SET balance=balance+? WHERE id=?').run(reward, submission.user_id);
       if (taskRow.campaign_id) db.prepare('UPDATE advertiser_campaigns SET paid_count=paid_count+1 WHERE id=?').run(taskRow.campaign_id);
       db.prepare('INSERT INTO ledger (user_id,amount,kind,description) VALUES (?,?,?,?)')
         .run(submission.user_id, reward, 'credit', 'Вознаграждение за задание');
+    } else if (taskRow.campaign_id && !taskRow.active) {
+      const campaign = db.prepare("SELECT * FROM advertiser_campaigns WHERE id=? AND status='closed'").get(taskRow.campaign_id);
+      if (campaign) refundPlaces(campaign,submission.task_id,1);
     }
   });
 
@@ -656,15 +659,26 @@ app.get('/api/admin/tasks', admin, (_req, res) => {
   res.json(db.prepare("SELECT t.id,t.title,t.description,t.reward,t.url,t.active,t.created_at AS createdAt,COALESCE(ac.task_type,t.task_type,'other') AS task_type,(SELECT COUNT(*) FROM submissions s WHERE s.task_id=t.id AND s.status='approved') AS completed FROM tasks t LEFT JOIN advertiser_campaigns ac ON ac.task_id=t.id ORDER BY t.id DESC LIMIT 200").all());
 });
 
-// Soft-delete hides the task while preserving submission and payment history.
+function refundPlaces(campaign,taskId,delta=null) {
+  const {n}=db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE task_id=? AND status='pending'").get(taskId);
+  const refund=campaignRefund(campaign,n,delta);
+  db.prepare('UPDATE users SET advertiser_balance=ROUND(advertiser_balance+?,2) WHERE id=?').run(refund,campaign.user_id);
+  return refund;
+}
 app.delete('/api/admin/tasks/:id', admin, (req, res) => {
-  const task = db.prepare('SELECT id,active FROM tasks WHERE id=?').get(req.params.id);
-  if (!task) return res.status(404).json({ error: 'Задание не найдено.' });
-  if (!task.active) return res.json({ ok: true, message: 'Задание уже удалено.' });
-  db.prepare('UPDATE tasks SET active=0 WHERE id=?').run(task.id);
-  res.json({ ok: true, message: 'Задание удалено из активного списка. История выполнений сохранена.' });
+  const result=db.transaction(()=>{
+    const task=db.prepare('SELECT id,active,campaign_id FROM tasks WHERE id=?').get(req.params.id);
+    if(!task)return null;
+    if(!task.active)return {ok:true,refund:0,message:'Задание уже удалено.'};
+    db.prepare('UPDATE tasks SET active=0 WHERE id=?').run(task.id);
+    const campaign=task.campaign_id && db.prepare("SELECT * FROM advertiser_campaigns WHERE id=? AND status='approved'").get(task.campaign_id);
+    const refund=campaign ? refundPlaces(campaign,task.id) : 0;
+    if(campaign)db.prepare("UPDATE advertiser_campaigns SET status='closed' WHERE id=?").run(campaign.id);
+    return {ok:true,refund,message:'Задание удалено из активного списка. История выполнений сохранена.'};
+  })();
+  if(!result)return res.status(404).json({error:'Задание не найдено.'});
+  res.json(result);
 });
-
 
 app.get('/api/support', auth, (req,res) => {
   res.json(db.prepare('SELECT id,subject,message,status,admin_reply AS adminReply,created_at AS createdAt,replied_at AS repliedAt FROM support_tickets WHERE user_id=? ORDER BY id DESC LIMIT 50').all(req.user.id));
@@ -742,7 +756,7 @@ app.post('/api/admin/deposits/:id/review', admin, (req,res) => {
           .run(item.user_id,item.amount,'credit','Пополнение USDT TRC20 · '+item.tx_id.slice(0,12)+'…');
         const referral = db.prepare('SELECT referred_by FROM users WHERE id=?').get(item.user_id);
         if (referral?.referred_by) {
-          const commission = Math.round(item.amount * 3) / 100;
+          const commission = percentFee(item.amount,3);
           if (commission > 0) {
             db.prepare('INSERT INTO referral_commissions (deposit_id,referrer_id,referred_user_id,amount) VALUES (?,?,?,?)')
               .run(item.id, referral.referred_by, item.user_id, commission);
@@ -788,7 +802,7 @@ app.post('/api/advertiser/campaigns', auth, (req,res) => {
   if(rawUrl){try{const parsed=new URL(rawUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error();safeUrl=parsed.toString();}catch{return res.status(400).json({error:'Ссылка должна начинаться с HTTP или HTTPS'});}}
   if (type === 'subscribe' && !channelUsernameFromUrl(safeUrl)) return res.status(400).json({ error: channelLinkError });
   if(!safeUrl&&type!=='other') return res.status(400).json({error:'Добавь ссылку на канал или публикацию'});
-  const total=Math.round(reward*quantity*100)/100; const platformFee=Math.round(total*0.15*100)/100; const chargedTotal=Math.round((total+platformFee)*100)/100;
+  const total=Math.round(reward*quantity*100)/100; const platformFee=percentFee(total,15); const chargedTotal=Math.round((total+platformFee)*100)/100;
   try {
     const campaignId=db.transaction(()=>{
       const user=db.prepare('SELECT advertiser_balance FROM users WHERE id=?').get(req.user.id);
