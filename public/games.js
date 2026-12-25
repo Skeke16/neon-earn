@@ -19,10 +19,14 @@ function initMiniGames() {
   active='quiz';const selected=[...questions].sort(()=>Math.random()-.5).slice(0,5);let i=0,score=0;
   const draw=()=>{
    if(i>=5){render('<div class="game-topline"><span class="eyebrow">ВИКТОРИНА ЗАВЕРШЕНА</span><strong>'+score+' / 5</strong></div><h3>'+(score===5?'Идеально! 🏆':score>=3?'Отличный результат! ⚡':'Хорошая попытка! 💪')+'</h3><p>Правильных ответов: '+score+' из 5.</p><div class="game-controls"><button class="btn btn-primary" type="button" data-game-start="quiz">Ещё раз</button>'+back+'</div>');return;}
-   const q=selected[i];render('<div class="game-topline"><span class="eyebrow">ВОПРОС '+(i+1)+' ИЗ 5</span><strong>'+score+' очк.</strong></div><div class="game-progress"><span style="width:'+(i/5*100)+'%"></span></div><h3>'+q.q+'</h3><div class="game-options">'+q.a.map((v,n)=>'<button class="btn btn-secondary game-option" type="button" data-quiz-answer="'+n+'">'+v+'</button>').join('')+'</div><p class="game-feedback" id="quiz-feedback"></p>'+back);
+   const q=selected[i];render('<div class="game-topline"><span class="eyebrow">ВОПРОС '+(i+1)+' ИЗ 5</span><strong id="quiz-score" aria-live="polite">'+score+' очк.</strong></div><div class="game-progress"><span style="width:'+(i/5*100)+'%"></span></div><h3>'+q.q+'</h3><div class="game-options">'+q.a.map((v,n)=>'<button class="btn btn-secondary game-option" type="button" data-quiz-answer="'+n+'">'+v+'</button>').join('')+'</div><p class="game-feedback" id="quiz-feedback"></p>'+back);
   };
   draw();
-  stage.onclick=e=>{const answer=e.target.closest('[data-quiz-answer]');if(!answer||active!=='quiz'||answer.disabled)return;const q=selected[i],n=Number(answer.dataset.quizAnswer),ok=n===q.correct;if(ok)score++;stage.querySelectorAll('[data-quiz-answer]').forEach(b=>{b.disabled=true;if(Number(b.dataset.quizAnswer)===q.correct)b.classList.add('game-correct');else if(b===answer)b.classList.add('game-wrong');});const feedback=stage.querySelector('#quiz-feedback');feedback.textContent=ok?'Верно! ✅':'Не совсем. Правильный ответ: '+q.a[q.correct];const next=document.createElement('button');next.className='btn btn-primary';next.type='button';next.textContent=i===4?'Результат':'Следующий вопрос';next.onclick=()=>{i++;draw();};feedback.after(next);};
+  stage.onclick=e=>{const answer=e.target.closest('[data-quiz-answer]');if(!answer||active!=='quiz'||answer.disabled)return;const q=selected[i],n=Number(answer.dataset.quizAnswer),ok=n===q.correct;if(ok){
+    score++;
+    stage.querySelector('#quiz-score').textContent=score+' очк.';
+  }
+  stage.querySelectorAll('[data-quiz-answer]').forEach(b=>{b.disabled=true;if(Number(b.dataset.quizAnswer)===q.correct)b.classList.add('game-correct');else if(b===answer)b.classList.add('game-wrong');});const feedback=stage.querySelector('#quiz-feedback');feedback.textContent=ok?'Верно! ✅':'Не совсем. Правильный ответ: '+q.a[q.correct];const next=document.createElement('button');next.className='btn btn-primary';next.type='button';next.textContent=i===4?'Результат':'Следующий вопрос';next.onclick=()=>{i++;draw();};feedback.after(next);};
  }
  function guess(){
   active='guess';const secret=Math.floor(Math.random()*100)+1;let attempts=7;
