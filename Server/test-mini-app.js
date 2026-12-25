@@ -55,7 +55,42 @@ try {
   const user = await context.newPage();
   const previewDir = process.env.UI_SCREENSHOTS_DIR;
   if (previewDir) await mkdir(previewDir, { recursive: true });
-  const capture = async (name) => { if (previewDir) await user.screenshot({path:previewDir+'/'+name+'.png',animations:'disabled'}); };
+  const capture = async (name, page=user) => {
+    const original=page.viewportSize();
+    for(const width of [320,430,375]){
+      await page.setViewportSize({width,height:812});
+      const issues=await page.evaluate(()=>{
+        const problems=[];
+        const key=e=>e.id||e.getAttribute('class')||e.tagName;
+        const rect=e=>e.getBoundingClientRect();
+        const visible=e=>rect(e).width && rect(e).height && getComputedStyle(e).visibility!=='hidden';
+        const icons=Array.from(document.querySelectorAll('.gem,svg[data-gem],.ev-line,#game-wheel-art')).filter(visible);
+        const texts=[];
+        const tree=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+        while(tree.nextNode()){
+          const n=tree.currentNode;
+          if(!n.textContent.trim() || !visible(n.parentElement) || n.parentElement.closest('svg,.toast,script,style,#bottom-nav')) continue;
+          const range=document.createRange();range.selectNodeContents(n);
+          for(const box of range.getClientRects()) texts.push([box,n.parentElement]);
+        }
+        const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>4 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>4;
+        for(const [i,e] of icons.entries()){
+          const a=rect(e);
+          if(e.closest('#bottom-nav')) continue;
+          if(Math.abs(a.width-a.height)>2) problems.push('aspect '+key(e)+' '+Math.round(a.width)+'x'+Math.round(a.height));
+          for(const f of icons.slice(i+1)) if(!f.closest('#bottom-nav') && overlap(a,rect(f))) problems.push('icons '+key(e)+' '+key(f));
+          for(const [b,f] of texts) if(overlap(a,b)) problems.push('text '+key(e)+' '+key(f));
+        }
+        if(document.documentElement.scrollWidth>innerWidth) problems.push('overflow');
+        return [...new Set(problems)];
+      });
+      if(issues.length) console.log('VISUAL',name,width,issues.join('|'));
+      if(previewDir && width===320) await page.screenshot({path:previewDir+'/small-'+name+'.png',animations:'disabled',scale:'css',fullPage:true,timeout:20000});
+    }
+    await page.setViewportSize(original);
+    if(previewDir) await page.screenshot({path:previewDir+'/'+name+'.png',animations:'disabled',timeout:20000});
+  };
+
   await user.route('**/api/health', route => route.fulfill({status:503, json:{ok:false}}), {times:2});
   await user.goto('/#tasks-page');
   await user.locator('#error-state').waitFor();
@@ -332,7 +367,7 @@ try {
     assert.ok(await wallet.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'deposit view fits '+width);
   }
   await wallet.setViewportSize({width:375,height:812});
-  if(previewDir) await wallet.screenshot({path:previewDir+'/15-deposit.png',animations:'disabled'});
+  await capture('15-deposit',wallet);
   await wallet.fill('#personal-amount','1.05');
   await wallet.fill('#personal-tx',txId);
   await wallet.click('#personal-deposit-form [type=submit]');
