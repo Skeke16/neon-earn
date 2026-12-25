@@ -196,21 +196,21 @@ function renderGrowth() {
   dailyButton.textContent = g.daily.claimedToday ? 'Уже получено' : 'Забрать XP';
   // Display verified streak only; never invent completed days or cash rewards.
   const done = streak ? ((streak - 1) % 7) + 1 : 0;
-  $('vilo-week').innerHTML = Array.from({length:7}, (_,i) => '<div class="vilo-day '+(i<done?'is-done':i===done?'is-next':'')+'"><span>День '+(i+1)+'</span><strong>'+(i<done?'✓':i===done?'✦':'·')+'</strong></div>').join('');
+  $('vilo-week').innerHTML = Array.from({length:7}, (_,i) => '<div class="vilo-day '+(i<done?'is-done':i===done?'is-next':'')+'"><span>День '+(i+1)+'</span><strong>'+(i<done?'✓':i===done?'<span class="gem gem-bolt" aria-hidden="true"></span>':'·')+'</strong></div>').join('');
 
   renderAchievements();
   $('leaderboard-list').innerHTML = state.leaderboard.length ? state.leaderboard.map(row=>{
     const rank=Number(row.rank)||0;
     const name=String(row.name||'Участник');
     const medal=rank>=1&&rank<=3?' medal-'+rank:'';
-    return '<div class="vilo-leader-row"><span class="vilo-position'+medal+'">'+rank+'</span><span class="vilo-user-avatar" aria-hidden="true"><svg viewBox="0 0 120 120"><use href="#hq-fox"></use></svg></span><div class="vilo-leader-name"><strong>'+escapeHtml(name)+'</strong><small>'+rankName(Number(row.level))+' · ур. '+Number(row.level||1)+'</small></div><strong class="vilo-leader-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</strong></div>';
+    return '<div class="vilo-leader-row"><span class="vilo-position'+medal+'">'+rank+'</span><span class="vilo-user-avatar" aria-hidden="true"><svg data-gem="fox" viewBox="0 0 120 120"><use href="#hq-fox"></use></svg></span><div class="vilo-leader-name"><strong>'+escapeHtml(name)+'</strong><small>'+rankName(Number(row.level))+' · ур. '+Number(row.level||1)+'</small></div><strong class="vilo-leader-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</strong></div>';
   }).join('') : '<p class="empty">Пока нет участников рейтинга.</p>';
   // Only actual ranked users are displayed; never fabricate competitors.
   const podium = state.leaderboard.slice(0,3);
   $('leaderboard-podium').innerHTML=podium.map(row=>{
     const rank=Number(row.rank);
     const name=String(row.name||'Участник');
-    return '<article class="podium-person place-'+rank+'"><svg class="podium-crown" viewBox="0 0 48 26" aria-hidden="true"><path d="M5 4 15 13 24 2 33 13 43 4 38 23H10Z"/><circle cx="5" cy="4" r="2"/><circle cx="24" cy="2" r="2"/><circle cx="43" cy="4" r="2"/></svg><div class="podium-avatar"><svg viewBox="0 0 120 120" aria-hidden="true"><use href="#hq-fox"></use></svg></div><strong class="podium-name">'+escapeHtml(name)+'</strong><span class="podium-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</span><div class="podium-base"><strong>'+rank+'</strong></div></article>';
+    return '<article class="podium-person place-'+rank+'"><svg class="podium-crown" viewBox="0 0 48 26" aria-hidden="true"><path d="M5 4 15 13 24 2 33 13 43 4 38 23H10Z"/><circle cx="5" cy="4" r="2"/><circle cx="24" cy="2" r="2"/><circle cx="43" cy="4" r="2"/></svg><div class="podium-avatar"><svg data-gem="fox" viewBox="0 0 120 120" aria-hidden="true"><use href="#hq-fox"></use></svg></div><strong class="podium-name">'+escapeHtml(name)+'</strong><span class="podium-xp">'+Number(row.xp||0).toLocaleString('ru-RU')+' XP</span><div class="podium-base"><strong>'+rank+'</strong></div></article>';
   }).join('');
   $('leaderboard-podium').classList.toggle('hidden', !podium.length);
   $('leaderboard-podium').dataset.count=String(podium.length);

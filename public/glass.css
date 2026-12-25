@@ -163,3 +163,11 @@ body[data-design] #home-page .home-progress .rank-art text{fill:white;stroke:non
 body[data-design] #home-page #balance-summary .hero-label{margin:0!important}
 body[data-design] .vilo-payment-methods .line-more{stroke-width:3}
 body[data-design] .vilo-types button[aria-pressed="true"]{background:#6633c5;border-color:#a578ff;box-shadow:none;color:white}
+#referral-section .stats-grid .stat-card:nth-child(n):before{content:none!important;display:none!important}
+#referral-section .stats-grid .stat-card>.gem{--size:35px;align-self:center;margin:0 auto}
+#growth-section .vilo-day .gem{--size:18px}
+#ranking-section :is(.podium-avatar,.vilo-user-avatar) svg[data-gem=fox]{width:100%!important;height:100%!important;display:block}
+/* Keep the viewport anchored while switching modules; controls provide their own motion. */
+html{scroll-behavior:auto!important}
+body[data-design] #admin-content .vilo-ai-link{width:100%;min-width:0;grid-template-columns:28px minmax(0,1fr) 12px!important;transition:background-color .16s,color .16s!important}
+body[data-design] #admin-content .vilo-ai-link span:nth-child(2){overflow-wrap:anywhere}
