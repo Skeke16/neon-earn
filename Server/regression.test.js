@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import crypto from 'node:crypto';
 import {readFileSync, readdirSync, existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {isCentAmount} from './amounts.js';
+import {isCentAmount,percentFee,campaignRefund} from './amounts.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const ui = name => read('../public/' + name);
@@ -100,7 +100,7 @@ test('quiz updates immediately and totals five answers', () => {
 // Bind real route handlers to an isolated app. No live database, network, or credentials.
 async function routesFor(env,db) {
   const routes = new Map();
-  const context = vm.createContext({Buffer,console:{warn:noop},process:{env,once:noop}});
+  const context = vm.createContext({URL,Buffer,console:{warn:noop},process:{env,once:noop}});
   const imports = {
     'node:crypto':{default:crypto},
     './vilo-analytics.js':{registerViloAnalytics:noop},
@@ -108,7 +108,7 @@ async function routesFor(env,db) {
     'express-rate-limit':{default:()=>noop},
     './growth-postgres.js':{registerPostgresGrowthRoutes:()=>noop},
     './bot.js':{startTelegramBot:noop,notifyAdmin:noop,notifyUser:noop,stopTelegramBot:noop,getBotUsername:noop},
-    './amounts.js':{isCentAmount},
+    './amounts.js':{isCentAmount,percentFee,campaignRefund},
     './telegram-channel.js':{channelLinkError:noop,channelUsernameFromUrl:noop}
   };
   const mod = new vm.SourceTextModule(read('postgres-server.js'),{context});
@@ -121,7 +121,7 @@ async function routesFor(env,db) {
   });
   await mod.evaluate();
   const register = method => (path,...callbacks)=>routes.set(method+' '+path,callbacks.at(-1));
-  const app = {use:noop,param:noop,listen:noop,get:register('GET'),post:register('POST'),delete:noop};
+  const app = {use:noop,param:noop,listen:noop,get:register('GET'),post:register('POST'),delete:register('DELETE')};
   await mod.namespace.startPostgresServer({app,demoMode:false});
   return async (key,body={},id=1)=>{
     const result={status:200};
@@ -193,6 +193,103 @@ test('static API calls in both clients have production routes', () => {
     for (const [,url] of calls) {
       if (url.endsWith('/')) continue; // prefix concatenated with a dynamic id
       assert.ok(paths.has(url.split('?')[0]), file + ': unknown API path ' + url);
+    }
+  }
+});
+
+
+test('withdrawal and campaign previews match the amounts written by production handlers',async()=>{
+  const app=ui('app.js');
+  const nodes={
+    'withdraw-amount':{value:'5.85'},'withdraw-method':{value:'USDT (TRC20)'},'withdraw-details':{value:'test'},
+    'campaign-reward':{value:'0.10'},'campaign-quantity':{value:'1'},'campaign-total':{},
+    'campaign-affordability':{classList:{toggle:noop}}
+  };
+  let submit,preview,payment,charge;
+  nodes['withdraw-form']={addEventListener:(event,fn)=>{submit=fn;}};
+  const ctx=vm.createContext({state:{},$:id=>nodes[id],confirm:msg=>{preview=msg;return false;}});
+  vm.runInContext(app.slice(app.indexOf('function previewFee'),app.indexOf('function safeHttpUrl')),ctx);
+  vm.runInContext(app.slice(app.indexOf("$('withdraw-form').addEventListener('submit'"),app.indexOf('function toggleWithdrawal')),ctx);
+  await submit({preventDefault:noop,currentTarget:{querySelector:()=>({})}});
+  vm.runInContext(app.slice(app.indexOf('function updateCampaignTotal'),app.indexOf("$('campaign-reward').addEventListener"))+';updateCampaignTotal()',ctx);
+  const tx={
+    one:async(sql,args)=>{
+      if(sql.startsWith('INSERT INTO advertiser_campaigns'))charge=args.slice(6,9);
+      return {id:1,n:0,balance:100,advertiser_balance:100};
+    },
+    query:async(sql,args)=>{if(sql.startsWith('INSERT INTO withdrawals'))payment=args.slice(1,4);}
+  };
+  const run=await routesFor({}, {transaction:fn=>fn(tx)});
+  const w=await run('POST /api/withdrawals',{amount:5.85,method:'USDT (TRC20)',details:'test'});
+  assert.equal(w.status,200);
+  assert.deepEqual([...payment],[5.85,.59,5.26]);
+  assert.ok(preview.includes('$0.59') && preview.includes('$5.26'));
+  const c=await run('POST /api/advertiser/campaigns',{reward:.1,quantity:1,taskType:'other',title:'demo',description:'sample'});
+  assert.equal(c.status,200);
+  assert.deepEqual([...charge],[.1,.02,.12]);
+  assert.ok(nodes['campaign-total'].textContent.includes('$0.02') && nodes['campaign-total'].textContent.includes('$0.12'));
+  const browserFee=ctx.previewFee;
+  for(let cents=500;cents<=1000000;cents++){
+    const expected=Math.floor((cents+5)/10)/100;
+    if(browserFee(cents/100,10)!==expected || percentFee(cents/100,10)!==expected)assert.fail('withdrawal '+cents);
+  }
+  for(const base of [0,100000,9999900000]){
+    for(let i=1;i<=100000;i++){
+      const cents=base+i,expected=Math.floor((cents*3+10)/20)/100;
+      if(browserFee(cents/100,15)!==expected || percentFee(cents/100,15)!==expected)assert.fail('campaign '+cents);
+    }
+  }
+});
+
+test('closing and reviewing a campaign releases exactly its unused share, even on repeated calls',async()=>{
+  for(const [initialPaid,initialPending,accepted] of [[0,10,0],[0,0,0],[1,6,2],[0,10,10],[4,4,0],[10,0,0]]){
+    const campaign={id:1,user_id:1,reward:'.10',quantity:10,total_budget:'1.00',charged_total:'1.15',paid_count:initialPaid,status:'approved'};
+    const task={id:1,active:1,campaign_id:1,reward:'.10'};
+    const pending=new Set(Array.from({length:initialPending},(_,i)=>i+1));
+    let refunded=0;
+    const tx={
+      async one(sql,args){
+        if(sql.startsWith('UPDATE tasks')){if(!task.active)return null; task.active=0;return task;}
+        if(sql.includes('FROM tasks'))return task;
+        if(sql.includes('FROM advertiser_campaigns'))return campaign;
+        if(sql.includes('COUNT(*)'))return {n:pending.size};
+        if(sql.includes('FROM submissions'))return {id:args[0],status:pending.has(args[0])?'pending':'reviewed',task_id:1,user_id:args[0]+1};
+        if(sql.includes('FROM users'))return {telegram_id:1};
+        throw Error(sql);
+      },
+      async query(sql,args){
+        if(sql.includes("status='closed'"))campaign.status='closed';
+        if(sql.includes('advertiser_balance='))refunded+=Math.round(args[0]*100);
+        if(sql.startsWith('UPDATE submissions'))pending.delete(args[1]);
+        if(sql.includes('SET paid_count='))campaign.paid_count++;
+      }
+    };
+    const run=await routesFor({}, {transaction:fn=>fn(tx)});
+    const close=()=>run('DELETE /api/admin/tasks/:id');
+    assert.equal((await close()).status,200);
+    assert.equal((await close()).data.refund,0);
+    for(let id=1;id<=initialPending;id++){
+      const review=()=>run('POST /api/admin/submissions/:id/review',{approved:id<=accepted},id);
+      assert.equal((await review()).status,200);
+      assert.equal((await review()).status,400);
+    }
+    assert.equal(refunded,Math.round(115*(10-initialPaid-accepted)/10));
+    assert.equal(campaign.paid_count,initialPaid+accepted);
+  }
+});
+
+test('refund deltas conserve the charge for small, uneven and maximum campaigns',()=>{
+  for(const quantity of [1,2,3,7,10,99,100000]){
+    for(const price of [1,10,29,99999,100000]){
+      const cents=quantity*price+Math.floor((quantity*price*15+50)/100);
+      const c={quantity,charged_total:cents/100,paid_count:0};
+      let refunded=0;
+      for(let pending=quantity-1;pending>=0;pending--){
+        const value=Math.round(campaignRefund(c,pending,1)*100);
+        if(value<price)assert.fail('release below reward');
+        refunded+=value;
+      }
+      assert.equal(refunded,cents);
     }
   }
 });
