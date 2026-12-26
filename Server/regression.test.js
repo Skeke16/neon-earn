@@ -235,21 +235,21 @@ test('withdrawal and campaign previews match the amounts written by production h
   const run=await routesFor({}, {transaction:fn=>fn(tx)});
   const w=await run('POST /api/withdrawals',{amount:5.85,method:'USDT (TRC20)',details:'test'});
   assert.equal(w.status,200);
-  assert.deepEqual([...payment],[5.85,.59,5.26]);
-  assert.ok(preview.includes('$0.59') && preview.includes('$5.26'));
+  assert.deepEqual([...payment],[5.85,.29,5.56]);
+  assert.ok(preview.includes('$0.29') && preview.includes('$5.56'));
   const c=await run('POST /api/advertiser/campaigns',{reward:.1,quantity:1,taskType:'other',title:'demo',description:'sample'});
   assert.equal(c.status,200);
-  assert.deepEqual([...charge],[.1,.02,.12]);
-  assert.ok(nodes['campaign-total'].textContent.includes('$0.02') && nodes['campaign-total'].textContent.includes('$0.12'));
+  assert.deepEqual([...charge],[.1,.01,.11]);
+  assert.ok(nodes['campaign-total'].innerHTML.includes('$0.01') && nodes['campaign-total'].innerHTML.includes('$0.11'));
   const browserFee=ctx.previewFee;
   for(let cents=500;cents<=1000000;cents++){
-    const expected=Math.floor((cents+5)/10)/100;
-    if(browserFee(cents/100,10)!==expected || percentFee(cents/100,10)!==expected)assert.fail('withdrawal '+cents);
+    const expected=Math.floor((cents+10)/20)/100;
+    if(browserFee(cents/100,5)!==expected || percentFee(cents/100,5)!==expected)assert.fail('withdrawal '+cents);
   }
   for(const base of [0,100000,9999900000]){
     for(let i=1;i<=100000;i++){
-      const cents=base+i,expected=Math.floor((cents*3+10)/20)/100;
-      if(browserFee(cents/100,15)!==expected || percentFee(cents/100,15)!==expected)assert.fail('campaign '+cents);
+      const cents=base+i,expected=Math.floor((cents+5)/10)/100;
+      if(browserFee(cents/100,10)!==expected || percentFee(cents/100,10)!==expected)assert.fail('campaign '+cents);
     }
   }
 });

@@ -221,6 +221,21 @@ for (const user of db.prepare('SELECT id FROM users WHERE referral_code IS NULL 
   do { code = crypto.randomBytes(6).toString('hex'); } while (db.prepare('SELECT 1 FROM users WHERE referral_code=?').get(code));
   db.prepare('UPDATE users SET referral_code=? WHERE id=?').run(code, user.id);
 }
+db.exec('CREATE TABLE IF NOT EXISTS referral_task_totals (referrer_id INTEGER PRIMARY KEY REFERENCES users(id), reward_cents INTEGER NOT NULL CHECK(reward_cents>=0))');
+function creditTaskReferral(worker,task) {
+  if(!task.campaign_id)return;
+  const id=db.prepare('SELECT referred_by FROM users WHERE id=?').get(worker)?.referred_by;
+  if(!id||id===worker)return;
+  const cents=Math.round(Number(task.reward)*100);
+  const {reward_cents:total}=db.prepare(`INSERT INTO referral_task_totals(referrer_id,reward_cents) VALUES(?,?)
+    ON CONFLICT(referrer_id) DO UPDATE SET reward_cents=reward_cents+excluded.reward_cents
+    RETURNING reward_cents`).get(id,cents);
+  const bonus=(Math.floor(total/20)-Math.floor((total-cents)/20))/100;
+  if(bonus>0){
+    db.prepare('UPDATE users SET balance=ROUND(balance+?,2) WHERE id=?').run(bonus,id);
+    db.prepare('INSERT INTO ledger(user_id,amount,kind,description) VALUES (?,?,?,?)').run(id,bonus,'credit','Бонус за задания друзей · 5%');
+  }
+}
 db.exec(`CREATE TABLE IF NOT EXISTS referral_commissions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   deposit_id INTEGER NOT NULL UNIQUE REFERENCES crypto_deposits(id),
@@ -369,7 +384,9 @@ app.get('/api/referrals', auth, (_req, res) => {
   const invited = db.prepare('SELECT COUNT(*) AS n FROM users WHERE referred_by=?').get(_req.user.id).n;
   const earned = db.prepare('SELECT COALESCE(SUM(amount),0) AS n FROM referral_commissions WHERE referrer_id=?').get(_req.user.id).n;
   const username = getBotUsername();
-  res.json({ code: user.referral_code, link: username ? 'https://t.me/' + username + '?start=ref_' + user.referral_code : '', invited, earned: Number(earned.toFixed(2)), rate: 3 });
+  const total=db.prepare('SELECT reward_cents FROM referral_task_totals WHERE referrer_id=?').get(_req.user.id)?.reward_cents||0;
+  const taskEarned=Math.floor(total/20)/100;
+  res.json({ code: user.referral_code, link: username ? 'https://t.me/' + username + '?start=ref_' + user.referral_code : '', invited, earned: Number((earned+taskEarned).toFixed(2)), taskEarned,depositEarned:Number(earned.toFixed(2)),carry:total%20,taskRate:5,rate:3 });
 });
 
 app.post('/api/referrals/claim', auth, (req, res) => {
@@ -445,6 +462,7 @@ app.post('/api/tasks/:id/check', auth, growthActionLimiter, async (req, res) => 
       db.prepare('UPDATE users SET balance=balance+? WHERE id=?').run(task.reward, req.user.id);
       db.prepare('INSERT INTO ledger (user_id,amount,kind,description) VALUES (?,?,?,?)').run(req.user.id, task.reward, 'credit', 'Вознаграждение за задание: ' + task.title);
       if (task.campaign_id) db.prepare('UPDATE advertiser_campaigns SET paid_count=paid_count+1 WHERE id=?').run(task.campaign_id);
+      creditTaskReferral(req.user.id,task);
       return { already: false };
     })();
     if (result.already) return res.json({ ok: true, already: true, message: 'Это задание уже было засчитано.' });
@@ -509,12 +527,12 @@ app.post('/api/withdrawals', auth, (req, res) => {
     const user = db.prepare('SELECT balance FROM users WHERE id=?').get(req.user.id);
     const pending = db.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM withdrawals WHERE user_id=? AND status='pending'").get(req.user.id).n;
     if (Math.round((user.balance - pending) * 100) < Math.round(amount * 100)) throw new Error('Недостаточно средств для вывода');
-    const fee=percentFee(amount,10); const netAmount=Math.round((amount-fee)*100)/100; db.prepare('INSERT INTO withdrawals (user_id,amount,fee,net_amount,method,details) VALUES (?,?,?,?,?,?)').run(req.user.id,amount,fee,netAmount,method,details);
+    const fee=percentFee(amount,5); const netAmount=Math.round((amount-fee)*100)/100; db.prepare('INSERT INTO withdrawals (user_id,amount,fee,net_amount,method,details) VALUES (?,?,?,?,?,?)').run(req.user.id,amount,fee,netAmount,method,details);
   });
 
   try {
     tx();
-    const fee=percentFee(amount,10); const netAmount=Math.round((amount-fee)*100)/100; notifyAdmin('EARNVILO: заявка на вывод $'+amount.toFixed(2)+'. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Способ: '+method+'. Проверь реквизиты в панели администратора.'); res.json({ok:true,fee,netAmount,message:'Заявка отправлена. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+' (до комиссии платёжной сети).'});
+    const fee=percentFee(amount,5); const netAmount=Math.round((amount-fee)*100)/100; notifyAdmin('EARNVILO: заявка на вывод $'+amount.toFixed(2)+'. Комиссия 5%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Способ: '+method+'. Проверь реквизиты в панели администратора.'); res.json({ok:true,fee,netAmount,message:'Заявка отправлена. Комиссия 5%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+' (до комиссии платёжной сети).'});
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -552,6 +570,7 @@ app.post('/api/admin/submissions/:id/review', admin, (req, res) => {
       if (taskRow.campaign_id) db.prepare('UPDATE advertiser_campaigns SET paid_count=paid_count+1 WHERE id=?').run(taskRow.campaign_id);
       db.prepare('INSERT INTO ledger (user_id,amount,kind,description) VALUES (?,?,?,?)')
         .run(submission.user_id, reward, 'credit', 'Вознаграждение за задание');
+      creditTaskReferral(submission.user_id,taskRow);
     } else if (taskRow.campaign_id && !taskRow.active) {
       const campaign = db.prepare("SELECT * FROM advertiser_campaigns WHERE id=? AND status='closed'").get(taskRow.campaign_id);
       if (campaign) refundPlaces(campaign,submission.task_id,1);
@@ -805,16 +824,16 @@ app.post('/api/advertiser/campaigns', auth, (req,res) => {
   if(rawUrl){try{const parsed=new URL(rawUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error();safeUrl=parsed.toString();}catch{return res.status(400).json({error:'Ссылка должна начинаться с HTTP или HTTPS'});}}
   if (type === 'subscribe' && !channelUsernameFromUrl(safeUrl)) return res.status(400).json({ error: channelLinkError });
   if(!safeUrl&&type!=='other') return res.status(400).json({error:'Добавь ссылку на канал или публикацию'});
-  const total=Math.round(reward*quantity*100)/100; const platformFee=percentFee(total,15); const chargedTotal=Math.round((total+platformFee)*100)/100;
+  const total=Math.round(reward*quantity*100)/100; const platformFee=percentFee(total,10); const chargedTotal=Math.round((total+platformFee)*100)/100;
   try {
     const campaignId=db.transaction(()=>{
       const user=db.prepare('SELECT advertiser_balance FROM users WHERE id=?').get(req.user.id);
-      if(Number(user.advertiser_balance)<chargedTotal) throw new Error('Недостаточно средств. Бюджет: $'+total.toFixed(2)+', комиссия 15%: $'+platformFee.toFixed(2)+', всего: $'+chargedTotal.toFixed(2)+', доступно $'+Number(user.advertiser_balance).toFixed(2));
+      if(Number(user.advertiser_balance)<chargedTotal) throw new Error('Недостаточно средств. Бюджет: $'+total.toFixed(2)+', комиссия 10%: $'+platformFee.toFixed(2)+', всего: $'+chargedTotal.toFixed(2)+', доступно $'+Number(user.advertiser_balance).toFixed(2));
       db.prepare('UPDATE users SET advertiser_balance=advertiser_balance-? WHERE id=?').run(chargedTotal,req.user.id);
       return db.prepare('INSERT INTO advertiser_campaigns (user_id,title,description,task_type,reward,quantity,total_budget,platform_fee,charged_total,url) VALUES (?,?,?,?,?,?,?,?,?,?)').run(req.user.id,title,description,type,reward,quantity,total,platformFee,chargedTotal,safeUrl).lastInsertRowid;
     })();
     notifyAdmin('EARNVILO: новая рекламная кампания. ID: '+campaignId+'. '+title+'. Бюджет: $'+total.toFixed(2)+'. Комиссия: $'+platformFee.toFixed(2)+'. Всего: $'+chargedTotal.toFixed(2)+'.');
-    res.json({ok:true,id:campaignId,message:'Бюджет $'+total.toFixed(2)+' + комиссия 15% ($'+platformFee.toFixed(2)+') = $'+chargedTotal.toFixed(2)+'.'});
+    res.json({ok:true,id:campaignId,message:'Бюджет $'+total.toFixed(2)+' + комиссия 10% ($'+platformFee.toFixed(2)+') = $'+chargedTotal.toFixed(2)+'.'});
   } catch(error) { res.status(400).json({error:error.message}); }
 });
 app.get('/api/admin/advertisers', admin, (_req,res)=>{
@@ -876,3 +895,4 @@ function shutdown(signal) {
 process.once('SIGTERM', () => shutdown('SIGTERM'));
 process.once('SIGINT', () => shutdown('SIGINT'));
 }
+

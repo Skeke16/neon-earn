@@ -45,6 +45,24 @@ export function validateTelegramInitData(initData) {
 }
 function money(value) { return Number(Number(value||0).toFixed(2)); }
 function validId(value) { return /^\d{1,18}$/.test(String(value||'')); }
+// Only called inside the unique transition to approved, under the task lock.
+// The upsert serializes concurrent credits for the same referrer across campaigns.
+async function creditTaskReferral(tx,worker,task){
+  if(!task.campaign_id)return;
+  const user=await tx.one('SELECT referred_by FROM users WHERE id=$1',[worker]);
+  const id=user?.referred_by;
+  if(!id || String(id)===String(worker))return;
+  const cents=Math.round(Number(task.reward)*100);
+  const row=await tx.one(`INSERT INTO referral_task_totals(referrer_id,reward_cents) VALUES($1,$2)
+    ON CONFLICT(referrer_id) DO UPDATE SET reward_cents=referral_task_totals.reward_cents+EXCLUDED.reward_cents
+    RETURNING reward_cents/20 - (reward_cents-$2::bigint)/20 AS due`,[id,cents]);
+  const bonus=Number(row.due)/100;
+  if(bonus>0){
+    await tx.query('UPDATE users SET balance=balance+$1 WHERE id=$2',[bonus,id]);
+    await tx.query("INSERT INTO ledger(user_id,amount,kind,description) VALUES($1,$2,'credit',$3)",[id,bonus,'Бонус за задания друзей · 5%']);
+  }
+}
+
 // Telegram helpers handle their own failures. Once the database commits,
 // a slow delivery must not hold the HTTP acknowledgement open.
 export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
@@ -64,7 +82,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
       if(tg.start_param&&/^ref_[a-f0-9]{12}$/i.test(tg.start_param)&&!user.referred_by){
         const referrer=await one('SELECT id FROM users WHERE referral_code=$1',[tg.start_param.slice(4).toLowerCase()]);
         if(referrer&&String(referrer.id)!==String(user.id)){
-          await one('UPDATE users SET referred_by=$1 WHERE id=$2 AND referred_by IS NULL RETURNING id',[referrer.id,user.id]);
+          await one('UPDATE users SET referred_by=$1 WHERE id=$2 AND referred_by IS NULL AND NOT EXISTS (SELECT 1 FROM crypto_deposits WHERE user_id=$2) RETURNING id',[referrer.id,user.id]);
           user=await one('SELECT * FROM users WHERE id=$1',[user.id]);
         }
       }
@@ -117,9 +135,10 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     }catch{res.status(500).json({error:'Не удалось загрузить профиль.'});}
   });
   app.get('/api/referrals',auth,async(req,res)=>{
-    const [invited,earned]=await Promise.all([one('SELECT COUNT(*)::int AS n FROM users WHERE referred_by=$1',[req.user.id]),one('SELECT COALESCE(SUM(amount),0) AS n FROM referral_commissions WHERE referrer_id=$1',[req.user.id])]);
+    const [invited,earned,taskBonus]=await Promise.all([one('SELECT COUNT(*)::int AS n FROM users WHERE referred_by=$1',[req.user.id]),one('SELECT COALESCE(SUM(amount),0) AS n FROM referral_commissions WHERE referrer_id=$1',[req.user.id]),one('SELECT reward_cents/20 AS credited,reward_cents%20 AS carry FROM referral_task_totals WHERE referrer_id=$1',[req.user.id])]);
+    const taskEarned=Number(taskBonus?.credited||0)/100;
     const code=req.user.referral_code||'';const username=getBotUsername();
-    res.json({code,link:username?'https://t.me/'+username+'?start=ref_'+code:'',invited:invited.n,earned:money(earned.n),rate:3});
+    res.json({code,link:username?'https://t.me/'+username+'?start=ref_'+code:'',invited:invited.n,earned:money(Number(earned.n)+taskEarned),depositEarned:money(earned.n),taskEarned,carry:Number(taskBonus?.carry||0),rate:3,taskRate:5});
   });
   app.post('/api/referrals/claim',auth,actionLimiter,async(req,res)=>{
     const code=String(req.body?.code||'').trim().toLowerCase();
@@ -184,6 +203,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         await tx.query('UPDATE users SET balance=balance+$1 WHERE id=$2',[task.reward,req.user.id]);
         await tx.query("INSERT INTO ledger(user_id,amount,kind,description) VALUES($1,$2,'credit',$3)",[req.user.id,task.reward,'Вознаграждение за задание: '+task.title]);
         if(task.campaign_id)await tx.query('UPDATE advertiser_campaigns SET paid_count=paid_count+1 WHERE id=$1',[task.campaign_id]);
+        await creditTaskReferral(tx,req.user.id,task);
         return {already:false};
       });
       if(result.already)return res.json({ok:true,already:true,message:'Это задание уже было засчитано.'});
@@ -216,7 +236,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     const amount=Number(req.body?.amount),method=String(req.body?.method||'').trim(),details=String(req.body?.details||'').trim();
     if(!Number.isFinite(amount)||amount<5||amount>10000||!isCentAmount(amount))return res.status(400).json({error:'Сумма вывода должна быть от $5.00 до $10,000.00'});
     if(method.length<2||method.length>50||details.length<4||details.length>500)return res.status(400).json({error:'Укажи способ выплаты и корректные платёжные реквизиты'});
-    const fee=percentFee(amount,10),netAmount=money(amount-fee);
+    const fee=percentFee(amount,5),netAmount=money(amount-fee);
     try{
       await transaction(async tx=>{
         const user=await tx.one('SELECT balance FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
@@ -225,8 +245,8 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         if(money(Number(user.balance)-Number(pending.n))<amount)throw new Error('Недостаточно средств для вывода');
         await tx.query('INSERT INTO withdrawals(user_id,amount,fee,net_amount,method,details) VALUES($1,$2,$3,$4,$5,$6)',[req.user.id,amount,fee,netAmount,method,details]);
       });
-      void notifyAdmin('EARNVILO: заявка на вывод $'+amount.toFixed(2)+'. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Способ: '+method+'.');
-      res.json({ok:true,fee,netAmount,message:'Заявка отправлена. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+' (до комиссии платёжной сети).'});
+      void notifyAdmin('EARNVILO: заявка на вывод $'+amount.toFixed(2)+'. Комиссия 5%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Способ: '+method+'.');
+      res.json({ok:true,fee,netAmount,message:'Заявка отправлена. Комиссия 5%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+' (до комиссии платёжной сети).'});
     }catch(error){res.status(400).json({error:error.message});}
   });
   app.get('/api/deposits',auth,async(req,res)=>{
@@ -278,17 +298,17 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     let url=null;if(rawUrl){try{const u=new URL(rawUrl);if(!['http:','https:'].includes(u.protocol))throw Error();url=u.toString();}catch{return res.status(400).json({error:'Ссылка должна начинаться с HTTP или HTTPS'});}}
     if (type === 'subscribe' && !channelUsernameFromUrl(url)) return res.status(400).json({ error: channelLinkError });
     if(!url&&type!=='other')return res.status(400).json({error:'Добавь ссылку на канал или публикацию'});
-    const total=money(reward*quantity),fee=percentFee(total,15),charged=money(total+fee);
+    const total=money(reward*quantity),fee=percentFee(total,10),charged=money(total+fee);
     try{
       const id=await transaction(async tx=>{
         const u=await tx.one('SELECT advertiser_balance FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
-        if(Number(u.advertiser_balance)<charged)throw new Error('Недостаточно средств. Общая сумма с комиссией 15%: $'+charged.toFixed(2));
+        if(Number(u.advertiser_balance)<charged)throw new Error('Недостаточно средств. Общая сумма с комиссией 10%: $'+charged.toFixed(2));
         await tx.query('UPDATE users SET advertiser_balance=advertiser_balance-$1 WHERE id=$2',[charged,req.user.id]);
         const c=await tx.one('INSERT INTO advertiser_campaigns(user_id,title,description,task_type,reward,quantity,total_budget,platform_fee,charged_total,url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id',[req.user.id,title,description,type,reward,quantity,total,fee,charged,url]);
         return c.id;
       });
       void notifyAdmin('EARNVILO: новая рекламная кампания №'+id+'. '+title+'. Всего с комиссией: $'+charged.toFixed(2));
-      res.json({ok:true,id,message:'Бюджет $'+total.toFixed(2)+' + комиссия 15% ($'+fee.toFixed(2)+') = $'+charged.toFixed(2)+'.'});
+      res.json({ok:true,id,message:'Бюджет $'+total.toFixed(2)+' + комиссия 10% ($'+fee.toFixed(2)+') = $'+charged.toFixed(2)+'.'});
     }catch(error){res.status(400).json({error:error.message});}
   });
   app.get('/api/support',auth,async(req,res)=>res.json(await many('SELECT id,subject,message,status,admin_reply AS "adminReply",created_at AS "createdAt",replied_at AS "repliedAt" FROM support_tickets WHERE user_id=$1 ORDER BY id DESC LIMIT 50',[req.user.id])));
@@ -319,6 +339,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
           await tx.query('UPDATE users SET balance=balance+$1 WHERE id=$2',[task.reward,s.user_id]);
           await tx.query("INSERT INTO ledger(user_id,amount,kind,description) VALUES($1,$2,'credit','Вознаграждение за задание')",[s.user_id,task.reward]);
           if(task.campaign_id)await tx.query('UPDATE advertiser_campaigns SET paid_count=paid_count+1 WHERE id=$1',[task.campaign_id]);
+          await creditTaskReferral(tx,s.user_id,task);
         }else if(task.campaign_id && closed){
           const campaign=await tx.one('SELECT user_id,quantity,paid_count,total_budget,charged_total,status FROM advertiser_campaigns WHERE id=$1 FOR UPDATE',[task.campaign_id]);
           if(campaign?.status==='closed'){

@@ -225,10 +225,10 @@ try {
   await user.click('.workspace-tabs [data-ad-go="create"]');
   await user.fill('#campaign-reward','0.10');
   await user.fill('#campaign-quantity','1');
-  assert.ok((await user.textContent('#campaign-total')).includes('$0.12'));
+  assert.ok((await user.textContent('#campaign-total')).includes('$0.11'));
   await user.fill('#campaign-reward','0.20');
   await user.fill('#campaign-quantity','10');
-  assert.match(await user.textContent('#campaign-total'),/\$2\.30/);
+  assert.match(await user.textContent('#campaign-total'),/\$2\.20/);
   assert.match(await user.textContent('#campaign-affordability'),/Недостаточно/);
   await capture('10-advertiser-create');
   await user.click('.workspace-tabs [data-ad-go="campaigns"]');
@@ -451,11 +451,14 @@ try {
   await user.click('[data-method="USDT (TRC20)"]');
   assert.equal(await user.inputValue('#withdraw-method'),'USDT (TRC20)');
   await user.fill('#withdraw-amount','5.85');
+  assert.equal(await user.textContent('#cash-fee'),'$0.29');
+  assert.equal(await user.textContent('#cash-net'),'$5.56');
+  await capture('25-quote');
   await user.fill('#withdraw-details','test-only');
   let confirmation='';
   user.once('dialog',async dialog=>{confirmation=dialog.message();await dialog.dismiss();});
   await user.click('#withdraw-form [type=submit]');
-  assert.ok(confirmation.includes('$0.59') && confirmation.includes('$5.26'));
+  assert.ok(confirmation.includes('$0.29') && confirmation.includes('$5.56'));
   await user.click('[data-amount="10"]');
   assert.equal(await user.inputValue('#withdraw-amount'),'10');
   await user.locator('#withdraw-form').evaluate(form=>form.reset());

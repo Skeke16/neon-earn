@@ -250,8 +250,8 @@ export function helpText(isAdmin=false){
     '✦ EARNVILO · ПОМОЩЬ',
     '',
     'Как начать: открой задания, выполни условия и отправь подтверждение. Вознаграждение начисляется после одобрения.',
-    'Вывод: от $5, комиссия платформы 10%. Выплаты обрабатываются вручную.',
-    'Реклама: бюджет кампании + 15% комиссии. Кампании проходят проверку.',
+    'Вывод: от $5, комиссия платформы 5%. Выплаты обрабатываются вручную.',
+    'Реклама: бюджет кампании + 10% комиссии. Кампании проходят проверку.',
     'VILO HUB: ежедневный опыт, достижения и рейтинг. XP не является деньгами.',
     '',
     ...PUBLIC_COMMANDS.map(item=>'/'+item.command+' — '+item.description),
@@ -274,7 +274,7 @@ async function sendReferrals(ctx,db,user){
   const rows=[[{text:'👥 Открыть приглашения',web_app:{url:appLink('referral-section')}}]];
   if(link)rows.push([{text:'📋 Скопировать ссылку',copy_text:{text:link}}]);
   rows.push([{text:'← Меню EARNVILO',callback_data:'menu:home'}]);
-  return ctx.reply('👥 EARNVILO · ПРИГЛАШЕНИЯ\n\nЗа подтверждённый депозит приглашённого начисляется реферальный бонус 3%.\n\nПриглашено: '+invited.n+(link?'\n\nТвоя ссылка: '+link:'\n\nСсылка пока недоступна. Открой раздел приглашений позже.'),{reply_markup:{inline_keyboard:rows}});
+  return ctx.reply('👥 EARNVILO · ПРИГЛАШЕНИЯ\n\nПолучай 5% от наград друзей за задания рекламодателей и 3% от их подтверждённых личных пополнений. Задания можно выполнять без пополнения. Доли цента за задания накапливаются.\n\nПриглашено: '+invited.n+(link?'\n\nТвоя ссылка: '+link:'\n\nСсылка пока недоступна. Открой раздел приглашений позже.'),{reply_markup:{inline_keyboard:rows}});
 }
 
 function sendSection(ctx, title, section) {
@@ -349,8 +349,8 @@ export function startTelegramBot(app, db) {
   bot.command('start',ctx=>ctx.reply('Открой EARNVILO в личном чате с ботом.'));
 
   registerChatCommand(privateBot,'menu',ctx=>ctx.reply('✦ EARNVILO · Главное меню',{reply_markup:dashboardKeyboard()}));
-  registerChatCommand(privateBot,'advertise',ctx=>sendSection(ctx,'📣 EARNVILO · Рекламный кабинет\n\nСоздавай кампании: бюджет заданий и комиссия платформы 15%.','advertiser-section'));
-  registerChatCommand(privateBot,'withdraw',ctx=>sendSection(ctx,'💳 EARNVILO · Вывод\n\nМинимальная сумма $5, комиссия 10%. Заявки проверяются вручную.','withdraw-section'));
+  registerChatCommand(privateBot,'advertise',ctx=>sendSection(ctx,'📣 EARNVILO · Рекламный кабинет\n\nСоздавай кампании: бюджет заданий и комиссия платформы 10%.','advertiser-section'));
+  registerChatCommand(privateBot,'withdraw',ctx=>sendSection(ctx,'💳 EARNVILO · Вывод\n\nМинимальная сумма $5, комиссия 5%. Заявки проверяются вручную.','withdraw-section'));
   registerChatCommand(privateBot,'referrals',async ctx=>sendReferrals(ctx,db,await userByTelegramId(db,ctx.from.id)));
   registerChatCommand(privateBot,'wallet',ctx=>sendSection(ctx,'💳 EARNVILO · Кошелёк','balance-page'));
   registerChatCommand(privateBot,'hub',ctx=>sendSection(ctx,'✦ VILO HUB · Личный центр','menu'));
@@ -463,3 +463,4 @@ export async function notifyUser(telegramId, message) {
 export function stopTelegramBot() {
   if (bot) bot.stop();
 }
+

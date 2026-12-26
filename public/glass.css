@@ -246,3 +246,34 @@ body[data-design] #bottom-nav:not(.hidden){background:#121126!important;backdrop
 #games-section #arc-start{min-width:155px;min-height:46px;font-size:15px}
 #arc-restart{width:100%;min-height:43px}
 #arc-hint{text-align:center;margin:10px 0}
+
+/* Earnings, invitations and live cost previews */
+#referral-section .friend-plan,.pay-preview,#campaign-form #campaign-total,.friend-invite{
+  border:1px solid #57467d!important;border-radius:17px!important;
+  background:linear-gradient(125deg,#29204b,#17192f 85%)!important;
+  padding:14px!important;color:#f5f4ff!important;line-height:1.35;
+  font-variant-numeric:tabular-nums;box-shadow:inset 0 1px #ffffff12
+}
+#referral-section .friend-plan{margin:0 0 16px}
+.friend-plan>div:not(.friend-progress){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13px;color:#e5e0fa}
+.friend-plan>div+div{border-top:1px solid #ffffff19;margin-top:12px;padding-top:12px}
+.friend-plan b{font-size:16px;letter-spacing:-.45px;color:#6bffd3;background:#144042;border-radius:11px;padding:9px 7px;min-width:46px;text-align:center}
+.friend-plan>div:nth-child(2) b{background:#422973;color:#dec3ff;font-size:15px}
+.friend-plan strong{color:white;font-size:15px;max-width:29vw;overflow-wrap:anywhere}
+.friend-progress{color:#c6c4e1;font-size:12px}
+#friend-meter{display:block;margin-top:9px;width:100%;height:6px;appearance:none;border:none;border-radius:9px;overflow:hidden;background:#0d1020;accent-color:#52efd1}
+#friend-meter::-webkit-progress-bar{background:#0d1020}
+#friend-meter::-webkit-progress-value{background:linear-gradient(90deg,#8754ff,#46e9df);border-radius:9px}
+.friend-rules{font-size:13px;color:#ccb8ff;margin:7px 0 17px}
+.friend-rules summary{cursor:pointer;padding:9px 0}
+#referral-section .friend-rules p{font-size:13px!important;line-height:1.55!important;color:#d2cee4!important}
+.pay-preview{margin:12px 0 15px}
+.pay-preview>div,#campaign-form #campaign-total>span{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:13px;color:#cec8e8}
+#campaign-form #campaign-total>span+span{margin-top:7px}
+.pay-preview>div+div,#campaign-form #campaign-total>span:last-child{border-top:1px solid #ffffff24;padding-top:10px;margin-top:10px;color:white;font-weight:700;font-size:15px}
+.pay-preview>div+div strong,#campaign-form #campaign-total>span:last-child b{font-size:21px;color:#6affce;overflow-wrap:anywhere}
+#cash-hint{display:block;font-size:12px;color:#b9b6d1;margin-top:5px}
+#cash-hint.low{color:#ffcf85}
+.friend-invite{display:flex;align-items:center;gap:11px;text-decoration:none;font-size:14px;--size:40px}
+.friend-invite small{display:block;color:#cbc6eb;margin-top:4px;font-size:12px}
+.friend-invite b{font-size:23px;color:#6bffdf}

@@ -215,7 +215,7 @@ try {
   assert.equal(campaignResponse.status,200,'funded advertiser campaign creation must work');
   const campaignData=await campaignResponse.json();
   const campaignPending=(await (await fetch(base+'/api/admin/advertisers',{headers:adminHeaders})).json()).campaigns.find(row=>String(row.id)===String(campaignData.id));
-  assert.equal(Number(campaignPending.charged_total),0.12);
+  assert.equal(Number(campaignPending.charged_total),0.11);
   assert.ok(campaignPending,'new campaign must appear in admin moderation');
   const campaignApproval=await fetch(base+'/api/admin/advertisers/campaigns/'+campaignData.id+'/review',{method:'POST',headers:adminHeaders,body:JSON.stringify({approved:true})});
   assert.equal(campaignApproval.status,200,'admin campaign approval must work');
@@ -228,8 +228,8 @@ try {
   const withdrawalRows = await (await fetch(base+'/api/admin/withdrawals',{headers:adminHeaders})).json();
   const withdrawalRow = withdrawalRows.find(row=>String(row.telegramId)==='900000001'&&Number(row.amount)===5.85);
   assert.ok(withdrawalRow);
-  assert.equal(Number(withdrawalRow.fee),.59);
-  assert.equal(Number(withdrawalRow.netAmount),5.26);
+  assert.equal(Number(withdrawalRow.fee),.29);
+  assert.equal(Number(withdrawalRow.netAmount),5.56);
   const withdrawalApproval = await fetch(base+'/api/admin/withdrawals/'+withdrawalRow.id+'/review',{method:'POST',headers:adminHeaders,body:JSON.stringify({approved:true,note:'CI approved'})});
   assert.equal(withdrawalApproval.status,200);
   const paid = await fetch(base+'/api/admin/withdrawals/'+withdrawalRow.id+'/mark-paid',{method:'POST',headers:adminHeaders});
@@ -289,7 +289,24 @@ try {
     assert.equal((await reject(submissions.rows[0])).status,400);
     const after=await one('SELECT advertiser_balance FROM users WHERE id=$1',[user.id]);
     assert.equal(Math.round((Number(after.advertiser_balance)-advertiserAfterReject)*100),115);
+    // Different approvals for the same inviter must combine fractional cents exactly once.
+    await query('UPDATE users SET referred_by=$1 WHERE id=ANY($2::bigint[])',[user.id,actorIds.slice(0,3)]);
+    const refs=await query("INSERT INTO submissions(user_id,task_id,proof) SELECT unnest($1::bigint[]),$2,'invited' RETURNING id",[actorIds.slice(0,3),ownTask.id]);
+    await query("UPDATE tasks SET reward=0.30 WHERE id=$1",[ownTask.id]);
+    const reviewFriend=(row,approved)=>fetch(base+'/api/admin/submissions/'+row.id+'/review',{method:'POST',headers:adminHeaders,body:JSON.stringify({approved})});
+    const responses=await Promise.all(refs.rows.map((row,i)=>reviewFriend(row,i<2)));
+    assert.ok(responses.every(r=>r.ok));
+    assert.equal((await reviewFriend(refs.rows[0],true)).status,400);
+    const summary=await (await fetch(base+'/api/referrals',{headers})).json();
+    assert.equal(summary.taskEarned,0.03);
+    assert.equal(summary.carry,0);
+    assert.equal(summary.earned,0.03);
+    assert.equal(Number((await one('SELECT balance FROM users WHERE id=$1',[user.id])).balance),6.68);
+    assert.equal(Number((await one('SELECT SUM(balance) AS n FROM users WHERE id=ANY($1::bigint[])',[actorIds])).n),0.60);
   } finally {
+    await query("DELETE FROM referral_task_totals WHERE referrer_id=$1",[user.id]);
+    await query("DELETE FROM submissions WHERE task_id=$1",[ownTask.id]);
+    await query("DELETE FROM ledger WHERE user_id=ANY($1::bigint[])",[actorIds]);
     await query('DELETE FROM submissions WHERE task_id=$1',[taskBatch.id]);
     await query('DELETE FROM tasks WHERE id=$1',[taskBatch.id]);
     await query('DELETE FROM users WHERE id=ANY($1::bigint[])',[actorIds]);

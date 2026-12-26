@@ -116,6 +116,7 @@ function renderDashboard() {
   $('home-daily').textContent = g.daily.claimedToday ? 'Получен сегодня' : 'Доступен →';
   const available = Math.max(0, Number(me.balance) || 0);
   const walletProgress = Math.min(100, available / 5 * 100);
+  updateWithdrawalQuote();
   $('wallet-available').textContent = '$' + money(available);
   $('wallet-available').classList.toggle('long-amount',available >= 10000);
   $('wallet-progress-fill').style.width = walletProgress + '%';
@@ -123,7 +124,7 @@ function renderDashboard() {
   $('wallet-next').textContent = available >= 5 ? 'Минимальная сумма набрана. Выплаты проверяются вручную.' : 'До минимальной суммы вывода осталось $' + money(5 - available);
   const recommended = state.tasks.filter(t => ['available','rejected'].includes(t.user_status)).slice(0,3);
   const types = {subscribe:'Подписка',like:'Лайк',repost:'Репост',comment:'Комментарий',other:'Задание'};
-  $('home-task-list').innerHTML = recommended.length ? recommended.map(t => '<a class="panel recommended-task" href="#tasks-section"><div class="task-title-wrap">' + taskIcon(t.task_type) + '<div><small>' + escapeHtml(types[t.task_type] || 'Задание') + '</small><strong>' + escapeHtml(t.title) + '</strong></div></div><span class="reward">+$' + money(t.reward) + ' →</span></a>').join('') : '<p class="panel empty">Нет новых доступных заданий.</p>';
+  $('home-task-list').innerHTML = recommended.length ? recommended.map(t => '<a class="panel recommended-task" href="#tasks-section"><div class="task-title-wrap">' + taskIcon(t.task_type) + '<div><small>' + escapeHtml(types[t.task_type] || 'Задание') + '</small><strong>' + escapeHtml(t.title) + '</strong></div></div><span class="reward">+$' + money(t.reward) + ' →</span></a>').join('') : '<a class="friend-invite" href="#referral-section"><span class="gem gem-share" aria-hidden="true"></span><span><strong>Новых заданий пока нет</strong><small>Пригласи друзей и получай 5% от их наград за рекламные задания</small></span><b>›</b></a>';
 }
 $('task-filter').addEventListener('change', renderTasks);
 $('task-sort').addEventListener('change', renderTasks);
@@ -225,6 +226,7 @@ function renderGrowth() {
 
   renderAchievements();
   const members = Array.isArray(g.referrals)?g.referrals:[];
+  $('friend-active').textContent=members.filter(row=>row.active).length;
   $('referral-active-count').textContent = members.filter(row=>row.active).length+' активных в списке';
   const team = members.length ? members.map(row=>
     '<div class="growth-row"><div><strong>' + escapeHtml(row.firstName || (row.username ? '@' + row.username : 'Участник')) + '</strong><small>' + Number(row.completed||0) + ' выполнено</small></div><span class="task-status ' + (row.active ? 'approved' : 'pending') + '">' + (row.active ? 'Активен · +25 XP' : 'Пока не активен') + '</span></div>'
@@ -319,7 +321,7 @@ function renderCampaignList(){
   const campaigns=all.filter(x=>(filter==='all'||x.status===filter)&&(!query||String(x.title).toLowerCase().includes(query)));
   $('campaign-history').innerHTML=campaigns.length?campaigns.map(x=>{
     const total=Math.max(0,Number(x.quantity)||0),done=Math.max(0,Number(x.paidCount)||0),progress=total?Math.min(100,100*done/total):0;
-    return '<article class="task-card workspace-campaign"><div class="workspace-ticket-top">'+taskIcon(x.taskType)+'<span class="muted">№'+escapeHtml(x.id)+' · '+(labels[x.taskType]||'Задание')+'</span><span class="task-status '+escapeHtml(x.status)+'">'+(labels[x.status]||'Неизвестный статус')+'</span></div><h3>'+escapeHtml(x.title)+'</h3><div class="workspace-progress-label"><span>Подтверждено</span><strong>'+done+' / '+total+'</strong></div><div class="growth-progress" role="progressbar" aria-label="Выполнения" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><span style="width:'+progress+'%"></span></div><div class="workspace-money-row"><span>Бюджет $'+money(x.totalBudget)+'</span><strong>Всего $'+money(x.chargedTotal??x.totalBudget)+'</strong></div><p class="form-hint">Комиссия 15%: $'+money(x.platformFee||0)+'</p></article>';
+    return '<article class="task-card workspace-campaign"><div class="workspace-ticket-top">'+taskIcon(x.taskType)+'<span class="muted">№'+escapeHtml(x.id)+' · '+(labels[x.taskType]||'Задание')+'</span><span class="task-status '+escapeHtml(x.status)+'">'+(labels[x.status]||'Неизвестный статус')+'</span></div><h3>'+escapeHtml(x.title)+'</h3><div class="workspace-progress-label"><span>Подтверждено</span><strong>'+done+' / '+total+'</strong></div><div class="growth-progress" role="progressbar" aria-label="Выполнения" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><span style="width:'+progress+'%"></span></div><div class="workspace-money-row"><span>Бюджет $'+money(x.totalBudget)+'</span><strong>Всего $'+money(x.chargedTotal??x.totalBudget)+'</strong></div><p class="form-hint">Комиссия $'+money(x.platformFee||0)+'</p></article>';
   }).join(''):'<div class="panel empty">'+(all.length?'Нет кампаний по выбранному фильтру.':'Кампаний пока нет. Создай первое задание.')+'</div>';
 }
 $('campaign-search').addEventListener('input',renderCampaignList);
@@ -327,8 +329,8 @@ $('campaign-status').addEventListener('change',renderCampaignList);
 
 function updateCampaignTotal() {
   const reward=Number($('campaign-reward').value)||0,quantity=Number($('campaign-quantity').value)||0;
-  const budget=Math.round(reward*quantity*100)/100,fee=previewFee(budget,15);
-  $('campaign-total').textContent='Бюджет заданий: $'+money(budget)+' · комиссия 15%: $'+money(fee)+' · всего: $'+money(budget+fee);
+  const budget=Math.round(reward*quantity*100)/100,fee=previewFee(budget,10);
+  $('campaign-total').innerHTML='<span>Награды <b>$'+money(budget)+'</b></span><span>Комиссия · 10% <b>$'+money(fee)+'</b></span><span>Итого <b>$'+money(budget+fee)+'</b></span>';
   const available=Number(state.advertiser?.balance)||0,missing=Math.max(0,Math.round((budget+fee-available)*100)/100);
   $('campaign-affordability').textContent=missing>0?'Недостаточно рекламного баланса. Не хватает $'+money(missing):'Рекламного баланса достаточно для указанного бюджета.';
   $('campaign-affordability').classList.toggle('insufficient',missing>0);
@@ -368,10 +370,9 @@ async function loadApp() {
     if (health.ok !== true) throw new Error('Сервис временно недоступен. Попробуй ещё раз чуть позже.');
     state.demo = Boolean(health.demoMode);
     const depositsEnabled = health.depositsEnabled === true;
-    $('referral-rate').textContent = depositsEnabled ? '3%' : 'Пауза';
-    const terms = depositsEnabled
-      ? 'Бонус 3% начисляется после подтверждения личного пополнения приглашённого пользователя администратором.'
-      : 'Личные пополнения временно отключены. Бонус 3% за новые пополнения на паузе. Приглашать друзей можно.';
+    $('friend-rate').textContent=depositsEnabled?'3%':'Пауза';
+    const terms='За каждые $0,20 суммарных наград друзей по заданиям рекламодателей ты получаешь $0,01. Считаем новые подтверждённые выполнения, остаток переносим. Пополнять счёт для этого не нужно. ' +
+      (depositsEnabled?'За каждое подтверждённое личное пополнение друга начисляем 3% с округлением до цента. Рекламный баланс не участвует.':'Личные пополнения и бонусы за них сейчас недоступны.');
     document.querySelectorAll('[data-referral-terms]').forEach(el => { el.textContent = terms; });
     if (!state.demo && health.telegramBotEnabled === false) {
       throw new Error('Вход через Telegram временно недоступен. Попробуй ещё раз позже.');
@@ -393,6 +394,10 @@ async function loadApp() {
     state.referrals = referrals; state.growth = growth;
     $('referral-link').value = referrals.link || 'Ссылка пока недоступна. Открой приложение ещё раз.';
     $('referral-count').textContent = referrals.invited;
+    $('friend-tasks').textContent='$'+money(referrals.taskEarned);
+    $('friend-deposits').textContent='$'+money(referrals.depositEarned);
+    $('friend-meter').value=referrals.carry||0;
+    $('friend-caption').textContent='Ещё $'+money((20-(referrals.carry||0))/100)+' наград друзей до бонуса $0.01';
     $('referral-earned').textContent = '$' + money(referrals.earned);
     const address = depositsEnabled ? me.depositAddress : '';
     $('personal-address').value = address || '';
@@ -505,9 +510,9 @@ $('withdraw-form').addEventListener('submit', async event => {
   const payload = { amount:Number($('withdraw-amount').value), method:$('withdraw-method').value, details:$('withdraw-details').value.trim() };
   if (button.disabled) return;
   if (!Number.isFinite(payload.amount) || payload.amount < 5 || payload.amount > 10000) return showToast('Укажи сумму от $5 до $10 000.');
-  const feePreview=previewFee(payload.amount,10);
+  const feePreview=previewFee(payload.amount,5);
   const netPreview=Math.round((payload.amount-feePreview)*100)/100;
-  if(!confirm('Вывод $'+money(payload.amount)+' | комиссия EARNVILO 10%: $'+money(feePreview)+' | к выплате: $'+money(netPreview)+'. Продолжить?')) return;
+  if(!confirm('Вывод $'+money(payload.amount)+' | комиссия EARNVILO 5%: $'+money(feePreview)+' | к выплате: $'+money(netPreview)+'. Продолжить?')) return;
   button.disabled = true;
   try {
     const result = await api('/api/withdrawals', { method:'POST', body:JSON.stringify(payload) });
@@ -518,6 +523,20 @@ $('withdraw-form').addEventListener('submit', async event => {
 
 function toggleWithdrawal(open){const form=$('withdraw-form');form.classList.toggle('hidden',!open);$('open-withdraw').setAttribute('aria-expanded',String(open));if(open)requestAnimationFrame(()=>form.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));}
 $('open-withdraw').addEventListener('click',()=>toggleWithdrawal($('withdraw-form').classList.contains('hidden')));
+function updateWithdrawalQuote(){
+  const input=$('withdraw-amount');
+  const amount=input.valueAsNumber;
+  const valid=input.validity.valid&&Number.isFinite(amount);
+  const fee=valid?previewFee(amount,5):0;
+  $('cash-fee').textContent=valid?'$'+money(fee):'—';
+  $('cash-net').textContent=valid?'$'+money(amount-fee):'—';
+  const shortfall=amount-Number(state.user?.balance||0);
+  $('cash-hint').textContent=!valid?'Введи от $5 до $10 000 с точностью до цента.':
+    shortfall>0?'На балансе не хватает $'+money(shortfall):'До возможной комиссии сети';
+  $('cash-hint').classList.toggle('low',valid&&shortfall>0);
+}
+$('withdraw-amount').addEventListener('input',updateWithdrawalQuote);
+$('withdraw-form').addEventListener('reset',()=>queueMicrotask(updateWithdrawalQuote));
 function syncPaymentMethods() {
   document.querySelectorAll('[data-method]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.method===$('withdraw-method').value)));
 }
