@@ -329,6 +329,12 @@ $('campaign-status').addEventListener('change',renderCampaignList);
 
 function updateCampaignTotal() {
   const reward=Number($('campaign-reward').value)||0,quantity=Number($('campaign-quantity').value)||0;
+  if(!(reward>=0.01 && reward<=1000 && Number.isInteger(quantity) && quantity>=1 && quantity<=100000) || $('campaign-reward').validity?.valid===false){
+    $('campaign-total').innerHTML='<span>Итого <b>—</b></span>';
+    $('campaign-affordability').textContent='Укажи награду с точностью до цента и целое число выполнений в допустимых пределах.';
+    $('campaign-affordability').classList.add('insufficient');
+    return;
+  }
   const budget=Math.round(reward*quantity*100)/100,fee=previewFee(budget,10);
   $('campaign-total').innerHTML='<span>Награды <b>$'+money(budget)+'</b></span><span>Комиссия · 10% <b>$'+money(fee)+'</b></span><span>Итого <b>$'+money(budget+fee)+'</b></span>';
   const available=Number(state.advertiser?.balance)||0,missing=Math.max(0,Math.round((budget+fee-available)*100)/100);
