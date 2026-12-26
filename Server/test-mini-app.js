@@ -64,7 +64,7 @@ try {
         const key=e=>e.id||e.getAttribute('class')||e.tagName;
         const rect=e=>e.getBoundingClientRect();
         const visible=e=>(!e.closest('details:not([open])') || e.closest('summary')) && e.checkVisibility() && rect(e).width && rect(e).height && getComputedStyle(e).visibility!=='hidden';
-        const icons=Array.from(document.querySelectorAll('.gem,svg[data-gem],.ev-line,#game-wheel-art')).filter(visible);
+        const icons=Array.from(document.querySelectorAll('.gem,svg[data-gem],.ev-line')).filter(visible);
         const texts=[];
         const tree=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
         while(tree.nextNode()){
@@ -309,28 +309,31 @@ try {
   await user.click('[data-tab="home"]');
   await user.click('.vilo-quick a[href="#games-section"]');
   await user.locator('#games-section').waitFor();
-  assert.equal(await user.locator('#games-section #spin-game').count(),1);
-  assert.equal(await user.locator('#toast.show').count(),0,'previous bonus must not obscure the games');
+  assert.equal(await user.locator('#games-section [data-game-start]').count(),3);
+  assert.equal(await user.locator('#toast.show').count(),0);
   await capture('14-games');
-  await user.evaluate(()=>{
-    document.getElementById('spin-game').click();
-    document.querySelector('[data-game-start="memory"]').click();
-  });
-  await user.waitForFunction(()=>!document.getElementById('spin-game').disabled);
-  assert.equal(await user.locator('#spin-game').isVisible(),false);
-  await user.locator('[data-memory]').first().click();
-  await user.locator('[data-memory] .gem').waitFor();
-  await capture('20-memory');
-  await user.click('[data-game-back]');
-  for(const game of ['quiz','guess']){
+  for(const game of ['flight','tower','circuit']){
     await user.click('[data-game-start="'+game+'"]');
-    await user.locator('#game-stage:not(.hidden)').waitFor();
-    await capture('21-'+game);
+    await user.locator('#arc-play').waitFor();
+    if(game!=='circuit')await user.click('#arc-start');
+    assert.ok(await user.locator('#arc-play').evaluate(c=>c.width>=c.clientWidth*2));
+    await capture('20-'+game);
+    if(game==='flight'){
+      await user.keyboard.press('ArrowLeft');
+      await user.click('#arc-pause');
+      await user.locator('#arc-status').filter({hasText:'Пауза'}).waitFor();
+      await user.click('#arc-start');
+    }else if(game==='tower'){
+      await user.click('#arc-play');
+      assert.match(await user.textContent('#arc-score'),/Этажи 1/);
+    }else{
+      await user.click('#arc-play');
+      assert.match(await user.textContent('#arc-score'),/Ходы 1/);
+    }
+    await user.click('#arc-restart');
     await user.click('[data-game-back]');
+    await user.locator('#arcade-list').waitFor();
   }
-  await user.click('#spin-game');
-  await user.locator('#games-section').waitFor();
-  await user.locator('#game-stage:not(.hidden)').waitFor();
   await user.click('[data-tab="menu"]');
   await user.click('[data-open-menu="growth-section"]');
   await user.locator('#growth-section').waitFor();

@@ -173,7 +173,6 @@ body[data-design] #admin-content .vilo-ai-link{width:100%;min-width:0;grid-templ
 body[data-design] #admin-content .vilo-ai-link span:nth-child(2){overflow-wrap:anywhere}
 #balance-page .wallet-progress #wallet-progress{width:calc(100% - 105px)!important}
 #balance-page .wallet-progress #wallet-available{overflow-wrap:anywhere;min-width:0}
-#games-section #game-wheel-art{display:block;width:clamp(79px,25vw,100px)!important;height:auto!important;aspect-ratio:1;filter:none!important;justify-self:center;transform-origin:center}
 
 /* Reserve space for the full artwork, including its motion. */
 #home-page #balance-summary #today-earned{min-width:0;overflow-wrap:anywhere}
@@ -210,9 +209,40 @@ body[data-design] #bottom-nav:not(.hidden){background:#121126!important;backdrop
 #profile-page #profile-display-name,#home-page #home-rank,#referral-section .growth-row strong,
 #advertiser-analytics .stat-value,#referral-earned{overflow-wrap:anywhere;max-width:100%;white-space:normal}
 #balance-page #wallet-available.long-amount,#home-page #balance-summary #balance.long-amount{font-size:clamp(16px,4.8vw,22px)!important;letter-spacing:0!important}
-#games-section:has(#game-stage:not(.hidden)) .original-feature{display:none!important}
 #leaderboard-list .btn,#advertiser-analytics .btn{margin:8px 0}
 #home-page #balance-summary .balance-line:has(.long-amount){align-items:baseline!important}
 #home-page #balance-summary .balance-line:has(.long-amount) .currency{font-size:clamp(16px,4.8vw,22px)!important}
 #profile-page #profile-display-name{min-width:0;word-break:break-word;white-space:normal!important}
 #profile-page .vilo-profile{grid-template-columns:minmax(0,1fr);text-align:center}
+
+/* Arcade */
+#arcade-cards{display:grid;gap:13px}
+#games-section button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#games-section button:focus-visible,#arc-play:focus-visible{outline:2px solid #68ffef;outline-offset:2px}
+#games-section .arc-card{
+  display:flex;flex-direction:column;align-items:flex-start;position:relative;isolation:isolate;overflow:hidden;
+  border-radius:21px;border:1px solid color-mix(in srgb,var(--tone) 40%,#222043);
+  background:linear-gradient(110deg,#18172d 5%,#16162a 43%,var(--sky));color:white;
+  width:100%;padding:17px 14px;text-align:left;gap:8px;box-shadow:inset 0 1px #ffffff15
+}
+.arc-card canvas{position:absolute;right:-4%;width:51%;height:auto;top:50%;transform:translateY(-50%);z-index:-1;pointer-events:none}
+.arc-card>span{font-size:11px;color:var(--tone);font-weight:700;letter-spacing:.4px}
+.arc-card>strong{font-size:clamp(16px,4.6vw,22px);line-height:1.15;letter-spacing:-.45px}
+.arc-card small{display:block;width:56%;color:#d6d4e9;font-size:12px;line-height:1.35}
+.arc-card b{font-size:13px;border-radius:11px;background:var(--tone);color:#0b1022;padding:9px 16px;margin-top:3px}
+.arc-card:active b{transform:scale(.96)}
+.arc-note,#arc-hint{font-size:13px;color:#c4c1da;line-height:1.45;margin:14px 0}
+#game-stage:not(.hidden){display:block;margin:0 auto;max-width:min(440px,62vh);scroll-margin-top:6px}
+.arc-head,.arc-meter{display:flex;justify-content:space-between;align-items:center;gap:5px}
+.arc-head strong{font-size:clamp(14px,4vw,18px);text-align:center}
+.arc-head button,#arc-restart{color:#f0edff;background:#23233e;border:1px solid #494268;padding:9px 11px;border-radius:12px;font-size:12px;font-weight:700;min-height:39px}
+.arc-head button:disabled{opacity:.5}
+.arc-meter{padding:12px 3px;color:#bcb4d6;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+#arc-score{color:#6df4ec}
+.arc-board{border-radius:21px;position:relative;overflow:hidden;border:1px solid #56467e;background:#0b1027}
+#arc-play{display:block;width:100%;aspect-ratio:1;touch-action:none;user-select:none}
+#arc-overlay:not([hidden]){position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#08082788}
+#arc-status{font-size:21px;color:white;text-shadow:0 2px 5px #000}
+#games-section #arc-start{min-width:155px;min-height:46px;font-size:15px}
+#arc-restart{width:100%;min-height:43px}
+#arc-hint{text-align:center;margin:10px 0}

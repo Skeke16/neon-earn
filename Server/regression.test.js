@@ -73,28 +73,41 @@ test('recover once from a broken read, do not retry denials or writes', async ()
   assert.equal(down.count(),2);
 });
 
-test('quiz updates immediately and totals five answers', () => {
-  const classes = {add:noop,remove:noop};
-  const nodes = {};
-  let click, next;
-  const stage = {classList:classes,querySelectorAll:()=>[],
-    querySelector:key=>nodes[key] ??= {after:button=>{next=button;}}};
-  const document = {
-    getElementById:id=>id==='game-stage'?stage:{querySelector:()=>({classList:classes})},
-    addEventListener:(event,callback)=>{click=callback;},createElement:()=>({})
-  };
-  class Element { closest(){return {dataset:{gameStart:'quiz'}};} }
-  vm.runInNewContext(ui('games.js'),{document,Element});
-  click({target:new Element(),preventDefault:noop,stopImmediatePropagation:noop});
-  for (let i=1;i<=5;i++) {
-    const options=[...stage.innerHTML.matchAll(/data-quiz-answer="(\d)">([^<]+)/g)];
-    const answer=options.find(m=>/^(56|Марс|6|17|120|Токио)$/.test(m[2]));
-    assert.ok(answer);
-    stage.onclick({target:{closest:()=>({dataset:{quizAnswer:answer[1]}})}});
-    assert.equal(nodes['#quiz-score'].textContent,i+' очк.');
-    next.onclick();
+const arcade=()=>{
+  const source=ui('games.js');
+  return vm.runInNewContext(source.slice(source.indexOf('const dirs='),source.indexOf('function tile('))+
+    source.slice(source.indexOf('function rotate('),source.indexOf('function place('))+
+    '({rotate,puzzle,connected,overlap})');
+};
+
+test('circuit boards start unsolved and can be restored using only quarter turns',()=>{
+  const {rotate,puzzle,connected}=arcade();
+  for(let i=0;i<150;i++){
+    const {n,cells,solution}=puzzle(i%6);
+    assert.equal(n,3+Math.floor(i%6/2));
+    assert.ok(connected(cells,n).size<n*n);
+    cells.forEach((mask,j)=>{
+      for(let k=0;k<4&&mask!==solution[j];k++)mask=rotate(mask);
+      assert.equal(mask,solution[j]);cells[j]=mask;
+    });
+    assert.equal(connected(cells,n).size,n*n);
   }
-  assert.match(stage.innerHTML,/5 \/ 5/);
+});
+test('tower trims both edges and distinguishes misses from precise landings',()=>{
+  const {overlap}=arcade(),base={x:70,w:80};
+  assert.equal(overlap(base,0).w,10);
+  assert.equal(overlap(base,75).w,80);
+  assert.equal(overlap(base,100).x,100);
+  assert.equal(overlap(base,100).w,50);
+  assert.equal(overlap(base,150).w,0);
+});
+test('flight counts a pickup once and takes one life per impact',()=>{
+  const src=ui('games.js');
+  const world={time:0,timer:10,points:0,lives:3,x:180,target:180,items:[{x:180,y:290,rock:false},{x:180,y:289,rock:true}]};
+  const run=vm.runInNewContext(src.slice(src.indexOf('function advance('),src.indexOf('function draw('))+'advance',
+    {world,mode:'flight',clamp:x=>x,score:noop});
+  run(.02);run(.02);
+  assert.equal(world.lives,2);assert.equal(world.points,10);assert.equal(world.items.length,0);
 });
 
 // Bind real route handlers to an isolated app. No live database, network, or credentials.

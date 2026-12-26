@@ -696,21 +696,6 @@ document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('cl
   const hash = link.getAttribute('href');
   history.replaceState(null, '', hash); routeFromHash();
 }));
-$('spin-game').addEventListener('click', async () => {
-  const button = $('spin-game');
-  if (button.disabled || !$('game-stage').classList.contains('hidden')) return;
-  button.disabled = true;
-  try {
-    const art = $('game-wheel-art');
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && art.animate) {
-      await art.animate([{transform:'rotate(0deg)'},{transform:'rotate(720deg)'}],{duration:850,easing:'cubic-bezier(.15,.65,.2,1)'}).finished.catch(()=>{});
-    }
-    if (!$('game-stage').classList.contains('hidden') || $('games-section').classList.contains('hidden') || $('menu-page').classList.contains('hidden')) return;
-    const games = ['quiz','guess','memory'];
-    const selected = games[Math.floor(Math.random()*games.length)];
-    document.querySelector('#games-section [data-game-start="'+selected+'"]')?.click();
-  } finally { button.disabled = false; }
-});
 document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); activateTab('home'); });
 window.addEventListener('hashchange', routeFromHash);
 document.addEventListener('visibilitychange',()=>document.body.classList.toggle('motion-paused',document.hidden));
