@@ -63,7 +63,7 @@ try {
         const problems=[];
         const key=e=>e.id||e.getAttribute('class')||e.tagName;
         const rect=e=>e.getBoundingClientRect();
-        const visible=e=>rect(e).width && rect(e).height && getComputedStyle(e).visibility!=='hidden';
+        const visible=e=>(!e.closest('details:not([open])') || e.closest('summary')) && e.checkVisibility() && rect(e).width && rect(e).height && getComputedStyle(e).visibility!=='hidden';
         const icons=Array.from(document.querySelectorAll('.gem,svg[data-gem],.ev-line,#game-wheel-art')).filter(visible);
         const texts=[];
         const tree=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
@@ -77,14 +77,14 @@ try {
         for(const [i,e] of icons.entries()){
           const a=rect(e);
           if(e.closest('#bottom-nav')) continue;
-          if(Math.abs(a.width-a.height)>2) problems.push('aspect '+key(e)+' '+Math.round(a.width)+'x'+Math.round(a.height));
+          if(Math.abs(e.clientWidth-e.clientHeight)>2) problems.push('aspect '+key(e)+' '+Math.round(a.width)+'x'+Math.round(a.height));
           for(const f of icons.slice(i+1)) if(!f.closest('#bottom-nav') && overlap(a,rect(f))) problems.push('icons '+key(e)+' '+key(f));
           for(const [b,f] of texts) if(overlap(a,b)) problems.push('text '+key(e)+' '+key(f));
         }
         if(document.documentElement.scrollWidth>innerWidth) problems.push('overflow');
         return [...new Set(problems)];
       });
-      if(issues.length) console.log('VISUAL',name,width,issues.join('|'));
+      assert.deepEqual(issues,[],name+' at '+width+'px: '+issues.join('|'));
       if(previewDir && width===320) await page.screenshot({path:previewDir+'/small-'+name+'.png',animations:'disabled',scale:'css',fullPage:true,timeout:20000});
     }
     await page.setViewportSize(original);
@@ -474,3 +474,4 @@ try {
   server.kill();
   await browser?.close();
 }
+

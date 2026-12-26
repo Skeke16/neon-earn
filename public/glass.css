@@ -76,12 +76,12 @@ body[data-design] .vilo-payment-methods i{display:grid;place-items:center;font-s
 #home-page #balance-summary{isolation:isolate;min-height:141px!important;padding:17px 14px!important;margin:0 0 10px!important}
 #home-page #balance-summary:before,#home-page #balance-summary:after,#home-page #balance-summary .hero-orbit{display:none!important}
 #home-page #balance-summary .balance-crystal.hq-art{
-  position:absolute!important;inset:50% 2% auto auto!important;translate:0 -50%;width:clamp(98px,33vw,143px)!important;
-  height:clamp(98px,33vw,143px)!important;filter:none!important;opacity:1!important;z-index:-1!important
+  position:absolute!important;inset:50% 2% auto auto!important;translate:0 -50%;width:clamp(94px,31vw,143px)!important;
+  height:clamp(94px,31vw,143px)!important;filter:none!important;opacity:1!important;z-index:-1!important
 }
 #home-page #balance-summary .currency{color:white!important;text-shadow:none!important}
 #home-page #today-earned{color:#65ffb8!important;font-weight:750!important;font-size:12px!important;white-space:normal!important}
-#home-page #balance-summary .hero-bottom{max-width:68%;gap:5px}
+#home-page #balance-summary .hero-bottom{max-width:62%;gap:5px}
 #home-page #balance-summary .balance-line{max-width:65%;min-width:0}
 #home-page #balance-summary #balance{overflow-wrap:anywhere;line-height:1.12!important}
 #home-page #balance-summary #balance.long-amount{font-size:clamp(18px,5vw,25px)!important}
@@ -174,3 +174,30 @@ body[data-design] #admin-content .vilo-ai-link span:nth-child(2){overflow-wrap:a
 #balance-page .wallet-progress #wallet-progress{width:calc(100% - 105px)!important}
 #balance-page .wallet-progress #wallet-available{overflow-wrap:anywhere;min-width:0}
 #games-section #game-wheel-art{display:block;width:clamp(79px,25vw,100px)!important;height:auto!important;aspect-ratio:1;filter:none!important;justify-self:center;transform-origin:center}
+
+/* Reserve space for the full artwork, including its motion. */
+#home-page #balance-summary #today-earned{min-width:0;overflow-wrap:anywhere}
+#home-page #balance-summary #refresh-btn{flex:none}
+#home-page #balance-summary .balance-line{max-width:62%}
+#home-page #balance-summary #balance{min-width:0}
+#advertiser-page .panel.workspace-balance{grid-template-columns:minmax(0,1fr) clamp(68px,22vw,94px)!important}
+#advertiser-page .workspace-balance .workspace-illustration{--size:clamp(68px,22vw,94px)}
+#growth-section .original-xp .xp-art[data-gem]{width:86px!important;height:86px!important;filter:none!important}
+#growth-section .original-daily .daily-gift[data-gem]{height:auto!important;aspect-ratio:1}
+#referral-section .vilo-referral-hero .hq-art[data-gem]{
+  width:clamp(70px,23vw,96px)!important;height:clamp(70px,23vw,96px)!important;flex:none;filter:none!important
+}
+#referral-section .vilo-referral-hero>div{min-width:0;overflow-wrap:anywhere}
+#referral-section .copy-row{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:7px}
+#referral-section #referral-link{
+  display:block;width:100%;min-width:0;resize:none;overflow-wrap:anywhere;white-space:pre-wrap;
+  padding:10px 12px;border:1px solid #429ba4;border-radius:12px;background:#101522;
+  color:#eff2ff;font:13px/1.45 system-ui;height:62px;min-height:62px
+}
+#referral-section #copy-referral-link{display:flex;align-items:center;justify-content:center;gap:7px}
+body[data-design] #task-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;overflow:visible}
+body[data-design] #task-types button{
+  min-width:0;padding:6px 1px;flex-direction:column;justify-content:center;gap:3px;
+  font-size:clamp(10px,2.8vw,12px);line-height:1.25;white-space:normal;overflow-wrap:anywhere;border-radius:13px
+}
+body[data-design] #task-types .ev-line{width:22px;height:22px}
