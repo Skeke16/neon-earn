@@ -105,7 +105,7 @@ test('flight counts a pickup once and takes one life per impact',()=>{
   const src=ui('games.js');
   const world={time:0,timer:10,points:0,lives:3,x:180,target:180,items:[{x:180,y:290,rock:false},{x:180,y:289,rock:true}]};
   const run=vm.runInNewContext(src.slice(src.indexOf('function advance('),src.indexOf('function draw('))+'advance',
-    {world,mode:'flight',clamp:x=>x,score:noop});
+    {world,mode:'flight',clamp:x=>x,score:noop,burst:noop});
   run(.02);run(.02);
   assert.equal(world.lives,2);assert.equal(world.points,10);assert.equal(world.items.length,0);
 });

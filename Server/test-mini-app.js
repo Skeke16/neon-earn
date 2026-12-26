@@ -320,6 +320,9 @@ try {
     await capture('20-'+game);
     if(game==='flight'){
       await user.keyboard.press('ArrowLeft');
+      await user.setViewportSize({width:430,height:860});
+      await user.waitForFunction(()=>{const c=document.getElementById('arc-play');return c.width>=2*c.clientWidth-1;});
+      await user.setViewportSize({width:375,height:812});
       await user.click('#arc-pause');
       await user.locator('#arc-status').filter({hasText:'Пауза'}).waitFor();
       await user.click('#arc-start');
@@ -329,10 +332,16 @@ try {
     }else{
       await user.click('#arc-play');
       assert.match(await user.textContent('#arc-score'),/Ходы 1/);
+      await user.click('[data-tab="home"]');
+      await user.click('.vilo-quick a[href="#games-section"]');
+      await user.locator('#arc-status').filter({hasText:'Пауза'}).waitFor();
+      await user.click('#arc-start');
+      assert.match(await user.textContent('#arc-score'),/Ходы 1/);
     }
     await user.click('#arc-restart');
     await user.click('[data-game-back]');
     await user.locator('#arcade-list').waitFor();
+    if(game==='tower')assert.match(await user.textContent('[data-game-start="tower"]'),/Рекорд · 1/);
   }
   await user.click('[data-tab="menu"]');
   await user.click('[data-open-menu="growth-section"]');

@@ -2,7 +2,7 @@
 'use strict';
 const games = {
   flight:['Звёздный рывок','Лови кристаллы и обходи астероиды.','#6ef5ff','#184583','Веди корабль пальцем влево и вправо или используй стрелки. У тебя три жизни.'],
-  tower:['Башня света','Ставь блоки точно друг на друга.','#d3abff','#56298b','Коснись поля или нажми пробел, чтобы поставить блок. Выступающие края срезаются.'],
+  tower:['Башня света','Ставь блоки точно друг на друга.','#d3abff','#56298b','Коснись поля или нажми пробел, чтобы поставить блок. Края срезаются. Три точных попадания расширяют блок.'],
   circuit:['Энергоцепь','Поверни плитки и зажги всю сеть.','#68ffc9','#115454','Касайся плиток, чтобы повернуть их. Соедини все узлы с золотым источником.']
 };
 const $ = id => document.getElementById(id);
@@ -150,10 +150,27 @@ function overlap(base,x){
   const left=Math.max(base.x,x);
   return {x:left,w:Math.max(0,Math.min(base.x,x)+base.w-left)};
 }
+function burst(label,color,x,y){
+  world.fx={label,color,x:clamp(x,68,292),y,at:world.time};
+}
+function feedback(c,w){
+  if(!w.fx)return;
+  const {at,label,color,x,y}=w.fx,t=(w.time-at)/.65;
+  if(t>=1)return;
+  c.save();
+  c.globalAlpha=Math.min(1,(1-t)*3);
+  if(!reduce.matches)for(let i=0;i<10;i++){
+    const a=i*tau/10,d=13+t*(i%2?52:36);
+    dot(c,x+d*Math.cos(a),y+d*Math.sin(a),3*(1-t),color);
+  }
+  c.font='800 17px system-ui';c.textAlign='center';c.fillStyle=color;
+  c.fillText(label,x,y-24-(reduce.matches?0:t*22));c.restore();
+}
 function place(){
   const w=world,base=w.layers.at(-1),next=overlap(base,w.x);
   if(!next.w)return finish();
   w.perfect=next.w===base.w?w.perfect+1:0;
+  if(w.perfect)burst(w.perfect===3?'Бонус ширины':'Точно!', '#adfff1',next.x+next.w/2,300-(w.layers.length-1)*18);
   if(w.perfect===3){
     const gain=Math.min(18,148-next.w);next.x=clamp(next.x-gain/2,5,325-next.w-gain);
     next.w+=gain;w.perfect=0;
@@ -189,6 +206,7 @@ function advance(dt){
   for(const item of w.items){
     item.y+=speed*dt;
     if(Math.hypot(item.x-w.x,item.y-292)<(item.rock?30:29)){
+      burst(item.rock?'−1 ♥':'+10',item.rock?'#ff987e':'#8efffa',item.x,item.y);
       item.y=410;
       if(item.rock)w.lives--;else w.points+=10;
       score();
@@ -220,6 +238,7 @@ function draw(){
     const lit=connected(w.cells,w.n),s=336/w.n;
     w.cells.forEach((mask,i)=>tile(c,12+(i%w.n+.5)*s,12+(Math.floor(i/w.n)+.5)*s,s,mask,lit.has(i),i===0));
   }
+  if(mode!=='circuit')feedback(c,w);
 }
 function stop(){
   cancelAnimationFrame(frame);frame=0;drag=null;
@@ -257,13 +276,22 @@ function setup(level=0){
   score();draw();
   if(mode==='circuit')play();else overlay(games[mode][0],'Начать');
 }
+function resizeBoard(){
+  const width=board.getBoundingClientRect().width;
+  if(!width)return;
+  const size=Math.max(720,Math.ceil(width*clamp(window.devicePixelRatio||1,2,4)));
+  if(board.width!==size){
+    board.width=board.height=size;
+    if(world&&phase!=='closed')draw();
+  }
+}
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(resizeBoard).observe(board);
 function openGame(id){
   if(!games[id])return;
   mode=id;list.hidden=true;stage.classList.remove('hidden');
   $('arc-title').textContent=games[id][0];$('arc-hint').textContent=games[id][4];
   board.setAttribute('aria-label',games[id][0]);
-  const size=Math.ceil(board.getBoundingClientRect().width*clamp(window.devicePixelRatio||1,2,4));
-  board.width=board.height=Math.max(720,size);
+  resizeBoard();
   setup();stage.scrollIntoView({block:'start',behavior:'instant'});
 }
 list.addEventListener('click',e=>{
