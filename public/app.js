@@ -15,7 +15,7 @@ function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c =>
 function showToast(message) { const el = $('toast'); el.textContent = message; el.classList.add('show'); clearTimeout(showToast.timer); showToast.timer = setTimeout(() => el.classList.remove('show'), 3000); }
 // Don't cover the next screen with a message from the previous one.
 document.addEventListener('click', event=>{
-  if(!event.target.closest?.('#bottom-nav .nav-item, [data-open-menu], #menu-back, .vilo-quick a')) return;
+  if(!event.target.closest?.('#bottom-nav .nav-item, [data-open-menu], #menu-back, #support-refresh, .vilo-quick a')) return;
   clearTimeout(showToast.timer);
   $('toast').classList.remove('show');
 },true);
