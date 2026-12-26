@@ -76,6 +76,14 @@ try {
         const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>4 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>4;
         for(const [i,e] of icons.entries()){
           const a=rect(e);
+  if(e.matches('.gem,[data-gem]')){
+            const style=getComputedStyle(e);
+            const source=style.backgroundImage;
+            if(!source.includes('.webp')) problems.push('missing artwork '+key(e));
+            const cell=source.includes('hero.webp')?627:418;
+            if(Math.max(e.clientWidth,e.clientHeight)*3>cell) problems.push('low resolution '+key(e));
+            if(e.querySelector('use') && getComputedStyle(e.querySelector('use')).opacity!=='0') problems.push('duplicate art '+key(e));
+          }
           if(e.closest('#bottom-nav')) continue;
           if(Math.abs(e.clientWidth-e.clientHeight)>2) problems.push('aspect '+key(e)+' '+Math.round(a.width)+'x'+Math.round(a.height));
           for(const f of icons.slice(i+1)) if(!f.closest('#bottom-nav') && overlap(a,rect(f))) problems.push('icons '+key(e)+' '+key(f));
@@ -195,6 +203,7 @@ try {
   await capture('10-advertiser-create');
   await user.click('.workspace-tabs [data-ad-go="campaigns"]');
   await user.fill('#campaign-search','несуществующая кампания');
+  await capture('18-campaigns');
   assert.match(await user.textContent('#campaign-history'),/Кампаний пока нет|Нет кампаний/);
   assert.equal(await user.locator('#advertiser-page [data-ad-go="funds"]').count(),1);
   for(const width of [320,375,430]){
@@ -223,6 +232,9 @@ try {
   await user.click('[data-tab="menu"]');
   await user.click('#menu-index a[href="#support"]');
   await user.locator('#support-form').waitFor();
+  await user.click('.support-tabs [data-help-go="faq"]');
+  await capture('19-faq');
+  await user.click('.support-tabs [data-help-go="new"]');
   await user.selectOption('#support-topic','Техническая проблема');
   await user.fill('#support-subject','Тест поддержки');
   await user.fill('#support-message','Проверка работы кабинета');
@@ -272,7 +284,14 @@ try {
   await user.click('[data-game-start="memory"]');
   await user.locator('[data-memory]').first().click();
   await user.locator('[data-memory] .gem').waitFor();
+  await capture('20-memory');
   await user.click('[data-game-back]');
+  for(const game of ['quiz','guess']){
+    await user.click('[data-game-start="'+game+'"]');
+    await user.locator('#game-stage:not(.hidden)').waitFor();
+    await capture('21-'+game);
+    await user.click('[data-game-back]');
+  }
   await user.click('#spin-game');
   await user.locator('#games-section').waitFor();
   await user.locator('#game-stage:not(.hidden)').waitFor();
@@ -332,6 +351,7 @@ try {
   await user.click('.home-actions a[href="#history-section"]');
   await user.locator('#history-page').waitFor();
   await user.locator('#ledger-list').waitFor();
+  await capture('17-history');
 
 
   await user.click('[data-tab="wallet"]');
