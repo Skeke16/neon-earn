@@ -201,3 +201,7 @@ body[data-design] #task-types button{
   font-size:clamp(10px,2.8vw,12px);line-height:1.25;white-space:normal;overflow-wrap:anywhere;border-radius:13px
 }
 body[data-design] #task-types .ev-line{width:22px;height:22px}
+/* Keep focused controls above the floating navigation. */
+html:has(#bottom-nav:not(.hidden)){scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+body[data-design] #bottom-nav:not(.hidden){background:#121126!important;backdrop-filter:none!important}
+#support-refresh-label{min-width:5.7em;text-align:center}

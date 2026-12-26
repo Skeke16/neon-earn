@@ -254,6 +254,7 @@ try {
   await admin.locator('#support-tickets .workspace-message.reply').waitFor();
   await user.click('#support-refresh');
   await user.locator('#support-history .workspace-message.reply').filter({hasText:'Тестовый ответ поддержки'}).waitFor();
+  assert.equal(await user.locator('#toast.show').count(),0,'refresh status must not obscure support replies');
   await capture('12-support-answer');
   await user.selectOption('#support-status','open');
   assert.equal(await user.locator('#support-history .workspace-ticket').count(),0);
@@ -280,6 +281,7 @@ try {
   await user.click('.vilo-quick a[href="#games-section"]');
   await user.locator('#games-section').waitFor();
   assert.equal(await user.locator('#games-section #spin-game').count(),1);
+  assert.equal(await user.locator('#toast.show').count(),0,'previous bonus must not obscure the games');
   await capture('14-games');
   await user.click('[data-game-start="memory"]');
   await user.locator('[data-memory]').first().click();

@@ -13,6 +13,12 @@ function money(value) { return Number(value || 0).toFixed(2); }
 function safeHttpUrl(value) { try { const u = new URL(value); return ['http:', 'https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } }
 function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function showToast(message) { const el = $('toast'); el.textContent = message; el.classList.add('show'); clearTimeout(showToast.timer); showToast.timer = setTimeout(() => el.classList.remove('show'), 3000); }
+// Don't cover the next screen with a message from the previous one.
+document.addEventListener('click', event=>{
+  if(!event.target.closest?.('#bottom-nav .nav-item, [data-open-menu], #menu-back, .vilo-quick a')) return;
+  clearTimeout(showToast.timer);
+  $('toast').classList.remove('show');
+},true);
 function authHeaders() {
   const headers = { 'Content-Type': 'application/json' };
   if (tg?.initData) headers['x-telegram-init-data'] = tg.initData;
@@ -152,7 +158,25 @@ document.addEventListener('click',event=>{
 $('support-search').addEventListener('input',renderSupport);
 $('support-status').addEventListener('change',renderSupport);
 $('support-message').addEventListener('input',()=>{$('support-counter').textContent=$('support-message').value.length+' / 2000';});
-$('support-refresh').addEventListener('click',async()=>{const b=$('support-refresh');b.disabled=true;try{state.support=await api('/api/support');renderSupport();showToast('Обращения обновлены');}catch(e){showToast(e.message);}finally{b.disabled=false;}});
+let refreshLabelTimer;
+$('support-refresh').addEventListener('click', async () => {
+  const button = $('support-refresh');
+  button.disabled = true;
+  try {
+    state.support = await api('/api/support');
+    renderSupport();
+    const label = $('support-refresh-label');
+    if (label) {
+      clearTimeout(refreshLabelTimer);
+      label.textContent = 'Готово';
+      refreshLabelTimer = setTimeout(() => { label.textContent = 'Обновить'; }, 2500);
+    }
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
 
 function achievementArt(key) {
   const art = {first_task:'star',tasks_10:'badge',tasks_50:'trophy',referral_1:'team',referral_5:'gift',streak_7:'bolt'};
