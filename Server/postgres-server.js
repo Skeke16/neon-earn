@@ -59,7 +59,7 @@ async function creditTaskReferral(tx,worker,task){
   const bonus=Number(row.due)/100;
   if(bonus>0){
     await tx.query('UPDATE users SET balance=balance+$1 WHERE id=$2',[bonus,id]);
-    await tx.query("INSERT INTO ledger(user_id,amount,kind,description) VALUES($1,$2,'credit',$3)",[id,bonus,'Бонус за задания друзей · 5%']);
+    await tx.query("INSERT INTO ledger(user_id,amount,kind,description) VALUES($1,$2,'referral_task',$3)",[id,bonus,'Бонус за задания друзей · 5%']);
   }
 }
 

@@ -305,6 +305,7 @@ try {
     assert.equal(Number((await one('SELECT SUM(balance) AS n FROM users WHERE id=ANY($1::bigint[])',[actorIds])).n),0.60);
   } finally {
     await query("DELETE FROM referral_task_totals WHERE referrer_id=$1",[user.id]);
+    await query("DELETE FROM referral_xp_awards WHERE referred_user_id=ANY($1::bigint[])",[actorIds]);
     await query("DELETE FROM submissions WHERE task_id=$1",[ownTask.id]);
     await query("DELETE FROM ledger WHERE user_id=ANY($1::bigint[])",[actorIds]);
     await query('DELETE FROM submissions WHERE task_id=$1',[taskBatch.id]);

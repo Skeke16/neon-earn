@@ -233,7 +233,7 @@ function creditTaskReferral(worker,task) {
   const bonus=(Math.floor(total/20)-Math.floor((total-cents)/20))/100;
   if(bonus>0){
     db.prepare('UPDATE users SET balance=ROUND(balance+?,2) WHERE id=?').run(bonus,id);
-    db.prepare('INSERT INTO ledger(user_id,amount,kind,description) VALUES (?,?,?,?)').run(id,bonus,'credit','Бонус за задания друзей · 5%');
+    db.prepare('INSERT INTO ledger(user_id,amount,kind,description) VALUES (?,?,?,?)').run(id,bonus,'referral_task','Бонус за задания друзей · 5%');
   }
 }
 db.exec(`CREATE TABLE IF NOT EXISTS referral_commissions (
