@@ -99,7 +99,7 @@ body[data-design] .vilo-payment-methods i{display:grid;place-items:center;font-s
 #menu-page .hub-mascot,#growth-section .original-daily .daily-gift[data-gem],#profile-page .profile-fox[data-gem],
 #balance-page .wallet-progress .wallet-art[data-gem],#menu-page .achievement-emblem.gem{filter:none!important}
 #balance-page .wallet-progress .wallet-art[data-gem]{width:99px!important;height:99px!important;top:1px!important;right:8px!important}
-#balance-page #wallet-next{padding-right:83px;line-height:1.4;min-height:29px}
+#balance-page #wallet-next{padding-right:106px!important;line-height:1.4;min-height:29px}
 #balance-page #wallet-available{overflow-wrap:anywhere;line-height:1.14}
 #balance-page #open-withdraw,#balance-page #personal-deposit summary{--size:32px;display:flex!important;align-items:center;justify-content:center;gap:9px;min-height:49px!important;font-size:13px!important;cursor:pointer}
 #balance-page #personal-deposit summary::-webkit-details-marker{display:none}
@@ -212,3 +212,7 @@ body[data-design] #bottom-nav:not(.hidden){background:#121126!important;backdrop
 #balance-page #wallet-available.long-amount,#home-page #balance-summary #balance.long-amount{font-size:clamp(16px,4.8vw,22px)!important;letter-spacing:0!important}
 #games-section:has(#game-stage:not(.hidden)) .original-feature{display:none!important}
 #leaderboard-list .btn,#advertiser-analytics .btn{margin:8px 0}
+#home-page #balance-summary .balance-line:has(.long-amount){align-items:baseline!important}
+#home-page #balance-summary .balance-line:has(.long-amount) .currency{font-size:clamp(16px,4.8vw,22px)!important}
+#home-page .vilo-greeting #home-greeting{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#profile-page #profile-display-name{min-width:0;word-break:break-word;white-space:normal!important}

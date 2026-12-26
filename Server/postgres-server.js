@@ -45,6 +45,8 @@ export function validateTelegramInitData(initData) {
 }
 function money(value) { return Number(Number(value||0).toFixed(2)); }
 function validId(value) { return /^\d{1,18}$/.test(String(value||'')); }
+// Telegram helpers handle their own failures. Once the database commits,
+// a slow delivery must not hold the HTTP acknowledgement open.
 export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   const auth=async(req,res,next)=>{
     try {
@@ -181,7 +183,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         return {already:false};
       });
       if(result.already)return res.json({ok:true,already:true,message:'Это задание уже было засчитано.'});
-      await notifyUser(req.user.telegram_id,'Подписка подтверждена автоматически! На баланс EARNVILO начислено $'+Number(task.reward).toFixed(2)+'.');
+      void notifyUser(req.user.telegram_id,'Подписка подтверждена автоматически! На баланс EARNVILO начислено $'+Number(task.reward).toFixed(2)+'.');
       res.json({ok:true,message:'Подписка подтверждена! Награда начислена на баланс.'});
     }catch(error){console.error('Telegram subscription verification failed:',error instanceof Error?error.message:'unknown error');res.status(400).json({error:error.message||'Не удалось подтвердить задание.'});}
   });
@@ -200,7 +202,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         else await tx.query('INSERT INTO submissions(user_id,task_id,proof) VALUES($1,$2,$3)',[req.user.id,task.id,proof]);
         return task;
       });
-      await notifyAdmin('EARNVILO: новое подтверждение задания. Telegram ID: '+req.user.telegram_id+'. Задание: '+result.title+'. Проверь его в панели администратора.');
+      void notifyAdmin('EARNVILO: новое подтверждение задания. Telegram ID: '+req.user.telegram_id+'. Задание: '+result.title+'. Проверь его в панели администратора.');
       res.json({ok:true,message:'Подтверждение отправлено на проверку'});
     }catch(error){res.status(error.status||500).json({error:error.message||'Не удалось отправить подтверждение.'});}
   });
@@ -219,7 +221,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         if(money(Number(user.balance)-Number(pending.n))<amount)throw new Error('Недостаточно средств для вывода');
         await tx.query('INSERT INTO withdrawals(user_id,amount,fee,net_amount,method,details) VALUES($1,$2,$3,$4,$5,$6)',[req.user.id,amount,fee,netAmount,method,details]);
       });
-      await notifyAdmin('EARNVILO: заявка на вывод $'+amount.toFixed(2)+'. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Способ: '+method+'.');
+      void notifyAdmin('EARNVILO: заявка на вывод $'+amount.toFixed(2)+'. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+'. Telegram ID: '+req.user.telegram_id+'. Способ: '+method+'.');
       res.json({ok:true,fee,netAmount,message:'Заявка отправлена. Комиссия 10%: $'+fee.toFixed(2)+'. К выплате: $'+netAmount.toFixed(2)+' (до комиссии платёжной сети).'});
     }catch(error){res.status(400).json({error:error.message});}
   });
@@ -240,7 +242,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         await tx.query("INSERT INTO crypto_tx_registry(tx_id,payment_type,payment_id) VALUES($1,'user_deposit',$2)",[txId,row.id]);
         return row;
       });
-      await notifyAdmin('EARNVILO: новая заявка на пополнение USDT TRC20. ID: '+result.id+'. Сумма: '+amount.toFixed(2)+' USDT. Telegram ID: '+req.user.telegram_id+'. TXID: '+txId+'. Проверь поступление вручную.');
+      void notifyAdmin('EARNVILO: новая заявка на пополнение USDT TRC20. ID: '+result.id+'. Сумма: '+amount.toFixed(2)+' USDT. Telegram ID: '+req.user.telegram_id+'. TXID: '+txId+'. Проверь поступление вручную.');
       res.json({ok:true,id:result.id,message:'Заявка отправлена. Баланс изменится только после подтверждения администратором.'});
     }catch(error){if(error.status===409||error.code==='23505')return res.status(409).json({error:'Этот TXID уже использован. Повторное зачисление запрещено.'});res.status(500).json({error:'Не удалось отправить заявку на проверку.'});}
   });
@@ -261,7 +263,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         await tx.query("INSERT INTO crypto_tx_registry(tx_id,payment_type,payment_id) VALUES($1,'advertiser_topup',$2)",[txId,topup.id]);
         return topup;
       });
-      await notifyAdmin('EARNVILO: пополнение рекламного баланса. Заявка №'+row.id+'. Сумма: '+amount.toFixed(2)+' USDT. Telegram ID: '+req.user.telegram_id+'. TXID: '+txId+'. Проверь в TronScan, что перевод USDT TRC20 поступил на '+advertiserDepositAddress+'.');
+      void notifyAdmin('EARNVILO: пополнение рекламного баланса. Заявка №'+row.id+'. Сумма: '+amount.toFixed(2)+' USDT. Telegram ID: '+req.user.telegram_id+'. TXID: '+txId+'. Проверь в TronScan, что перевод USDT TRC20 поступил на '+advertiserDepositAddress+'.');
       res.json({ok:true,id:row.id,message:'TXID отправлен администратору. Рекламный баланс пополнится только после проверки поступления.'});
     }catch(error){if(error.code==='23505')return res.status(409).json({error:'Этот TXID уже использован. Повторное зачисление запрещено.'});res.status(500).json({error:'Не удалось отправить оплату на проверку.'});}
   });
@@ -280,7 +282,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         const c=await tx.one('INSERT INTO advertiser_campaigns(user_id,title,description,task_type,reward,quantity,total_budget,platform_fee,charged_total,url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id',[req.user.id,title,description,type,reward,quantity,total,fee,charged,url]);
         return c.id;
       });
-      await notifyAdmin('EARNVILO: новая рекламная кампания №'+id+'. '+title+'. Всего с комиссией: $'+charged.toFixed(2));
+      void notifyAdmin('EARNVILO: новая рекламная кампания №'+id+'. '+title+'. Всего с комиссией: $'+charged.toFixed(2));
       res.json({ok:true,id,message:'Бюджет $'+total.toFixed(2)+' + комиссия 15% ($'+fee.toFixed(2)+') = $'+charged.toFixed(2)+'.'});
     }catch(error){res.status(400).json({error:error.message});}
   });
@@ -289,7 +291,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
     const subject=String(req.body?.subject||'').trim(),message=String(req.body?.message||'').trim();
     if(subject.length<3||subject.length>120||message.length<5||message.length>2000)return res.status(400).json({error:'Укажи тему (3–120 символов) и вопрос (5–2000 символов)'});
     const row=await one('INSERT INTO support_tickets(user_id,subject,message) VALUES($1,$2,$3) RETURNING id',[req.user.id,subject,message]);
-    await notifyAdmin('EARNVILO: новое обращение в поддержку №'+row.id+'. Telegram ID: '+req.user.telegram_id+'. Тема: '+subject);
+    void notifyAdmin('EARNVILO: новое обращение в поддержку №'+row.id+'. Telegram ID: '+req.user.telegram_id+'. Тема: '+subject);
     res.json({ok:true,id:row.id,message:'Обращение отправлено. Ответ появится в разделе поддержки.'});
   });
 
@@ -321,7 +323,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
           }
         }
       });
-      await notifyUser(telegramId,approved?'Твоё задание одобрено. Вознаграждение начислено на баланс EARNVILO.':closed?'Подтверждение отклонено. Задание уже закрыто.':'Твоё задание отклонено. Исправь подтверждение и отправь его повторно.');
+      void notifyUser(telegramId,approved?'Твоё задание одобрено. Вознаграждение начислено на баланс EARNVILO.':closed?'Подтверждение отклонено. Задание уже закрыто.':'Твоё задание отклонено. Исправь подтверждение и отправь его повторно.');
       res.json({ok:true});
     }catch(error){res.status(400).json({error:error.message});}
   });
@@ -340,7 +342,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         }
         await tx.query('UPDATE withdrawals SET status=$1,note=$2,reviewed_at=CURRENT_TIMESTAMP WHERE id=$3',[approved?'approved':'rejected',note,w.id]);
       });
-      await notifyUser(telegramId,approved?'Твоя заявка на вывод одобрена. Администратор должен выполнить выплату вручную.':'Заявка на вывод отклонена.'+(note?' Причина: '+note:''));
+      void notifyUser(telegramId,approved?'Твоя заявка на вывод одобрена. Администратор должен выполнить выплату вручную.':'Заявка на вывод отклонена.'+(note?' Причина: '+note:''));
       res.json({ok:true,message:approved?'Заявка одобрена. Выполни выплату вручную.':'Заявка отклонена.'});
     }catch(error){res.status(400).json({error:error.message});}
   });
@@ -352,7 +354,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         await tx.query("UPDATE withdrawals SET status='paid',note=COALESCE(NULLIF(note,''),'Выплата выполнена администратором вручную'),reviewed_at=CURRENT_TIMESTAMP WHERE id=$1",[w.id]);
         return await tx.one('SELECT telegram_id FROM users WHERE id=$1',[w.user_id]);
       });
-      await notifyUser(row.telegram_id,'Администратор отметил твою заявку на вывод как выплаченную.');
+      void notifyUser(row.telegram_id,'Администратор отметил твою заявку на вывод как выплаченную.');
       res.json({ok:true,message:'Выплата отмечена как выполненная.'});
     }catch(error){res.status(400).json({error:error.message});}
   });
@@ -381,8 +383,8 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         }
         await tx.query('UPDATE crypto_deposits SET status=$1 WHERE id=$2',[approved?'approved':'rejected',d.id]);
       });
-      await notifyUser(telegramId,approved?'Пополнение проверено администратором и зачислено на баланс.':'Заявка на пополнение отклонена.');
-      if(referrerTelegramId&&bonus>0)await notifyUser(referrerTelegramId,'Тебе начислен реферальный бонус $'+bonus.toFixed(2)+' (3%).');
+      void notifyUser(telegramId,approved?'Пополнение проверено администратором и зачислено на баланс.':'Заявка на пополнение отклонена.');
+      if(referrerTelegramId&&bonus>0)void notifyUser(referrerTelegramId,'Тебе начислен реферальный бонус $'+bonus.toFixed(2)+' (3%).');
       res.json({ok:true,message:approved?'Пополнение подтверждено и зачислено.':'Заявка отклонена.'});
     }catch(error){res.status(400).json({error:error.message});}
   });
@@ -412,7 +414,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
       const owner=await tx.one('SELECT telegram_id FROM users WHERE id=$1',[campaign.user_id]);advertiserTelegramId=owner?.telegram_id||null;
       return true;
     });
-    if(refund>0&&advertiserTelegramId)await notifyUser(advertiserTelegramId,'Рекламная кампания завершена администратором. Неиспользованный бюджет $'+refund.toFixed(2)+' возвращён на рекламный баланс.');
+    if(refund>0&&advertiserTelegramId)void notifyUser(advertiserTelegramId,'Рекламная кампания завершена администратором. Неиспользованный бюджет $'+refund.toFixed(2)+' возвращён на рекламный баланс.');
     res.json({ok:true,refund,message:hidden?(refund>0?'Задание скрыто. Рекламодателю возвращено $'+refund.toFixed(2)+'.':'Задание скрыто.'):'Задание уже удалено или не найдено.'});
   });
   app.get('/api/admin/advertisers',admin,async(_req,res)=>{
@@ -430,7 +432,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
         if(approved)await tx.query('UPDATE users SET advertiser_balance=advertiser_balance+$1 WHERE id=$2',[t.amount,t.user_id]);
         await tx.query('UPDATE advertiser_topups SET status=$1,reviewed_at=CURRENT_TIMESTAMP WHERE id=$2',[approved?'approved':'rejected',t.id]);
       });
-      await notifyUser(telegramId,approved?'Оплата USDT TRC20 проверена и зачислена на рекламный баланс.':'Оплата рекламного баланса отклонена после проверки.');res.json({ok:true});
+      void notifyUser(telegramId,approved?'Оплата USDT TRC20 проверена и зачислена на рекламный баланс.':'Оплата рекламного баланса отклонена после проверки.');res.json({ok:true});
     }catch(error){res.status(400).json({error:error.message});}
   });
   app.post('/api/admin/advertisers/campaigns/:id/review',admin,async(req,res)=>{
@@ -447,14 +449,14 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
           await tx.query("UPDATE advertiser_campaigns SET status='rejected',reviewed_at=CURRENT_TIMESTAMP WHERE id=$1",[c.id]);
         }
       });
-      await notifyUser(telegramId,approved?'Твоя рекламная кампания одобрена и опубликована.':'Рекламная кампания отклонена. Бюджет возвращён на рекламный баланс.');res.json({ok:true});
+      void notifyUser(telegramId,approved?'Твоя рекламная кампания одобрена и опубликована.':'Рекламная кампания отклонена. Бюджет возвращён на рекламный баланс.');res.json({ok:true});
     }catch(error){res.status(400).json({error:error.message});}
   });
   app.get('/api/admin/support',admin,async(_req,res)=>res.json(await many("SELECT s.id,s.subject,s.message,s.status,s.admin_reply AS \"adminReply\",s.created_at AS \"createdAt\",u.telegram_id AS \"telegramId\",u.username,u.first_name AS \"firstName\" FROM support_tickets s JOIN users u ON u.id=s.user_id ORDER BY CASE WHEN s.status='open' THEN 0 ELSE 1 END,s.id DESC LIMIT 300")));
   app.post('/api/admin/support/:id/reply',admin,async(req,res)=>{
     const reply=String(req.body?.reply||'').trim();if(reply.length<2||reply.length>2000)return res.status(400).json({error:'Ответ должен содержать от 2 до 2000 символов'});
     const row=await one("UPDATE support_tickets SET admin_reply=$1,status='answered',replied_at=CURRENT_TIMESTAMP WHERE id=$2 RETURNING user_id,id",[reply,req.params.id]);if(!row)return res.status(404).json({error:'Обращение не найдено'});
-    const u=await one('SELECT telegram_id FROM users WHERE id=$1',[row.user_id]);await notifyUser(u.telegram_id,'Ответ поддержки EARNVILO на обращение №'+row.id+':\n'+reply);res.json({ok:true});
+    const u=await one('SELECT telegram_id FROM users WHERE id=$1',[row.user_id]);void notifyUser(u.telegram_id,'Ответ поддержки EARNVILO на обращение №'+row.id+':\n'+reply);res.json({ok:true});
   });
   // Express 5 forwards rejected async route handlers here. Keep internal errors out of client responses.
   app.use((error,_req,res,next)=>{
@@ -467,3 +469,4 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   process.once('SIGTERM',()=>shutdown('SIGTERM'));process.once('SIGINT',()=>shutdown('SIGINT'));
   return server;
 }
+

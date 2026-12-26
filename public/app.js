@@ -432,7 +432,7 @@ function openProof(taskId) {
 
 $('proof-form').addEventListener('submit', async event => {
   event.preventDefault();
-  if (!state.selectedTask || $('proof-form').querySelector('[type=submit]').disabled) return;
+  if (!state.selectedTask) return;
   const proof = $('proof-text').value.trim();
   const errorMessage = $('proof-error');
   errorMessage.textContent = '';
@@ -441,6 +441,7 @@ $('proof-form').addEventListener('submit', async event => {
     return;
   }
   const button = $('proof-form').querySelector('[type="submit"]');
+  if (button.disabled) return;
   button.disabled = true;
   try {
     await api('/api/tasks/' + state.selectedTask.id + '/submit', { method:'POST', body:JSON.stringify({ proof }) });

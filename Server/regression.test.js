@@ -107,7 +107,7 @@ async function routesFor(env,db) {
     './db-postgres.js':{query:noop,one:db.one,many:noop,transaction:db.transaction,closeDatabase:noop},
     'express-rate-limit':{default:()=>noop},
     './growth-postgres.js':{registerPostgresGrowthRoutes:()=>noop},
-    './bot.js':{startTelegramBot:noop,notifyAdmin:noop,notifyUser:noop,stopTelegramBot:noop,getBotUsername:noop},
+    './bot.js':{startTelegramBot:noop,notifyAdmin:db.notifyAdmin ?? noop,notifyUser:noop,stopTelegramBot:noop,getBotUsername:noop},
     './amounts.js':{isCentAmount,percentFee,campaignRefund},
     './telegram-channel.js':{channelLinkError:noop,channelUsernameFromUrl:noop}
   };
@@ -292,4 +292,23 @@ test('refund deltas conserve the charge for small, uneven and maximum campaigns'
       assert.equal(refunded,cents);
     }
   }
+});
+
+test('a committed withdrawal is acknowledged even while Telegram delivery is pending',async()=>{
+  const events=[];
+  let release;
+  const delivery=new Promise(resolve=>{release=resolve;});
+  const run=await routesFor({},{
+    transaction:async fn=>{
+      await fn({one:async()=>({balance:20,n:0}),query:async()=>events.push('write')});
+      events.push('commit');
+    },
+    notifyAdmin:()=>{events.push('notify');return delivery;}
+  });
+  try {
+    const response=run('POST /api/withdrawals',{amount:5,method:'USDT',details:'demo'});
+    const result=await Promise.race([response,new Promise(resolve=>setImmediate(()=>resolve(null)))]);
+    assert.deepEqual(events,['write','commit','notify']);
+    assert.equal(result?.data?.ok,true);
+  } finally {release();}
 });
