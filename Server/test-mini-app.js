@@ -151,6 +151,35 @@ try {
   await launch.goto('/?section=unknown#tgWebAppVersion=8.0');
   await launch.locator('#home-page').waitFor();
   await launch.close();
+  // Simulate unavailable reports without changing any stored user data.
+  const stress = await context.newPage();
+  await stress.setViewportSize({width:320,height:700});
+  await stress.emulateMedia({reducedMotion:'reduce'});
+  await stress.route('**/api/me',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),firstName:'Я'.repeat(42),balance:1234567.89}});
+  });
+  for(const path of ['leaderboard','advertiser/analytics']){
+    await stress.route('**/api/'+path,route=>route.fulfill({status:503,json:{error:'offline'}}),{times:2});
+  }
+  await stress.goto('/');
+  await stress.locator('#balance').waitFor();
+  assert.equal(await stress.textContent('#balance'),'1234567.89');
+  await capture('22-long-home',stress);
+  await stress.click('[data-tab="wallet"]');
+  await capture('23-long-wallet',stress);
+  await stress.click('[data-tab="home"]');
+  await stress.click('.ev-account');
+  await stress.locator('#profile-page').waitFor();
+  await capture('24-long-profile',stress);
+  await stress.click('[data-tab="ads"]');
+  await stress.click('#advertiser-analytics button');
+  await stress.locator('#advertiser-analytics .stat-card').first().waitFor();
+  await stress.click('[data-tab="menu"]');
+  await stress.click('[data-open-menu="ranking-section"]');
+  await stress.click('#leaderboard-list button');
+  await stress.locator('#leaderboard-list .vilo-leader-row').first().waitFor({state:'attached'});
+  await stress.close();
   await user.click('[data-tab="home"]');
   await user.locator('#home-page').waitFor();
   assert.match(await user.locator('.brand').innerText(), /EARNVILO/);
@@ -283,7 +312,12 @@ try {
   assert.equal(await user.locator('#games-section #spin-game').count(),1);
   assert.equal(await user.locator('#toast.show').count(),0,'previous bonus must not obscure the games');
   await capture('14-games');
-  await user.click('[data-game-start="memory"]');
+  await user.evaluate(()=>{
+    document.getElementById('spin-game').click();
+    document.querySelector('[data-game-start="memory"]').click();
+  });
+  await user.waitForFunction(()=>!document.getElementById('spin-game').disabled);
+  assert.equal(await user.locator('#spin-game').isVisible(),false);
   await user.locator('[data-memory]').first().click();
   await user.locator('[data-memory] .gem').waitFor();
   await capture('20-memory');
@@ -317,6 +351,7 @@ try {
   await user.click('[data-tab="menu"]');
   await user.click('[data-open-menu="ranking-section"]');
   await user.locator('#ranking-section').waitFor();
+  await user.locator('#leaderboard-list .vilo-leader-row').first().waitFor({state:'attached'});
   assert.ok(await user.locator('#leaderboard-list .vilo-leader-row').count()>0);
   assert.ok(await user.locator('#leaderboard-podium .podium-person').count()>0);
   await user.setViewportSize({width:320,height:812});

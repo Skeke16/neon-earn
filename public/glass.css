@@ -205,3 +205,10 @@ body[data-design] #task-types .ev-line{width:22px;height:22px}
 html:has(#bottom-nav:not(.hidden)){scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 body[data-design] #bottom-nav:not(.hidden){background:#121126!important;backdrop-filter:none!important}
 #support-refresh-label{min-width:5.7em;text-align:center}
+/* Unbroken Telegram names and large amounts must remain inside their cards. */
+#profile-page .vilo-profile>div,#balance-page .wallet-progress .home-progress-head{min-width:0}
+#profile-page #profile-display-name,#home-page #home-rank,#referral-section .growth-row strong,
+#advertiser-analytics .stat-value,#referral-earned{overflow-wrap:anywhere;max-width:100%;white-space:normal}
+#balance-page #wallet-available.long-amount,#home-page #balance-summary #balance.long-amount{font-size:clamp(16px,4.8vw,22px)!important;letter-spacing:0!important}
+#games-section:has(#game-stage:not(.hidden)) .original-feature{display:none!important}
+#leaderboard-list .btn,#advertiser-analytics .btn{margin:8px 0}

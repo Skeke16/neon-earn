@@ -117,6 +117,7 @@ function renderDashboard() {
   const available = Math.max(0, Number(me.balance) || 0);
   const walletProgress = Math.min(100, available / 5 * 100);
   $('wallet-available').textContent = '$' + money(available);
+  $('wallet-available').classList.toggle('long-amount',available >= 10000);
   $('wallet-progress-fill').style.width = walletProgress + '%';
   $('wallet-progress').setAttribute('aria-valuenow', walletProgress);
   $('wallet-next').textContent = available >= 5 ? 'Минимальная сумма набрана. Выплаты проверяются вручную.' : 'До минимальной суммы вывода осталось $' + money(5 - available);
@@ -223,6 +224,17 @@ function renderGrowth() {
   $('vilo-week').innerHTML = Array.from({length:7}, (_,i) => '<div class="vilo-day '+(i<done?'is-done':i===done?'is-next':'')+'"><span>День '+(i+1)+'</span><strong>'+(i<done?'✓':i===done?'<span class="gem gem-bolt" aria-hidden="true"></span>':'·')+'</strong></div>').join('');
 
   renderAchievements();
+  const members = Array.isArray(g.referrals)?g.referrals:[];
+  $('referral-active-count').textContent = members.filter(row=>row.active).length+' активных в списке';
+  const team = members.length ? members.map(row=>
+    '<div class="growth-row"><div><strong>' + escapeHtml(row.firstName || (row.username ? '@' + row.username : 'Участник')) + '</strong><small>' + Number(row.completed||0) + ' выполнено</small></div><span class="task-status ' + (row.active ? 'approved' : 'pending') + '">' + (row.active ? 'Активен · +25 XP' : 'Пока не активен') + '</span></div>'
+  ).join('') : '<p class="empty">Пока никто не присоединился по твоей ссылке.</p>';
+  $('referral-activity').innerHTML=team;
+  $('referral-team-list').innerHTML=team;
+  $('share-referral').disabled=!safeHttpUrl(state.referrals?.link);
+
+}
+function renderLeaderboard() {
   $('leaderboard-list').innerHTML = state.leaderboard.length ? state.leaderboard.map(row=>{
     const rank=Number(row.rank)||0;
     const name=String(row.name||'Участник');
@@ -240,16 +252,42 @@ function renderGrowth() {
   $('leaderboard-podium').dataset.count=String(podium.length);
   // Keep all actual ranks in the accessible list, visually omit the top three duplicates.
   $('leaderboard-list').classList.toggle('podium-listed',podium.length>0);
-  const members = Array.isArray(g.referrals)?g.referrals:[];
-  $('referral-active-count').textContent = members.filter(row=>row.active).length+' активных в списке';
-  const team = members.length ? members.map(row=>
-    '<div class="growth-row"><div><strong>' + escapeHtml(row.firstName || (row.username ? '@' + row.username : 'Участник')) + '</strong><small>' + Number(row.completed||0) + ' выполнено</small></div><span class="task-status ' + (row.active ? 'approved' : 'pending') + '">' + (row.active ? 'Активен · +25 XP' : 'Пока не активен') + '</span></div>'
-  ).join('') : '<p class="empty">Пока никто не присоединился по твоей ссылке.</p>';
-  $('referral-activity').innerHTML=team;
-  $('referral-team-list').innerHTML=team;
-  $('share-referral').disabled=!safeHttpUrl(state.referrals?.link);
-
 }
+
+let loadVersion = 0;
+async function loadPanel(kind, version) {
+  const ranking = kind === 'ranking';
+  const panel = $(ranking ? 'leaderboard-list' : 'advertiser-analytics');
+  if (ranking) {
+    $('leaderboard-podium').replaceChildren();
+    $('leaderboard-podium').classList.add('hidden');
+    panel.classList.remove('podium-listed');
+  }
+  panel.textContent = 'Загрузка…';
+  try {
+    const result = await api(ranking ? '/api/leaderboard' : '/api/advertiser/analytics');
+    if (version !== loadVersion) return;
+    if (ranking) {
+      if (!Array.isArray(result)) throw new Error();
+      state.leaderboard = result;
+      renderLeaderboard();
+    } else {
+      if (!result?.totals) throw new Error();
+      state.advertiserAnalytics = result;
+      renderAdvertiserAnalytics();
+    }
+  } catch {
+    if (version !== loadVersion) return;
+    panel.textContent = ranking ? 'Рейтинг временно недоступен. ' : 'Статистика временно недоступна. ';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn btn-secondary';
+    retry.textContent = 'Повторить';
+    retry.addEventListener('click', () => loadPanel(kind, version), {once:true});
+    panel.append(retry);
+  }
+}
+
 function renderAdvertiserAnalytics() {
   const a = state.advertiserAnalytics;
   if (!a) return;
@@ -320,11 +358,13 @@ function renderWithdrawals(items) {
 }
 
 async function loadApp() {
+  const version = ++loadVersion;
   $('loading').classList.remove('hidden');
   setVisible('error-state', false); setVisible('browser-notice', false);
   setVisible('app-content', false); setVisible('bottom-nav', false);
   try {
     const health = await earnviloRequest('/api/health');
+    if (version !== loadVersion) return;
     if (health.ok !== true) throw new Error('Сервис временно недоступен. Попробуй ещё раз чуть позже.');
     state.demo = Boolean(health.demoMode);
     const depositsEnabled = health.depositsEnabled === true;
@@ -345,11 +385,12 @@ async function loadApp() {
       catch (claimError) { console.warn('Referral attribution was not applied:', claimError.message); }
       const cleanUrl = new URL(window.location.href); cleanUrl.searchParams.delete('ref'); window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
     }
-    const [me, tasks, ledger, withdrawals, advertiser, support, referrals, growth, leaderboard, advertiserAnalytics] = await Promise.all([
+    const [me, tasks, ledger, withdrawals, advertiser, support, referrals, growth] = await Promise.all([
       api('/api/me'), api('/api/tasks'), api('/api/ledger'), api('/api/withdrawals'), api('/api/advertiser'), api('/api/support'), api('/api/referrals'),
-      api('/api/growth'), api('/api/leaderboard'), api('/api/advertiser/analytics')
+      api('/api/growth')
     ]);
-    state.referrals = referrals; state.growth = growth; state.leaderboard = leaderboard; state.advertiserAnalytics = advertiserAnalytics;
+    if (version !== loadVersion) return;
+    state.referrals = referrals; state.growth = growth;
     $('referral-link').value = referrals.link || 'Ссылка пока недоступна. Открой приложение ещё раз.';
     $('referral-count').textContent = referrals.invited;
     $('referral-earned').textContent = '$' + money(referrals.earned);
@@ -362,10 +403,14 @@ async function loadApp() {
     $('avatar').textContent = (me.firstName || 'N').slice(0, 1).toUpperCase();
     $('completed-count').textContent = me.completed;
     $('pending-count').textContent = withdrawals.filter(w => w.status === 'pending').length + tasks.filter(t => t.user_status === 'pending').length;
-    renderDashboard(); renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport(); renderGrowth(); renderAdvertiserAnalytics();
+    renderDashboard(); renderTasks(); renderLedger(ledger); renderWithdrawals(withdrawals); renderAdvertiser(); renderSupport(); renderGrowth();
+    // Secondary reports must not delay the wallet or other user actions.
+    void loadPanel('ranking', version);
+    void loadPanel('analytics', version);
     setVisible('loading', false); setVisible('app-content', true); setVisible('bottom-nav', true);
     if(!activityStarted){activityStarted=true;sendActivity('visit');recordActivityView();}
   } catch (error) {
+    if (version !== loadVersion) return;
     setVisible('loading', false); setVisible('error-state', true); $('error-message').textContent = error.message;
   }
 }
@@ -387,7 +432,7 @@ function openProof(taskId) {
 
 $('proof-form').addEventListener('submit', async event => {
   event.preventDefault();
-  if (!state.selectedTask) return;
+  if (!state.selectedTask || $('proof-form').querySelector('[type=submit]').disabled) return;
   const proof = $('proof-text').value.trim();
   const errorMessage = $('proof-error');
   errorMessage.textContent = '';
@@ -405,11 +450,14 @@ $('proof-form').addEventListener('submit', async event => {
 });
 $('close-dialog').addEventListener('click', () => $('proof-dialog').close());
 
+let historyRequest = 0;
 async function refreshPersonalDeposits() {
+  const request = ++historyRequest;
   const list = $('personal-history');
   const labels = {pending:'На проверке',approved:'Зачислено',rejected:'Отклонено'};
   try {
     const rows = await api('/api/deposits');
+    if (request !== historyRequest) return;
     list.replaceChildren();
     if (!rows.length) list.textContent = 'Заявок пока нет.';
     for (const item of rows) {
@@ -418,7 +466,7 @@ async function refreshPersonalDeposits() {
       row.textContent = '№' + item.id + ' · ' + money(item.amount) + ' USDT · ' + (labels[item.status] || item.status) + ' · ' + item.txId.slice(0,10) + '…';
       list.append(row);
     }
-  } catch { list.textContent = 'Не удалось загрузить заявки. Обнови список.'; }
+  } catch { if (request !== historyRequest) return; list.textContent = 'Не удалось загрузить заявки. Обнови список.'; }
 }
 $('personal-deposit').addEventListener('toggle', () => {
   if ($('personal-deposit').open) refreshPersonalDeposits();
@@ -542,7 +590,7 @@ $('campaign-form').addEventListener('submit', async event => {
 });
 
 $('daily-claim').addEventListener('click', async () => {
-  const button = $('daily-claim'); button.disabled = true;
+  const button = $('daily-claim'); if (button.disabled) return; button.disabled = true;
   try {
     const result = await api('/api/daily-bonus', { method:'POST', body:JSON.stringify({}) });
     showToast(result.message || 'Ежедневный опыт начислен.');
@@ -649,14 +697,14 @@ document.querySelectorAll('.nav-item').forEach(link => link.addEventListener('cl
 }));
 $('spin-game').addEventListener('click', async () => {
   const button = $('spin-game');
-  if (button.disabled) return;
+  if (button.disabled || !$('game-stage').classList.contains('hidden')) return;
   button.disabled = true;
   try {
     const art = $('game-wheel-art');
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches && art.animate) {
       await art.animate([{transform:'rotate(0deg)'},{transform:'rotate(720deg)'}],{duration:850,easing:'cubic-bezier(.15,.65,.2,1)'}).finished.catch(()=>{});
     }
-    if ($('games-section').classList.contains('hidden') || $('menu-page').classList.contains('hidden')) return;
+    if (!$('game-stage').classList.contains('hidden') || $('games-section').classList.contains('hidden') || $('menu-page').classList.contains('hidden')) return;
     const games = ['quiz','guess','memory'];
     const selected = games[Math.floor(Math.random()*games.length)];
     document.querySelector('#games-section [data-game-start="'+selected+'"]')?.click();
