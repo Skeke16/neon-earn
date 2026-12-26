@@ -339,7 +339,7 @@ $('campaign-quantity').addEventListener('input', updateCampaignTotal);
 function renderLedger(items) {
   const localDate = value => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(value);
   const today = localDate(new Date());
-  const total = items.reduce((sum,item)=>{const t=new Date(item.createdAt);const amount=Number(item.amount);return Number.isFinite(t.getTime())&&localDate(t)===today&&Number.isFinite(amount)&&amount>0?sum+amount:sum;},0);
+  const total = state.user?.todayReceived ?? items.reduce((sum,item)=>{const t=new Date(item.createdAt);const amount=Number(item.amount);return Number.isFinite(t.getTime())&&localDate(t)===today&&Number.isFinite(amount)&&amount>0?sum+amount:sum;},0);
   $('today-earned').textContent='Поступления сегодня: +$'+money(total);
   $('ledger-list').innerHTML = items.length ? items.map(item =>
     '<div class="history-row"><div class="history-main"><strong><span aria-hidden="true" class="gem gem-'+(Number(item.amount)<0?'withdraw':'deposit')+'"></span>' + escapeHtml(item.description) + '</strong><small>' +
@@ -566,7 +566,7 @@ $('topup-form').addEventListener('submit', async event => {
   button.disabled = true;
   try {
     const result = await api('/api/advertiser/topups', { method:'POST', body:JSON.stringify({
-      amount:Number($('topup-amount').value), txId
+      amount:Number($('topup-amount').value), txId, address:$('advertiser-wallet').value
     }) });
     showToast(result.message || 'TXID отправлен на проверку.'); form.reset(); await loadApp();
   } catch (error) { showToast(error.message); }

@@ -325,3 +325,9 @@ test('a committed withdrawal is acknowledged even while Telegram delivery is pen
     assert.equal(result?.data?.ok,true);
   } finally {release();}
 });
+
+test('an invalid advertiser wallet checksum disables advertising deposits',async()=>{
+  const run=await routesFor({ADVERTISER_DEPOSIT_ADDRESS:address.slice(0,-1)+'a'},{one:async()=>({ok:true})});
+  assert.equal((await run('GET /api/health')).data.advertiserDepositsEnabled,false);
+  assert.equal((await run('POST /api/advertiser/topups')).status,503);
+});

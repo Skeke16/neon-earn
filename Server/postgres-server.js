@@ -90,8 +90,9 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   const actionLimiter=rateLimit({windowMs:10*60*1000,limit:15,standardHeaders:'draft-7',legacyHeaders:false,message:{error:'Слишком много попыток. Подожди 10 минут и попробуй снова.'}});
   const personalAddress=String(process.env.DEPOSIT_ADDRESS||'').trim();
   const configuredAdvertiserDepositAddress=String(process.env.ADVERTISER_DEPOSIT_ADDRESS||'').trim();
-  const advertiserDepositAddress=/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(configuredAdvertiserDepositAddress)?configuredAdvertiserDepositAddress:'';
+  const advertiserDepositAddress=validTronAddress(configuredAdvertiserDepositAddress)?configuredAdvertiserDepositAddress:'';
 
+  if(configuredAdvertiserDepositAddress&&!advertiserDepositAddress)console.warn('Advertiser deposits disabled: invalid TRON address.');
   const sharedAddress = process.env.SHARE_ADVERTISER_DEPOSIT_ADDRESS === 'true';
   const candidate = personalAddress || (sharedAddress ? advertiserDepositAddress : '');
   const depositAddress = validTronAddress(candidate) ? candidate : '';
@@ -107,9 +108,12 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
       const [completed,pending,earned]=await Promise.all([
         one("SELECT COUNT(*)::int AS n FROM submissions WHERE user_id=$1 AND status='approved'",[req.user.id]),
         one("SELECT COALESCE(SUM(amount),0) AS n FROM withdrawals WHERE user_id=$1 AND status='pending'",[req.user.id]),
-        one('SELECT COALESCE(SUM(amount),0) AS n FROM ledger WHERE user_id=$1 AND amount>0',[req.user.id])
+        one(`SELECT COALESCE(SUM(amount),0) AS n,
+            COALESCE(SUM(amount) FILTER (WHERE (created_at AT TIME ZONE 'Europe/Kyiv')::date =
+              (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Kyiv')::date),0) AS today
+          FROM ledger WHERE user_id=$1 AND amount>0`,[req.user.id])
       ]);
-      res.json({depositAddress,id:req.user.telegram_id,username:req.user.username,firstName:req.user.first_name,balance:Math.max(0,money(Number(req.user.balance)-Number(pending.n))),advertiserBalance:money(req.user.advertiser_balance),completed:completed.n,earned:money(earned.n),joinedAt:req.user.created_at,xp:Number(req.user.xp||0),isAdmin:Boolean(process.env.ADMIN_TELEGRAM_ID&&String(req.user.telegram_id)===String(process.env.ADMIN_TELEGRAM_ID))});
+      res.json({depositAddress,id:req.user.telegram_id,username:req.user.username,firstName:req.user.first_name,balance:Math.max(0,money(Number(req.user.balance)-Number(pending.n))),advertiserBalance:money(req.user.advertiser_balance),completed:completed.n,earned:money(earned.n),todayReceived:money(earned.today),joinedAt:req.user.created_at,xp:Number(req.user.xp||0),isAdmin:Boolean(process.env.ADMIN_TELEGRAM_ID&&String(req.user.telegram_id)===String(process.env.ADMIN_TELEGRAM_ID))});
     }catch{res.status(500).json({error:'Не удалось загрузить профиль.'});}
   });
   app.get('/api/referrals',auth,async(req,res)=>{
@@ -254,6 +258,7 @@ export async function startPostgresServer({app,port,webAppUrl,demoMode}) {
   });
   app.post('/api/advertiser/topups',auth,actionLimiter,async(req,res)=>{
     if(!advertiserDepositAddress)return res.status(503).json({error:'Пополнение рекламного баланса временно недоступно: адрес кошелька не настроен.'});
+    if(req.body?.address!==advertiserDepositAddress)return res.status(409).json({error:'Адрес изменился. Если перевод уже отправлен, обратись в поддержку с TXID. Не переводи повторно.'});
     const amount=Number(req.body?.amount),txId=String(req.body?.txId||'').trim().toLowerCase();
     if(!Number.isFinite(amount)||amount<1||amount>100000||!isCentAmount(amount))return res.status(400).json({error:'Сумма должна быть от 1 до 100 000 USDT с точностью до двух знаков.'});
     if(!/^[a-f0-9]{64}$/.test(txId))return res.status(400).json({error:'TXID должен содержать 64 шестнадцатеричных символа.'});

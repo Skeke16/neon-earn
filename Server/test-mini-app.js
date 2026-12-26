@@ -157,7 +157,7 @@ try {
   await stress.emulateMedia({reducedMotion:'reduce'});
   await stress.route('**/api/me',async route=>{
     const response=await route.fetch();
-    await route.fulfill({response,json:{...await response.json(),firstName:'Я'.repeat(42),balance:1234567.89}});
+    await route.fulfill({response,json:{...await response.json(),firstName:'Я'.repeat(42),balance:1234567.89,todayReceived:123.45}});
   });
   for(const path of ['leaderboard','advertiser/analytics']){
     await stress.route('**/api/'+path,route=>route.fulfill({status:503,json:{error:'offline'}}),{times:2});
@@ -165,6 +165,7 @@ try {
   await stress.goto('/');
   await stress.locator('#balance').waitFor();
   assert.equal(await stress.textContent('#balance'),'1234567.89');
+  assert.match(await stress.textContent('#today-earned'),/123\.45/);
   await capture('22-long-home',stress);
   await stress.click('[data-tab="wallet"]');
   await capture('23-long-wallet',stress);

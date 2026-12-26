@@ -25,7 +25,7 @@ try {
   assert.equal(disabledAdvertiserTopup.status,503,'advertiser payments must be disabled until a receiving wallet is configured');
 } finally { await new Promise(resolve=>disabledServer.close(resolve)); }
 process.env.DEPOSIT_ADDRESS = 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb';
-process.env.ADVERTISER_DEPOSIT_ADDRESS = 'T' + '1'.repeat(33);
+process.env.ADVERTISER_DEPOSIT_ADDRESS = process.env.DEPOSIT_ADDRESS;
 const app = express();
 app.use(express.json({limit:'1mb'}));
 app.get('/__test/async-error', async () => { throw new Error('intentional CI-only async error'); });
@@ -113,6 +113,14 @@ try {
 
   const user = await one('SELECT id FROM users WHERE telegram_id=$1',['900000001']);
   userId = user?.id;
+  // The preview is capped at 50 rows. The daily total is not.
+  await query(`INSERT INTO ledger(user_id,amount,kind,description)
+    SELECT $1,0.01,'credit','CI incoming' FROM generate_series(1,55)`,[userId]);
+  await query(`INSERT INTO ledger(user_id,amount,kind,description,created_at) VALUES
+    ($1,99,'credit','CI old',now()-interval '2 days'),($1,-1,'debit','CI outgoing',now())`,[userId]);
+  const daily=await (await fetch(base+'/api/me',{headers})).json();
+  assert.equal(daily.todayReceived,0.55);
+  await query("DELETE FROM ledger WHERE user_id=$1 AND description IN ('CI incoming','CI old','CI outgoing')",[userId]);
   const adminHeaders = {'x-admin-key':process.env.ADMIN_KEY,'content-type':'application/json'};
   const adminKey = process.env.ADMIN_KEY;
   try {
@@ -184,10 +192,12 @@ try {
   assert.equal(Number(balance.balance),12.5);
 
   const advertiserTxId='c'.repeat(64);
-  const advertiserTopup = await fetch(base+'/api/advertiser/topups',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:15.75,txId:advertiserTxId})});
+  const outdated=await fetch(base+'/api/advertiser/topups',{method:'POST',headers:activityHeaders,body:JSON.stringify({amount:15.75,txId:advertiserTxId,address:'old'})});
+  assert.equal(outdated.status,409);
+  const advertiserTopup = await fetch(base+'/api/advertiser/topups',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:15.75,txId:advertiserTxId,address:advertiserData.depositAddress})});
   assert.equal(advertiserTopup.status,200);
   const advertiserTopupData=await advertiserTopup.json();
-  const duplicateAdvertiserTopup = await fetch(base+'/api/advertiser/topups',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:15.75,txId:advertiserTxId})});
+  const duplicateAdvertiserTopup = await fetch(base+'/api/advertiser/topups',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:15.75,txId:advertiserTxId,address:advertiserData.depositAddress})});
   assert.equal(duplicateAdvertiserTopup.status,409,'advertiser TXID must not be reusable');
   const adminAdvertisers = await (await fetch(base+'/api/admin/advertisers',{headers:adminHeaders})).json();
   const advertiserRow=adminAdvertisers.topups.find(row=>row.txId===advertiserTxId);
@@ -244,7 +254,7 @@ try {
   assert.equal(selfSubmissions.n,0);
 
   // Valid cent amounts that binary floating point cannot represent exactly must be accepted.
-  const centTopup = await fetch(base+'/api/advertiser/topups',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:19.99,txId:'ce'.repeat(32)})});
+  const centTopup = await fetch(base+'/api/advertiser/topups',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({amount:19.99,txId:'ce'.repeat(32),address:advertiserData.depositAddress})});
   assert.equal(centTopup.status,200,'19.99 is a valid cent amount');
 
   // Hiding an approved campaign task refunds the places nobody can fill; pending places stay reserved until reviewed.
@@ -313,3 +323,4 @@ try {
   }
   await closeDatabase();
 }
+
