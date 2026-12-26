@@ -214,5 +214,5 @@ body[data-design] #bottom-nav:not(.hidden){background:#121126!important;backdrop
 #leaderboard-list .btn,#advertiser-analytics .btn{margin:8px 0}
 #home-page #balance-summary .balance-line:has(.long-amount){align-items:baseline!important}
 #home-page #balance-summary .balance-line:has(.long-amount) .currency{font-size:clamp(16px,4.8vw,22px)!important}
-#home-page .vilo-greeting #home-greeting{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #profile-page #profile-display-name{min-width:0;word-break:break-word;white-space:normal!important}
+#profile-page .vilo-profile{grid-template-columns:minmax(0,1fr);text-align:center}
